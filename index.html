@@ -13,18 +13,18 @@
   <meta property="og:title" content="Pic-edit 사진 변환기" />
   <meta property="og:description" content="증명·여권·규격 사진 정밀 크롭 및 포맷 변환기" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.4" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.5" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.4" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.5" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="stylesheet" href="./lib/cropper.min.css" />
-  <link rel="stylesheet" href="./css/app.css?v=1.0.4" />
+  <link rel="stylesheet" href="./css/app.css?v=1.0.5" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -76,7 +76,22 @@
             <span class="card-title">용도·규격 선택</span>
             <span id="presetBadge" class="badge">413×531</span>
           </div>
-          <div id="presetList" class="preset-list"></div>
+
+          <div class="dd-wrap" id="ddPreset">
+            <button type="button" class="dd-trigger dd-trigger-main" id="presetTrigger" data-dd="preset" aria-expanded="false" aria-controls="presetPanel">
+              <span class="dd-main-info">
+                <strong id="presetCurName">여권사진</strong>
+                <span id="presetCurSub" class="dd-sub">3.5×4.5cm</span>
+              </span>
+              <span class="dd-arrow" aria-hidden="true">▾</span>
+            </button>
+            <div class="dd-panel" id="presetPanel" aria-hidden="true">
+              <div class="dd-panel-inner">
+                <div id="presetList" class="preset-list"></div>
+              </div>
+            </div>
+          </div>
+
           <div id="customRow" class="custom-row hidden">
             <div class="custom-dims">
               <input type="number" id="customW" class="num-in" value="800" min="50" max="4000" placeholder="가로" />
@@ -91,28 +106,61 @@
               <span class="ratio-lbl lbl-free">자유비율</span>
             </label>
           </div>
-          <div class="opt-row">
-            <span class="opt-lbl">포맷</span>
-            <div class="seg-group" id="fmtGroup">
-              <button type="button" class="seg active" data-fmt="jpg">JPG</button>
-              <button type="button" class="seg" data-fmt="png">PNG</button>
-              <button type="button" class="seg" data-fmt="pdf">PDF</button>
-              <button type="button" class="seg" data-fmt="gif">GIF</button>
+
+          <div class="dd-opt-grid" id="optDropdowns">
+            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdFmt" data-dd="fmt" aria-expanded="false" aria-controls="panelFmt">
+              <span class="dd-opt-k">포맷</span>
+              <strong id="valFmt" class="dd-opt-v">JPG</strong>
+              <span class="dd-arrow" aria-hidden="true">▾</span>
+            </button>
+            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdDpi" data-dd="dpi" aria-expanded="false" aria-controls="panelDpi">
+              <span class="dd-opt-k">화질</span>
+              <strong id="valDpi" class="dd-opt-v">300dpi</strong>
+              <span class="dd-arrow" aria-hidden="true">▾</span>
+            </button>
+            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdKb" data-dd="kb" aria-expanded="false" aria-controls="panelKb">
+              <span class="dd-opt-k">용량</span>
+              <strong id="valKb" class="dd-opt-v">기본</strong>
+              <span class="dd-arrow" aria-hidden="true">▾</span>
+            </button>
+          </div>
+
+          <div class="dd-panel dd-opt-panel" id="panelFmt" aria-hidden="true">
+            <div class="dd-panel-inner">
+              <div class="dd-panel-pad">
+                <div class="seg-group" id="fmtGroup">
+                  <button type="button" class="seg active" data-fmt="jpg">JPG</button>
+                  <button type="button" class="seg" data-fmt="png">PNG</button>
+                  <button type="button" class="seg" data-fmt="pdf">PDF</button>
+                  <button type="button" class="seg" data-fmt="gif">GIF</button>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="opt-row">
-            <span class="opt-lbl">화질</span>
-            <div class="seg-group" id="dpiGroup">
-              <button type="button" class="seg active" data-dpi="300">300dpi</button>
-              <button type="button" class="seg" data-dpi="600">600dpi</button>
-            </div>
-            <span class="opt-lbl ml">용량</span>
-            <div class="seg-group" id="kbGroup">
-              <button type="button" class="seg active" data-kb="0">기본</button>
-              <button type="button" class="seg" data-kb="500">500K</button>
-              <button type="button" class="seg" data-kb="250">250K</button>
+
+          <div class="dd-panel dd-opt-panel" id="panelDpi" aria-hidden="true">
+            <div class="dd-panel-inner">
+              <div class="dd-panel-pad">
+                <div class="seg-group" id="dpiGroup">
+                  <button type="button" class="seg active" data-dpi="300">300dpi</button>
+                  <button type="button" class="seg" data-dpi="600">600dpi</button>
+                </div>
+              </div>
             </div>
           </div>
+
+          <div class="dd-panel dd-opt-panel" id="panelKb" aria-hidden="true">
+            <div class="dd-panel-inner">
+              <div class="dd-panel-pad">
+                <div class="seg-group" id="kbGroup">
+                  <button type="button" class="seg active" data-kb="0">기본</button>
+                  <button type="button" class="seg" data-kb="500">500K</button>
+                  <button type="button" class="seg" data-kb="250">250K</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div id="pdfOptRow" class="opt-row hidden">
             <span class="opt-lbl">PDF</span>
             <div class="seg-group" id="pdfModeGroup">
@@ -149,6 +197,11 @@
             </div>
             <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
           </div>
+          <div class="apply-bar">
+            <button type="button" id="btnApplyOne" class="apply-btn one" disabled>선택적용</button>
+            <button type="button" id="btnApplyAll" class="apply-btn all" disabled>일괄적용</button>
+          </div>
+          <div id="applyStatus" class="apply-status">사진 불러오기 후 포맷·화질·용량을 [선택적용] 또는 [일괄적용] 하세요</div>
         </section>
       </div>
 
@@ -218,11 +271,11 @@
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4" crossorigin="anonymous" async></script>
-  <script src="./js/gate.js?v=1.0.4"></script>
+  <script src="./js/gate.js?v=1.0.5"></script>
   <script src="./js/presets.js"></script>
   <script src="./js/gif-encoder.js"></script>
   <script src="./js/crop-snap.js"></script>
   <script src="./js/converter.js"></script>
-  <script src="./js/app.js?v=1.0.4"></script>
+  <script src="./js/app.js?v=1.0.5"></script>
 </body>
 </html>
