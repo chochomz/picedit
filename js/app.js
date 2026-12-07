@@ -5,8 +5,85 @@
   let previewTimer = null;
   let customLockRatio = 1;
   let syncingCustom = false;
+  let openDd = null;
+
   const getPreset = () => window.AppPresets.find((p) => p.id === state.presetId) || window.AppPresets[0];
   const clampDim = (v) => Math.max(50, Math.min(4000, Math.round(v)));
+  const snapshotOpts = () => ({ fmt: state.fmt, dpi: state.dpi, maxKb: state.maxKb, pdfMode: state.pdfMode, gifMode: state.gifMode });
+  const getPhotoOpts = (ph) => (ph && ph.opts ? ph.opts : snapshotOpts());
+  const formatKbLabel = (kb) => (kb === 0 ? '기본' : kb + 'K');
+  const optsSummary = (o) => `${o.fmt.toUpperCase()}·${o.dpi}dpi·${formatKbLabel(o.maxKb)}`;
+  const isSameOpts = (a, b) => a && b && a.fmt === b.fmt && a.dpi === b.dpi && a.maxKb === b.maxKb && a.pdfMode === b.pdfMode && a.gifMode === b.gifMode;
+
+  const DD_MAP = {
+    preset: { btn: 'presetTrigger', panel: 'presetPanel' },
+    fmt: { btn: 'btnDdFmt', panel: 'panelFmt' },
+    dpi: { btn: 'btnDdDpi', panel: 'panelDpi' },
+    kb: { btn: 'btnDdKb', panel: 'panelKb' }
+  };
+
+  function closeAllDropdowns() {
+    openDd = null;
+    Object.keys(DD_MAP).forEach((k) => {
+      const b = $(DD_MAP[k].btn), p = $(DD_MAP[k].panel);
+      if (b) { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }
+      if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
+    });
+  }
+
+  function toggleDropdown(key) {
+    if (!window.AppGate.isUnlocked()) return;
+    const willOpen = openDd !== key;
+    closeAllDropdowns();
+    if (willOpen && DD_MAP[key]) {
+      openDd = key;
+      const b = $(DD_MAP[key].btn), p = $(DD_MAP[key].panel);
+      if (b) { b.classList.add('open'); b.setAttribute('aria-expanded', 'true'); }
+      if (p) { p.classList.add('open'); p.setAttribute('aria-hidden', 'false'); }
+    }
+  }
+
+  function updateDropdownLabels() {
+    const p = getPreset();
+    $('presetCurName').textContent = p.name;
+    $('presetCurSub').textContent = p.cm;
+    $('valFmt').textContent = state.fmt.toUpperCase();
+    $('valDpi').textContent = `${state.dpi}dpi`;
+    $('valKb').textContent = formatKbLabel(state.maxKb);
+  }
+
+  function updateApplyUI() {
+    const total = state.photos.length;
+    const ph = state.activeIdx >= 0 ? state.photos[state.activeIdx] : null;
+    const btnOne = $('btnApplyOne'), btnAll = $('btnApplyAll'), stEl = $('applyStatus');
+    btnOne.disabled = !ph;
+    btnAll.disabled = total === 0;
+    btnOne.textContent = ph ? `선택적용 (${state.activeIdx + 1}번)` : '선택적용';
+    btnAll.textContent = total > 0 ? `일괄적용 (${total}장)` : '일괄적용';
+
+    if (!ph) {
+      btnOne.classList.remove('pending');
+      btnAll.classList.remove('pending');
+      stEl.classList.remove('pending');
+      stEl.textContent = '사진 불러오기 후 포맷·화질·용량을 [선택적용] 또는 [일괄적용] 하세요';
+      return;
+    }
+
+    const applied = getPhotoOpts(ph);
+    const pending = snapshotOpts();
+    const diffOne = !isSameOpts(applied, pending);
+    const diffAny = state.photos.some((item) => !isSameOpts(getPhotoOpts(item), pending));
+
+    btnOne.classList.toggle('pending', diffOne);
+    btnAll.classList.toggle('pending', diffAny);
+    stEl.classList.toggle('pending', diffOne);
+
+    if (diffOne) {
+      stEl.textContent = `${state.activeIdx + 1}번 적용값: ${optsSummary(applied)} ▶ 변경대기: ${optsSummary(pending)} (적용 클릭)`;
+    } else {
+      stEl.textContent = `${state.activeIdx + 1}번 적용됨: ${optsSummary(applied)}`;
+    }
+  }
 
   function getCustomBaseRatio() {
     const ph = state.photos[state.activeIdx];
@@ -23,11 +100,8 @@
     const wVal = parseFloat($('customW').value);
     const hVal = parseFloat($('customH').value);
     syncingCustom = true;
-    if (anchor === 'h' && hVal > 0) {
-      $('customW').value = String(clampDim(hVal * ratio));
-    } else if (wVal > 0) {
-      $('customH').value = String(clampDim(wVal / ratio));
-    }
+    if (anchor === 'h' && hVal > 0) $('customW').value = String(clampDim(hVal * ratio));
+    else if (wVal > 0) $('customH').value = String(clampDim(wVal / ratio));
     syncingCustom = false;
   }
 
@@ -40,11 +114,8 @@
       const ratio = getCustomBaseRatio();
       customLockRatio = ratio;
       syncingCustom = true;
-      if (changed === 'w' && wVal > 0) {
-        $('customH').value = String(clampDim(wVal / ratio));
-      } else if (changed === 'h' && hVal > 0) {
-        $('customW').value = String(clampDim(hVal * ratio));
-      }
+      if (changed === 'w' && wVal > 0) $('customH').value = String(clampDim(wVal / ratio));
+      else if (changed === 'h' && hVal > 0) $('customW').value = String(clampDim(hVal * ratio));
       syncingCustom = false;
     } else if (wVal > 0 && hVal > 0) {
       customLockRatio = wVal / hVal;
@@ -60,8 +131,10 @@
     syncCropAspect();
   }
 
-  function getTargetDims(photo) {
-    const p = getPreset(), sc = p.isId && state.dpi === 600 ? 2 : 1;
+  function getTargetDims(photo, optsOverride) {
+    const p = getPreset();
+    const dpi = optsOverride ? optsOverride.dpi : state.dpi;
+    const sc = p.isId && dpi === 600 ? 2 : 1;
     let w = p.w * sc, h = p.h * sc, aspect = null;
     if (p.id === 'custom') {
       w = Math.max(50, Math.min(4000, parseInt($('customW').value, 10) || 800));
@@ -77,11 +150,15 @@
   }
 
   function renderPresets() {
-    const box = $('presetList'); box.innerHTML = ''; const sc = state.dpi === 600 ? 2 : 1;
+    const box = $('presetList'); box.textContent = ''; const sc = state.dpi === 600 ? 2 : 1;
     window.AppPresets.forEach((p) => {
       const act = p.id === state.presetId, px = p.isId ? `${p.w * sc}×${p.h * sc}` : (p.id === 'daily' ? '비율유지' : '직접설정');
       const lb = document.createElement('label'); lb.className = 'preset-item' + (act ? ' active' : '');
-      lb.innerHTML = `<input type="radio" name="preset" value="${p.id}" ${act ? 'checked' : ''} /><span class="p-name">${p.name}</span><span class="p-cm">${p.cm}</span><span class="p-px">${px}</span>`;
+      const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'preset'; inp.value = p.id; inp.checked = act;
+      const sName = document.createElement('span'); sName.className = 'p-name'; sName.textContent = p.name;
+      const sCm = document.createElement('span'); sCm.className = 'p-cm'; sCm.textContent = p.cm;
+      const sPx = document.createElement('span'); sPx.className = 'p-px'; sPx.textContent = px;
+      lb.append(inp, sName, sCm, sPx);
       lb.addEventListener('click', () => {
         if (!window.AppGate.isUnlocked()) return;
         state.presetId = p.id; state.swapped = false;
@@ -89,23 +166,33 @@
         if (p.id === 'custom' && !$('customFree').checked) syncCustomFromRatio('w');
         const gm = p.isId ? 'face' : 'grid'; window.CropSnapEngine.setGuideMode(gm);
         $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
-        renderPresets(); syncCropAspect();
+        renderPresets(); syncCropAspect(); closeAllDropdowns();
       });
       box.appendChild(lb);
     });
+    updateDropdownLabels();
     const cur = getTargetDims(state.photos[state.activeIdx]); $('presetBadge').textContent = `${cur.w}×${cur.h}`;
   }
 
   function renderSlots() {
     $('photoSlots').querySelectorAll('.slot-btn').forEach((btn, i) => {
       const ph = state.photos[i];
-      if (ph) { btn.disabled = false; btn.classList.add('filled'); btn.classList.toggle('active', i === state.activeIdx); btn.style.backgroundImage = `url("${ph.safeUrl}")`; }
-      else { btn.disabled = true; btn.classList.remove('filled', 'active'); btn.style.backgroundImage = ''; }
-      btn.textContent = String(i + 1);
+      btn.textContent = '';
+      if (ph) {
+        btn.disabled = false; btn.classList.add('filled'); btn.classList.toggle('active', i === state.activeIdx);
+        btn.style.backgroundImage = `url("${ph.safeUrl}")`;
+        const numEl = document.createElement('span'); numEl.className = 'slot-num'; numEl.textContent = String(i + 1);
+        const tagEl = document.createElement('span'); tagEl.className = 'slot-tag'; tagEl.textContent = getPhotoOpts(ph).fmt.toUpperCase();
+        btn.append(numEl, tagEl);
+      } else {
+        btn.disabled = true; btn.classList.remove('filled', 'active'); btn.style.backgroundImage = '';
+        btn.textContent = String(i + 1);
+      }
     });
     $('photoCount').textContent = `${state.photos.length} / 5`;
     $('btnDelPhoto').disabled = state.activeIdx < 0; $('btnConvertSave').disabled = state.photos.length === 0;
     $('zoomSlider').disabled = state.activeIdx < 0; $('rotSlider').disabled = state.activeIdx < 0;
+    updateApplyUI();
   }
 
   function saveCurrentCropData() {
@@ -120,12 +207,12 @@
       $('previewImg').classList.add('hidden'); $('previewNone').classList.remove('hidden');
       ['metaDim', 'metaSpec', 'metaSize', 'metaName'].forEach((k) => ($(k).textContent = '-')); $('statusText').textContent = '대기'; return;
     }
-    const ph = state.photos[idx];
+    const ph = state.photos[idx], opts = getPhotoOpts(ph);
     if (ph.width > 0 && ph.height > 0) {
       customLockRatio = ph.width / ph.height;
       if (state.presetId === 'custom' && !$('customFree').checked) syncCustomFromRatio('w');
     }
-    const dims = getTargetDims(ph);
+    const dims = getTargetDims(ph, opts);
     $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     emptyEl.classList.add('hidden'); imgEl.classList.remove('hidden'); imgEl.src = ph.safeUrl;
     $('rotSlider').value = (ph.cropData && ph.cropData.rotate) || 0; $('rotVal').textContent = `${Number($('rotSlider').value).toFixed(1)}°`;
@@ -137,62 +224,86 @@
   }
 
   function syncCropAspect() {
-    const ph = state.photos[state.activeIdx], dims = getTargetDims(ph);
+    const ph = state.photos[state.activeIdx];
+    const opts = ph ? getPhotoOpts(ph) : snapshotOpts();
+    const dims = getTargetDims(ph, opts);
     $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     if (ph) { window.CropSnapEngine.setAspectRatio(dims.aspect); clearTimeout(previewTimer); previewTimer = setTimeout(updateLivePreview, 140); }
   }
 
-  function makeFileName(index, total) {
-    const p = getPreset(), dims = getTargetDims(state.photos[index] || state.photos[0]);
-    const clean = p.name.replace(/[\/\s]/g, '_'), suf = total > 1 && state.fmt !== 'pdf' && !(state.fmt === 'gif' && state.gifMode !== 'single') ? `_${index + 1}` : '';
-    return `${clean}_${dims.w}x${dims.h}_${state.dpi}dpi${suf}.${state.fmt}`;
+  function makeFileName(index, total, optsOverride) {
+    const ph = state.photos[index] || state.photos[0];
+    const opts = optsOverride || getPhotoOpts(ph);
+    const p = getPreset(), dims = getTargetDims(ph, opts);
+    const clean = p.name.replace(/[\/\s]/g, '_');
+    const suf = total > 1 ? `_${index + 1}` : '';
+    return `${clean}_${dims.w}x${dims.h}_${opts.dpi}dpi${suf}.${opts.fmt}`;
   }
 
   async function updateLivePreview() {
     if (state.activeIdx < 0 || !state.photos[state.activeIdx]) return;
-    const dims = getTargetDims(state.photos[state.activeIdx]);
-    const canvas = window.CropSnapEngine.renderCanvas(dims.w, dims.h, state.fmt !== 'png'); if (!canvas) return;
+    const ph = state.photos[state.activeIdx], opts = getPhotoOpts(ph);
+    const dims = getTargetDims(ph, opts);
+    const canvas = window.CropSnapEngine.renderCanvas(dims.w, dims.h, opts.fmt !== 'png'); if (!canvas) return;
     $('statusText').textContent = '계산중…';
-    const blob = await window.ImageConverter.toRasterBlob(canvas, state.fmt === 'png' ? 'png' : 'jpg', state.dpi, state.maxKb);
+    const blob = await window.ImageConverter.toRasterBlob(canvas, opts.fmt === 'png' ? 'png' : 'jpg', opts.dpi, opts.maxKb);
     canvas.width = 0; canvas.height = 0;
     if (state.lastResult && state.lastResult.previewUrl) URL.revokeObjectURL(state.lastResult.previewUrl);
     const pvUrl = URL.createObjectURL(blob); state.lastResult = { files: null, previewUrl: pvUrl };
     $('previewImg').src = pvUrl; $('previewImg').classList.remove('hidden'); $('previewNone').classList.add('hidden');
     const kb = (blob.size / 1024).toFixed(1);
     $('metaDim').textContent = `${dims.w} × ${dims.h} px`;
-    $('metaSpec').textContent = `${state.fmt.toUpperCase()} / ${state.dpi}dpi` + (state.photos.length > 1 ? ` (${state.photos.length}장)` : '');
-    $('metaSize').textContent = (state.fmt === 'jpg' || state.fmt === 'png') ? `${kb} KB` : `약 ${kb} KB (${state.fmt.toUpperCase()})`;
-    $('metaName').textContent = makeFileName(state.activeIdx, state.photos.length);
+    $('metaSpec').textContent = `${opts.fmt.toUpperCase()} / ${opts.dpi}dpi / ${formatKbLabel(opts.maxKb)}` + (state.photos.length > 1 ? ` (${state.activeIdx + 1}/${state.photos.length})` : '');
+    $('metaSize').textContent = (opts.fmt === 'jpg' || opts.fmt === 'png') ? `${kb} KB` : `약 ${kb} KB (${opts.fmt.toUpperCase()})`;
+    $('metaName').textContent = makeFileName(state.activeIdx, state.photos.length, opts);
     $('statusText').textContent = '변환 준비 완료';
   }
 
   async function buildFinalFiles() {
     saveCurrentCropData(); $('statusText').textContent = '변환 중…';
-    const canvases = [], total = state.photos.length;
+    const items = [], total = state.photos.length;
     for (let i = 0; i < total; i++) {
-      const ph = state.photos[i], dims = getTargetDims(ph);
+      const ph = state.photos[i], opts = getPhotoOpts(ph), dims = getTargetDims(ph, opts);
       const c = (i === state.activeIdx && window.CropSnapEngine.getInstance())
-        ? window.CropSnapEngine.renderCanvas(dims.w, dims.h, state.fmt !== 'png')
-        : await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, state.fmt !== 'png');
-      canvases.push({ canvas: c, dims });
+        ? window.CropSnapEngine.renderCanvas(dims.w, dims.h, opts.fmt !== 'png')
+        : await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, opts.fmt !== 'png');
+      items.push({ canvas: c, dims, opts, idx: i });
     }
     const out = [];
-    if (state.fmt === 'pdf') {
-      const f = canvases[0].dims;
-      out.push({ name: makeFileName(0, total), blob: await window.ImageConverter.toPdfBlob(canvases.map((x) => x.canvas), { dpi: state.dpi, pdfMode: state.pdfMode, mmW: f.mmW, mmH: f.mmH }) });
-    } else if (state.fmt === 'gif') {
-      if (state.gifMode !== 'single' && canvases.length > 1) {
-        const bw = canvases[0].canvas.width, bh = canvases[0].canvas.height;
-        const norm = canvases.map((x) => {
-          if (x.canvas.width === bw && x.canvas.height === bh) return x.canvas;
-          const nc = document.createElement('canvas'); nc.width = bw; nc.height = bh; nc.getContext('2d').drawImage(x.canvas, 0, 0, bw, bh); return nc;
-        });
-        out.push({ name: makeFileName(0, 1), blob: window.ImageConverter.toGifBlob(norm, state.gifMode === 'anim500' ? 500 : 1000) });
-      } else for (let i = 0; i < canvases.length; i++) out.push({ name: makeFileName(i, total), blob: window.ImageConverter.toGifBlob([canvases[i].canvas], 0) });
+    const allPdfSame = items.length > 0 && items.every((x) => x.opts.fmt === 'pdf' && x.opts.pdfMode === items[0].opts.pdfMode && x.opts.dpi === items[0].opts.dpi);
+    const allGifAnimSame = items.length > 1 && items.every((x) => x.opts.fmt === 'gif' && x.opts.gifMode !== 'single' && x.opts.gifMode === items[0].opts.gifMode);
+
+    if (allPdfSame) {
+      const f = items[0];
+      out.push({
+        name: makeFileName(0, 1, f.opts),
+        blob: await window.ImageConverter.toPdfBlob(items.map((x) => x.canvas), { dpi: f.opts.dpi, pdfMode: f.opts.pdfMode, mmW: f.dims.mmW, mmH: f.dims.mmH })
+      });
+    } else if (allGifAnimSame) {
+      const bw = items[0].canvas.width, bh = items[0].canvas.height;
+      const norm = items.map((x) => {
+        if (x.canvas.width === bw && x.canvas.height === bh) return x.canvas;
+        const nc = document.createElement('canvas'); nc.width = bw; nc.height = bh; nc.getContext('2d').drawImage(x.canvas, 0, 0, bw, bh); return nc;
+      });
+      out.push({ name: makeFileName(0, 1, items[0].opts), blob: window.ImageConverter.toGifBlob(norm, items[0].opts.gifMode === 'anim500' ? 500 : 1000) });
     } else {
-      for (let i = 0; i < canvases.length; i++) out.push({ name: makeFileName(i, total), blob: await window.ImageConverter.toRasterBlob(canvases[i].canvas, state.fmt, state.dpi, state.maxKb) });
+      for (const it of items) {
+        if (it.opts.fmt === 'pdf') {
+          out.push({
+            name: makeFileName(it.idx, total, it.opts),
+            blob: await window.ImageConverter.toPdfBlob([it.canvas], { dpi: it.opts.dpi, pdfMode: it.opts.pdfMode, mmW: it.dims.mmW, mmH: it.dims.mmH })
+          });
+        } else if (it.opts.fmt === 'gif') {
+          out.push({ name: makeFileName(it.idx, total, it.opts), blob: window.ImageConverter.toGifBlob([it.canvas], 0) });
+        } else {
+          out.push({
+            name: makeFileName(it.idx, total, it.opts),
+            blob: await window.ImageConverter.toRasterBlob(it.canvas, it.opts.fmt, it.opts.dpi, it.opts.maxKb)
+          });
+        }
+      }
     }
-    canvases.forEach((x) => { x.canvas.width = 0; x.canvas.height = 0; });
+    items.forEach((x) => { x.canvas.width = 0; x.canvas.height = 0; });
     const kb = (out.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(1);
     $('metaSize').textContent = out.length > 1 ? `총 ${kb} KB (${out.length}개)` : `${kb} KB`;
     $('statusText').textContent = '저장 위치 선택';
@@ -224,6 +335,7 @@
   }
 
   window.addEventListener('app:logout', () => {
+    closeAllDropdowns();
     clearTimeout(previewTimer);
     window.CropSnapEngine.destroy();
     state.photos.forEach((ph) => { if (ph && ph.safeUrl) URL.revokeObjectURL(ph.safeUrl); });
@@ -237,17 +349,60 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     renderPresets(); renderSlots();
+
+    // 슬라이드 풀다운 트리거 바인딩
+    document.querySelectorAll('.dd-trigger[data-dd]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown(btn.dataset.dd);
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (!openDd) return;
+      if (!e.target.closest('.dd-wrap, .dd-opt-grid, .dd-opt-panel')) closeAllDropdowns();
+    });
+
+    // 엄격적용: 풀다운 변경 시 state(대기값)만 업데이트하고 [선택적용]/[일괄적용]으로 사진 반영
     const bindSeg = (id, key, cb) => $(id).addEventListener('click', (e) => {
       const b = e.target.closest('.seg'); if (!b || !window.AppGate.isUnlocked()) return;
-      state[key] = isNaN(b.dataset[Object.keys(b.dataset)[0]]) ? b.dataset[Object.keys(b.dataset)[0]] : Number(b.dataset[Object.keys(b.dataset)[0]]);
+      const raw = b.dataset[Object.keys(b.dataset)[0]];
+      state[key] = isNaN(raw) ? raw : Number(raw);
       $(id).querySelectorAll('.seg').forEach((x) => x.classList.toggle('active', x === b));
+      updateDropdownLabels();
+      updateApplyUI();
       cb();
     });
-    bindSeg('fmtGroup', 'fmt', () => { $('pdfOptRow').classList.toggle('hidden', state.fmt !== 'pdf'); $('gifOptRow').classList.toggle('hidden', state.fmt !== 'gif'); $('saveDrawer').classList.add('hidden'); updateLivePreview(); });
-    bindSeg('dpiGroup', 'dpi', () => { renderPresets(); syncCropAspect(); });
-    bindSeg('kbGroup', 'maxKb', updateLivePreview);
-    bindSeg('pdfModeGroup', 'pdfMode', () => $('saveDrawer').classList.add('hidden'));
-    bindSeg('gifModeGroup', 'gifMode', () => $('saveDrawer').classList.add('hidden'));
+    bindSeg('fmtGroup', 'fmt', () => {
+      $('pdfOptRow').classList.toggle('hidden', state.fmt !== 'pdf');
+      $('gifOptRow').classList.toggle('hidden', state.fmt !== 'gif');
+      closeAllDropdowns();
+    });
+    bindSeg('dpiGroup', 'dpi', () => { renderPresets(); closeAllDropdowns(); });
+    bindSeg('kbGroup', 'maxKb', () => { closeAllDropdowns(); });
+    bindSeg('pdfModeGroup', 'pdfMode', () => {});
+    bindSeg('gifModeGroup', 'gifMode', () => {});
+
+    // [선택적용] 현재 선택된 사진 1장에만 적용
+    $('btnApplyOne').addEventListener('click', () => {
+      if (!window.AppGate.isUnlocked() || state.activeIdx < 0 || !state.photos[state.activeIdx]) return;
+      const snap = snapshotOpts();
+      state.photos[state.activeIdx].opts = snap;
+      $('saveDrawer').classList.add('hidden');
+      renderSlots();
+      syncCropAspect();
+      window.AppGate.toast(`${state.activeIdx + 1}번 사진에 ${optsSummary(snap)} 적용`);
+    });
+
+    // [일괄적용] 불러온 전체 사진(최대 5장)에 동일 적용
+    $('btnApplyAll').addEventListener('click', () => {
+      if (!window.AppGate.isUnlocked() || !state.photos.length) return;
+      const snap = snapshotOpts();
+      state.photos.forEach((ph) => { ph.opts = Object.assign({}, snap); });
+      $('saveDrawer').classList.add('hidden');
+      renderSlots();
+      syncCropAspect();
+      window.AppGate.toast(`전체 ${state.photos.length}장에 ${optsSummary(snap)} 일괄적용`);
+    });
 
     $('customW').addEventListener('input', () => onCustomDimInput('w'));
     $('customH').addEventListener('input', () => onCustomDimInput('h'));
@@ -267,9 +422,13 @@
       if (!window.AppGate.isUnlocked()) return;
       const list = Array.from(e.target.files || []).slice(0, 5 - state.photos.length); if (!list.length) return;
       $('statusText').textContent = '사진 불러오는 중…'; let first = -1;
+      const initOpts = snapshotOpts();
       for (const file of list) {
-        try { const safe = await window.ImageConverter.loadSafeImage(file); if (first === -1) first = state.photos.length; state.photos.push({ id: Date.now() + Math.random(), name: file.name, safeUrl: safe.url, width: safe.width, height: safe.height, cropData: null }); }
-        catch { window.AppGate.toast('지원하지 않는 이미지 형식'); }
+        try {
+          const safe = await window.ImageConverter.loadSafeImage(file);
+          if (first === -1) first = state.photos.length;
+          state.photos.push({ id: Date.now() + Math.random(), name: file.name, safeUrl: safe.url, width: safe.width, height: safe.height, cropData: null, opts: Object.assign({}, initOpts) });
+        } catch { window.AppGate.toast('지원하지 않는 이미지 형식'); }
       }
       renderSlots(); if (first >= 0) selectPhoto(first);
     });
@@ -301,7 +460,7 @@
     });
     $('actImgSave').addEventListener('click', async () => {
       const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (state.fmt === 'pdf') { window.AppGate.toast('PDF는 [파일저장] 또는 [공유] 사용'); return; }
+      if (files.some((f) => /\.pdf$/i.test(f.name))) { window.AppGate.toast('PDF 포함 시 [파일저장] 또는 [공유] 사용'); return; }
       if (/iphone|ipad|ipod|android/i.test(navigator.userAgent) && (await runOsShare(files))) return;
       if (files.length === 1) await saveViaPickerOrDownload(files[0].blob, files[0].name);
       else await saveViaPickerOrDownload(await window.ImageConverter.toZipBlob(files), `사진변환_${files.length}장.zip`);
@@ -317,7 +476,7 @@
     });
     $('actKakaoApi').addEventListener('click', async () => {
       const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (state.fmt !== 'jpg' && state.fmt !== 'png') { window.AppGate.toast('PDF·GIF는 [공유(카톡·메일)] 사용'); return; }
+      if (!/\.(jpg|jpeg|png)$/i.test(files[0].name)) { window.AppGate.toast('PDF·GIF는 [공유(카톡·메일)] 사용'); return; }
       if (!KAKAO_JS_KEY) { window.AppGate.toast('js/app.js 상단에 카카오 JS 키 입력 필요'); return; }
       if (!window.Kakao) { window.AppGate.toast('오프라인 상태 또는 카카오 SDK 미로드'); return; }
       try {
