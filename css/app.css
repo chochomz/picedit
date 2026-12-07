@@ -24,32 +24,32 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .card-title { font-size:12.5px; font-weight:700; white-space:nowrap; }
 .badge { margin-left:auto; padding:2px 6px; border-radius:4px; background:var(--blue-lt); color:var(--blue); font-size:11px; font-weight:700; white-space:nowrap; }
 .status-txt { margin-left:auto; font-size:11px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.preset-list { display:flex; flex-direction:column; gap:3px; margin-bottom:6px; }
+.preset-list { display:flex; flex-direction:column; gap:3px; padding:5px 0 2px; }
 .preset-item { display:grid; grid-template-columns:16px minmax(0,1.3fr) auto auto; align-items:center; gap:6px; padding:5px 6px; border:1px solid #e5e7eb; border-radius:6px; cursor:pointer; background:#fff; }
 .preset-item.active { border-color:var(--blue); background:var(--blue-lt); }
 .preset-item input[type="radio"] { margin:0; accent-color:var(--blue); width:14px; height:14px; }
 .p-name { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .p-cm { font-size:11px; color:var(--sub); white-space:nowrap; }
 .p-px { font-size:11px; font-weight:700; color:var(--blue); white-space:nowrap; font-variant-numeric:tabular-nums; }
-.custom-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; padding:6px 7px; background:#fff; border:1px solid var(--line); border-radius:6px; }
+.custom-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin:6px 0 2px; padding:6px 7px; background:#fff; border:1px solid var(--line); border-radius:6px; }
 .custom-dims { display:flex; align-items:center; gap:4px; }
 .num-in { width:62px; height:26px; padding:0 5px; border:1px solid var(--line); border-radius:4px; text-align:center; font-size:12px; }
 .sep, .unit { font-size:11px; color:var(--sub); white-space:nowrap; }
 .chk-inline { margin-left:auto; display:inline-flex; align-items:center; gap:3px; font-size:11.5px; white-space:nowrap; }
-.opt-row { display:flex; align-items:center; gap:4px; margin-top:4px; flex-wrap:nowrap; }
+.opt-row { display:flex; align-items:center; gap:4px; margin-top:5px; flex-wrap:nowrap; }
 .opt-lbl { font-size:11px; font-weight:700; color:var(--sub); white-space:nowrap; }
 .opt-lbl.ml { margin-left:4px; }
 .seg-group { display:flex; flex:1; border:1px solid var(--line); border-radius:5px; overflow:hidden; min-width:0; }
-.seg { flex:1; height:25px; padding:0 4px; border:0; border-right:1px solid var(--line); background:#fff; color:var(--text); font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.seg { flex:1; height:27px; padding:0 4px; border:0; border-right:1px solid var(--line); background:#fff; color:var(--text); font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; }
 .seg:last-child { border-right:0; }
 .seg.active { background:var(--blue); color:#fff; }
 .slot-bar { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; }
-.slot-add { height:30px; padding:0 9px; border:0; border-radius:6px; background:var(--blue); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; }
+.slot-add { height:34px; padding:0 9px; border:0; border-radius:6px; background:var(--blue); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; }
 .slot-list { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; flex:1; min-width:0; }
-.slot-btn { height:30px; padding:0; border:1px solid var(--line); border-radius:6px; background:#f8fafc; color:#94a3b8; font-size:11.5px; font-weight:700; cursor:pointer; position:relative; overflow:hidden; }
-.slot-btn.filled { border-color:#93c5fd; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.8); background-size:cover; background-position:center; }
+.slot-btn { height:34px; padding:0; border:1px solid var(--line); border-radius:6px; background:#f8fafc; color:#94a3b8; font-size:11.5px; font-weight:700; cursor:pointer; position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; }
+.slot-btn.filled { border-color:#93c5fd; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.85); background-size:cover; background-position:center; }
 .slot-btn.active { border:2px solid var(--blue); box-shadow:0 0 0 1px var(--blue); }
-.slot-del { height:30px; padding:0 8px; border:1px solid #fecaca; border-radius:6px; background:#fef2f2; color:var(--danger); font-size:11.5px; font-weight:700; cursor:pointer; }
+.slot-del { height:34px; padding:0 8px; border:1px solid #fecaca; border-radius:6px; background:#fef2f2; color:var(--danger); font-size:11.5px; font-weight:700; cursor:pointer; }
 .slot-del:disabled { opacity:.4; cursor:default; }
 .head-actions { margin-left:auto; display:flex; gap:3px; flex-wrap:nowrap; }
 .mini-pill { height:22px; padding:0 6px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text); font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
@@ -115,7 +115,42 @@ body.unlocked .top-toast { top:10px; }
 .ratio-chk:checked ~ .ratio-track .ratio-thumb { transform:translateX(16px); }
 .ratio-chk:checked ~ .lbl-free { color:#7c3aed; }
 
-/* === v1.0.2~v1.0.4: 확장형 파스텔 스킨 시스템 (추후 data-skin 추가 확장 가능) === */
+/* === v1.0.5: 부드러운 슬라이드 풀다운 메뉴 === */
+.dd-wrap { margin-bottom:2px; }
+.dd-trigger { width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; border:1px solid var(--s1-bd, var(--line)); border-radius:7px; background:#fff; color:var(--text); cursor:pointer; transition:border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.dd-trigger-main { height:34px; padding:0 10px; }
+.dd-main-info { display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden; }
+.dd-main-info strong { font-size:12.5px; font-weight:800; color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+.dd-sub { font-size:11px; font-weight:600; color:var(--sub); }
+.dd-arrow { font-size:12px; color:var(--s1-acc, var(--blue)); transition:transform .24s cubic-bezier(.22,1,.36,1); flex:0 0 auto; }
+.dd-trigger.open { border-color:var(--s1-acc, var(--blue)); background:var(--blue-lt); box-shadow:0 0 0 2px rgba(29,78,216,.1); }
+.dd-trigger.open .dd-arrow { transform:rotate(180deg); }
+
+.dd-panel { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .26s cubic-bezier(.22,1,.36,1), opacity .2s ease; pointer-events:none; }
+.dd-panel.open { grid-template-rows:1fr; opacity:1; pointer-events:auto; }
+.dd-panel-inner { overflow:hidden; min-height:0; }
+.dd-panel-pad { padding:5px 0 2px; }
+
+.dd-opt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-top:6px; }
+.dd-opt-btn { height:32px; padding:0 7px; justify-content:flex-start; gap:4px; }
+.dd-opt-k { font-size:10.5px; font-weight:700; color:var(--sub); }
+.dd-opt-v { font-size:11.5px; font-weight:800; color:var(--s1-acc, var(--blue)); margin-right:auto; overflow:hidden; text-overflow:ellipsis; }
+
+/* === v1.0.5: Card 2 선택적용 / 일괄적용 바 & 슬롯 배지 === */
+.slot-num { font-size:11px; font-weight:800; }
+.slot-tag { font-size:9px; font-weight:800; padding:0 3px; border-radius:3px; background:rgba(17,24,39,.68); color:#fff; margin-top:1px; letter-spacing:-0.2px; }
+.apply-bar { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
+.apply-btn { height:30px; border-radius:6px; font-size:11.5px; font-weight:800; cursor:pointer; transition:transform .1s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.apply-btn:active:not(:disabled) { transform:scale(.98); }
+.apply-btn.one { border:1.5px solid var(--s2-acc, #047857); background:#fff; color:var(--s2-acc, #047857); }
+.apply-btn.all { border:1.5px solid var(--s2-acc, #047857); background:var(--s2-acc, #047857); color:#fff; }
+.apply-btn.pending { box-shadow:0 0 0 2.5px rgba(29,78,216,.28); border-color:var(--blue); }
+.apply-btn.all.pending { background:var(--blue); border-color:var(--blue); }
+.apply-btn:disabled { opacity:.4; cursor:default; box-shadow:none; }
+.apply-status { margin-top:5px; padding:4px 7px; border-radius:5px; background:rgba(255,255,255,.78); border:1px dashed var(--s2-bd, var(--line)); font-size:11px; font-weight:600; color:var(--sub); white-space:normal; line-height:1.3; }
+.apply-status.pending { border-color:var(--blue); color:var(--blue); background:#eff6ff; font-weight:700; }
+
+/* === v1.0.2~v1.0.5: 확장형 파스텔 스킨 시스템 === */
 :root, body[data-skin="pastel"] {
   --s1-bg:#f2f7ff; --s1-head:#e0eeff; --s1-bd:#9ec5fe; --s1-acc:#1d4ed8;
   --s2-bg:#f1fcf6; --s2-head:#dcfce7; --s2-bd:#86efac; --s2-acc:#047857;
@@ -152,4 +187,4 @@ body.unlocked .top-toast { top:10px; }
 .card[data-step="4"] .card-title { color:var(--s4-acc); }
 .card[data-step="4"] .status-txt { color:var(--s4-acc); font-weight:700; }
 
-@media (max-width:360px) { .card[data-step] .card-title { font-size:14px; } .card[data-step] .step-num { flex:0 0 20px; height:20px; font-size:12px; } }
+@media (max-width:360px) { .card[data-step] .card-title { font-size:14px; } .card[data-step] .step-num { flex:0 0 20px; height:20px; font-size:12px; } .dd-opt-btn { padding:0 5px; } }
