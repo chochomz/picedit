@@ -3,7 +3,62 @@
   const state = { presetId: 'passport', fmt: 'jpg', dpi: 300, maxKb: 0, pdfMode: 'fit', gifMode: 'single', swapped: false, photos: [], activeIdx: -1, lastResult: null };
   const $ = (id) => document.getElementById(id);
   let previewTimer = null;
+  let customLockRatio = 1;
+  let syncingCustom = false;
   const getPreset = () => window.AppPresets.find((p) => p.id === state.presetId) || window.AppPresets[0];
+  const clampDim = (v) => Math.max(50, Math.min(4000, Math.round(v)));
+
+  function getCustomBaseRatio() {
+    const ph = state.photos[state.activeIdx];
+    if (ph && ph.width > 0 && ph.height > 0) {
+      return state.swapped ? (ph.height / ph.width) : (ph.width / ph.height);
+    }
+    return customLockRatio > 0 ? customLockRatio : 1;
+  }
+
+  function syncCustomFromRatio(anchor) {
+    if (syncingCustom || $('customFree').checked) return;
+    const ratio = getCustomBaseRatio();
+    customLockRatio = ratio;
+    const wVal = parseFloat($('customW').value);
+    const hVal = parseFloat($('customH').value);
+    syncingCustom = true;
+    if (anchor === 'h' && hVal > 0) {
+      $('customW').value = String(clampDim(hVal * ratio));
+    } else if (wVal > 0) {
+      $('customH').value = String(clampDim(wVal / ratio));
+    }
+    syncingCustom = false;
+  }
+
+  function onCustomDimInput(changed) {
+    if (syncingCustom) return;
+    const free = $('customFree').checked;
+    const wVal = parseFloat($('customW').value);
+    const hVal = parseFloat($('customH').value);
+    if (!free) {
+      const ratio = getCustomBaseRatio();
+      customLockRatio = ratio;
+      syncingCustom = true;
+      if (changed === 'w' && wVal > 0) {
+        $('customH').value = String(clampDim(wVal / ratio));
+      } else if (changed === 'h' && hVal > 0) {
+        $('customW').value = String(clampDim(hVal * ratio));
+      }
+      syncingCustom = false;
+    } else if (wVal > 0 && hVal > 0) {
+      customLockRatio = wVal / hVal;
+    }
+    syncCropAspect();
+  }
+
+  function onCustomDimBlur(changed) {
+    const el = changed === 'w' ? $('customW') : $('customH');
+    const cur = parseInt(el.value, 10);
+    el.value = String(clampDim(isNaN(cur) ? 800 : cur));
+    if (!$('customFree').checked) syncCustomFromRatio(changed);
+    syncCropAspect();
+  }
 
   function getTargetDims(photo) {
     const p = getPreset(), sc = p.isId && state.dpi === 600 ? 2 : 1;
@@ -31,6 +86,7 @@
         if (!window.AppGate.isUnlocked()) return;
         state.presetId = p.id; state.swapped = false;
         $('customRow').classList.toggle('hidden', p.id !== 'custom');
+        if (p.id === 'custom' && !$('customFree').checked) syncCustomFromRatio('w');
         const gm = p.isId ? 'face' : 'grid'; window.CropSnapEngine.setGuideMode(gm);
         $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
         renderPresets(); syncCropAspect();
@@ -64,7 +120,13 @@
       $('previewImg').classList.add('hidden'); $('previewNone').classList.remove('hidden');
       ['metaDim', 'metaSpec', 'metaSize', 'metaName'].forEach((k) => ($(k).textContent = '-')); $('statusText').textContent = '대기'; return;
     }
-    const ph = state.photos[idx], dims = getTargetDims(ph);
+    const ph = state.photos[idx];
+    if (ph.width > 0 && ph.height > 0) {
+      customLockRatio = ph.width / ph.height;
+      if (state.presetId === 'custom' && !$('customFree').checked) syncCustomFromRatio('w');
+    }
+    const dims = getTargetDims(ph);
+    $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     emptyEl.classList.add('hidden'); imgEl.classList.remove('hidden'); imgEl.src = ph.safeUrl;
     $('rotSlider').value = (ph.cropData && ph.cropData.rotate) || 0; $('rotVal').textContent = `${Number($('rotSlider').value).toFixed(1)}°`;
     $('zoomSlider').value = 1; $('zoomVal').textContent = '100%';
@@ -161,6 +223,18 @@
     return false;
   }
 
+  window.addEventListener('app:logout', () => {
+    clearTimeout(previewTimer);
+    window.CropSnapEngine.destroy();
+    state.photos.forEach((ph) => { if (ph && ph.safeUrl) URL.revokeObjectURL(ph.safeUrl); });
+    state.photos = [];
+    state.activeIdx = -1;
+    if (state.lastResult && state.lastResult.previewUrl) URL.revokeObjectURL(state.lastResult.previewUrl);
+    state.lastResult = null;
+    $('saveDrawer').classList.add('hidden');
+    selectPhoto(-1);
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
     renderPresets(); renderSlots();
     const bindSeg = (id, key, cb) => $(id).addEventListener('click', (e) => {
@@ -174,7 +248,19 @@
     bindSeg('kbGroup', 'maxKb', updateLivePreview);
     bindSeg('pdfModeGroup', 'pdfMode', () => $('saveDrawer').classList.add('hidden'));
     bindSeg('gifModeGroup', 'gifMode', () => $('saveDrawer').classList.add('hidden'));
-    ['customW', 'customH', 'customFree'].forEach((id) => { $(id).addEventListener('input', syncCropAspect); $(id).addEventListener('change', syncCropAspect); });
+
+    $('customW').addEventListener('input', () => onCustomDimInput('w'));
+    $('customH').addEventListener('input', () => onCustomDimInput('h'));
+    $('customW').addEventListener('blur', () => onCustomDimBlur('w'));
+    $('customH').addEventListener('blur', () => onCustomDimBlur('h'));
+    $('customFree').addEventListener('change', () => {
+      if (!$('customFree').checked) {
+        const wVal = parseFloat($('customW').value), hVal = parseFloat($('customH').value);
+        if (state.photos[state.activeIdx]) syncCustomFromRatio('w');
+        else if (wVal > 0 && hVal > 0) customLockRatio = wVal / hVal;
+      }
+      syncCropAspect();
+    });
 
     $('btnAddPhoto').addEventListener('click', () => { if (!window.AppGate.isUnlocked()) return; if (state.photos.length >= 5) { window.AppGate.toast('최대 5장까지 가능'); return; } $('fileInput').value = ''; $('fileInput').click(); });
     $('fileInput').addEventListener('change', async (e) => {
