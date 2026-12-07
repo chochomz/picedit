@@ -21,24 +21,109 @@
   }
   window.AppGate = { isUnlocked: () => _ok, toast: showToast };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _deferredPrompt = e; });
+
+  function initLongDragRefresh() {
+    const bar = document.getElementById('ptrBar');
+    const fill = document.getElementById('ptrFill');
+    const txt = document.getElementById('ptrText');
+    if (!bar || !fill || !txt) return;
+    const HOLD_MS = 3000, PULL_PX = 55;
+    let tracking = false, holding = false, startY = 0, holdStart = 0, rafId = 0;
+
+    function cancelHold() {
+      holding = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      bar.classList.remove('active', 'ready');
+      fill.style.width = '0%';
+      txt.textContent = '계속 당기면 새로고침 (3.0초)';
+    }
+
+    function tick(now) {
+      if (!holding) return;
+      const elapsed = now - holdStart;
+      const pct = Math.min(100, (elapsed / HOLD_MS) * 100);
+      const rem = Math.max(0, (HOLD_MS - elapsed) / 1000);
+      fill.style.width = pct.toFixed(1) + '%';
+      if (elapsed >= HOLD_MS) {
+        holding = false;
+        tracking = false;
+        bar.classList.add('ready');
+        txt.textContent = '새로고침 실행 중…';
+        if (navigator.vibrate) { try { navigator.vibrate(30); } catch (_) {} }
+        setTimeout(() => location.reload(), 120);
+        return;
+      }
+      txt.textContent = '계속 당기면 새로고침 (' + rem.toFixed(1) + '초)';
+      rafId = requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || window.scrollY > 2) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('#cropStage, .cropper-container, input, textarea, select, button')) return;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      if (window.scrollY > 2 || dy < PULL_PX) {
+        if (holding) cancelHold();
+        return;
+      }
+      if (!holding) {
+        holding = true;
+        holdStart = performance.now();
+        bar.classList.add('active');
+        rafId = requestAnimationFrame(tick);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
+    window.addEventListener('touchcancel', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('gateInput'), wrap = document.getElementById('codeWrap'), ws = document.getElementById('workspace');
     input.addEventListener('input', () => {
       if (_ok) return;
       if (input.value.length === 4 && _chk(input.value)) {
-        _ok = true; ws.classList.remove('locked'); ws.removeAttribute('inert');
-        wrap.classList.add('unlocked'); input.type = 'text'; input.value = 'OK'; input.disabled = true; input.blur();
+        _ok = true;
+        ws.classList.remove('locked');
+        ws.removeAttribute('inert');
+        wrap.classList.add('unlocked');
+        document.body.classList.add('unlocked');
+        input.type = 'text'; input.value = 'OK'; input.disabled = true; input.blur();
       }
     });
+    const btnLogout = document.getElementById('btnLogout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', () => {
+        if (!_ok) return;
+        if (!confirm('로그아웃 하시겠습니까?\n작업 중인 사진이 초기화됩니다.')) return;
+        _ok = false;
+        ws.classList.add('locked');
+        ws.setAttribute('inert', '');
+        wrap.classList.remove('unlocked');
+        document.body.classList.remove('unlocked');
+        input.type = 'password'; input.value = ''; input.disabled = false;
+        window.dispatchEvent(new CustomEvent('app:logout'));
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        showToast('로그아웃 되었습니다');
+        setTimeout(() => input.focus(), 60);
+      });
+    }
     document.getElementById('btnInstall').addEventListener('click', async () => {
       if (_deferredPrompt) { _deferredPrompt.prompt(); await _deferredPrompt.userChoice; _deferredPrompt = null; }
       else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) showToast('하단 공유(↑) → 홈 화면에 추가');
       else showToast('브라우저 메뉴 → 앱/홈 화면 설치');
     });
     document.getElementById('btnLinkShare').addEventListener('click', async () => {
-      if (navigator.share) { try { await navigator.share({ title: '사진 변환기', url: location.href }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      if (navigator.share) { try { await navigator.share({ title: 'Pic-edit 사진 변환기', url: location.href }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(location.href); showToast('링크 복사 완료'); } catch { showToast(location.href); }
     });
+    initLongDragRefresh();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 })();
