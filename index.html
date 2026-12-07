@@ -15,10 +15,8 @@
   <link rel="stylesheet" href="./lib/cropper.min.css" />
   <link rel="stylesheet" href="./css/app.css" />
 </head>
-<body>
+<body data-skin="pastel">
   <header class="top-bar">
-    <button type="button" id="btnInstall" class="top-btn">+홈추가</button>
-    <button type="button" id="btnLinkShare" class="top-btn">링크공유</button>
     <div class="code-wrap" id="codeWrap">
       <input type="password" id="gateInput" class="code-input" inputmode="decimal" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="코드4자리" aria-label="접속코드" />
     </div>
@@ -26,9 +24,24 @@
   <div id="topToast" class="top-toast" aria-live="polite"></div>
 
   <main id="workspace" class="workspace locked" inert>
+    <div class="quick-icon-bar" aria-label="빠른 기능">
+      <button type="button" id="btnInstall" class="quick-icon-btn">
+        <span class="q-icon-wrap">
+          <img src="./conv_logo.png" alt="홈화면 추가" class="q-icon-img" decoding="async" draggable="false" />
+        </span>
+        <span class="q-icon-lbl">홈화면 추가</span>
+      </button>
+      <button type="button" id="btnLinkShare" class="quick-icon-btn">
+        <span class="q-icon-wrap">
+          <img src="./kconv_logo.png" alt="링크공유" class="q-icon-img" decoding="async" draggable="false" />
+        </span>
+        <span class="q-icon-lbl">링크공유</span>
+      </button>
+    </div>
+
     <div class="layout-grid">
       <div class="col-left">
-        <section class="card">
+        <section class="card" data-step="1">
           <div class="card-head">
             <span class="step-num">1</span>
             <span class="card-title">용도·규격 선택</span>
@@ -82,7 +95,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" data-step="2">
           <div class="card-head">
             <span class="step-num">2</span>
             <span class="card-title">사진 선택</span>
@@ -104,7 +117,7 @@
       </div>
 
       <div class="col-right">
-        <section class="card">
+        <section class="card" data-step="3">
           <div class="card-head">
             <span class="step-num">3</span>
             <span class="card-title">정밀 크롭</span>
@@ -135,7 +148,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" data-step="4">
           <div class="card-head">
             <span class="step-num">4</span>
             <span class="card-title">미리보기·저장</span>
