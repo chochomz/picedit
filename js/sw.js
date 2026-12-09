@@ -1,4 +1,4 @@
-const CACHE_NAME = 'photo-conv-v1.0.6';
+const CACHE_NAME = 'photo-conv-v1.0.7';
 const ASSETS = [
   './', './index.html', './manifest.json', './icon.svg',
   './conv_logo.png', './kconv_logo.png', './og_share.png',

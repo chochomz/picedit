@@ -1,5 +1,4 @@
 window.CropSnapEngine = (function () {
-  // === 1. 순수 픽셀 콘트라스트 경계선 분석 코어 (Worker & 폴백 공용) ===
   function analyzePixelsCore(rgba, w, h) {
     const n = w * h;
     const gray = new Uint8Array(n);
@@ -7,7 +6,6 @@ window.CropSnapEngine = (function () {
     const gxArr = new Int16Array(n);
     const gyArr = new Int16Array(n);
 
-    // 1) 그레이스케일 + 테두리 배경색 샘플링
     let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
     const bMarginX = Math.max(2, Math.floor(w * 0.06));
     const bMarginY = Math.max(2, Math.floor(h * 0.06));
@@ -28,7 +26,6 @@ window.CropSnapEngine = (function () {
     bgG = bgCnt ? bgG / bgCnt : 128;
     bgB = bgCnt ? bgB / bgCnt : 128;
 
-    // 2) Sobel 3x3 에지 강도 & 방향별 투영
     const rowGy = new Float32Array(h);
     const rowGx = new Float32Array(h);
     const colGx = new Float32Array(w);
@@ -57,11 +54,9 @@ window.CropSnapEngine = (function () {
     const avgMag = totalMag / Math.max(1, (w - 2) * (h - 2));
     const edgeTh = Math.max(48, avgMag * 1.45);
 
-    // 3) 배경 색차 + 에지 결합 전경 마스크 & 피부톤 클러스터링
     const colFg = new Float32Array(w);
     const rowFg = new Float32Array(h);
     let skinCnt = 0, skinXSum = 0, skinYSum = 0, skinMinY = h, skinMaxY = 0;
-    const colSkin = new Float32Array(w);
 
     for (let y = 1; y < h - 1; y++) {
       const rowOff = y * w;
@@ -70,10 +65,8 @@ window.CropSnapEngine = (function () {
         const idx = rowOff + x;
         const p = idx << 2;
         const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
-        const dr = r - bgR, dg = g - bgG, db = b - bgB;
-        const dist = Math.abs(dr) + Math.abs(dg) + Math.abs(db);
-        const isFg = dist > 72 || mag[idx] > edgeTh;
-        if (isFg) {
+        const dist = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+        if (dist > 72 || mag[idx] > edgeTh) {
           const wt = dist > 72 ? 1.0 : 0.65;
           colFg[x] += wt;
           rowFg[y] += wt;
@@ -86,7 +79,6 @@ window.CropSnapEngine = (function () {
             skinCnt++;
             skinXSum += x;
             skinYSum += y;
-            colSkin[x] += 1;
             if (y < skinMinY) skinMinY = y;
             if (y > skinMaxY) skinMaxY = y;
           }
@@ -94,7 +86,6 @@ window.CropSnapEngine = (function () {
       }
     }
 
-    // 4) 사물/전경 바운딩 박스 추출
     let maxColFg = 0, maxRowFg = 0;
     for (let x = 0; x < w; x++) if (colFg[x] > maxColFg) maxColFg = colFg[x];
     for (let y = 0; y < h; y++) if (rowFg[y] > maxRowFg) maxRowFg = rowFg[y];
@@ -114,7 +105,6 @@ window.CropSnapEngine = (function () {
     const objCx = (objLeft + objRight) * 0.5;
     const objCy = (objTop + objBottom) * 0.5;
 
-    // 5) 인물 경계선(정수리/눈/턱/어깨/전신) 정밀 추출
     const hasSkin = skinCnt > n * 0.012;
     let pCx = objCx, headTop = objTop, eyeY = objTop + (objBottom - objTop) * 0.24;
     let chinY = objTop + (objBottom - objTop) * 0.48;
@@ -145,17 +135,10 @@ window.CropSnapEngine = (function () {
     }
     const portrait = {
       found: hasSkin || objValid,
-      headTop,
-      eyeY,
-      chinY,
-      bodyBottom: objBottom,
-      left: objLeft,
-      right: objRight,
-      cx: pCx,
-      cy: eyeY
+      headTop, eyeY, chinY,
+      bodyBottom: objBottom, left: objLeft, right: objRight, cx: pCx, cy: eyeY
     };
 
-    // 6) 풍경 지평선/수평선 & 주요 수직선 추출
     let bestH = -1, bestHY = Math.round(h * 0.5);
     let secH = -1, secHY = Math.round(h * 0.33);
     const yStart = Math.floor(h * 0.14), yEnd = Math.floor(h * 0.86);
@@ -180,14 +163,12 @@ window.CropSnapEngine = (function () {
     };
 
     return {
-      w, h,
-      portrait,
+      w, h, portrait,
       object: { found: objValid, left: objLeft, right: objRight, top: objTop, bottom: objBottom, cx: objCx, cy: objCy },
       landscape
     };
   }
 
-  // Inline Web Worker 비동기 실행기 (CSP 차단 시 자동 폴백)
   function runAnalyzeAsync(imgData) {
     return new Promise((resolve) => {
       const fallback = () => {
@@ -249,7 +230,6 @@ window.CropSnapEngine = (function () {
     }
   }
 
-  // === 2. 순수 W3C Canvas GPU 크롭 엔진 ===
   const SNAP_PX = 8;
   const HANDLE_HIT = 18;
   const AUTO_AREA = 0.86;
