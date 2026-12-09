@@ -1,5 +1,5 @@
 (function () {
-  window.__PICEDIT_VER = '1.0.7';
+  window.__PICEDIT_VER = '1.0.8';
   const KAKAO_JS_KEY = '';
   const MAX_OUT_PIXELS = 16000000;
   const state = {
@@ -90,6 +90,82 @@
     if ($('valFmt')) $('valFmt').textContent = state.fmt;
     if ($('valDpi')) $('valDpi').textContent = String(state.dpi);
     if ($('valKb')) $('valKb').textContent = formatKbLabel(state.maxKb);
+  }
+
+  const FRAME_LABELS = {
+    passport: '여권', half: '반명함', id45: '4×5', id57: '5×7', small: '소형',
+    portrait_bust: '3:4', portrait_sns: '4:5', portrait_full: '9:16',
+    obj_square: '1:1', obj_std: '4:3', obj_detail: '4:5',
+    land_wide: '16:9', land_cinema: '21:9', land_pano: '3:1'
+  };
+
+  function getModeFrameSpecs() {
+    const freeEl = $('customFree');
+    if (freeEl && freeEl.checked) return [];
+    const cur = getPreset();
+    if (cur.id === 'daily' || cur.id === 'custom' || state.userDimsDirty) return [];
+    return getPresets().filter((p) => p.mode === state.mode && p.w > 0 && p.h > 0).map((p) => ({
+      id: p.id,
+      label: FRAME_LABELS[p.id] || p.name,
+      w: state.swapped ? p.h : p.w,
+      h: state.swapped ? p.w : p.h,
+      mmW: state.swapped ? p.mmH : p.mmW,
+      mmH: state.swapped ? p.mmW : p.mmH,
+      isId: !!p.isId
+    }));
+  }
+
+  function renderCropFrameBar() {
+    const bar = $('cropFrameBar');
+    if (!bar) return;
+    bar.textContent = '';
+    const specs = getPresets().filter((p) => p.mode === state.mode && p.w > 0 && p.h > 0);
+    if (specs.length < 2) { bar.classList.add('hidden'); return; }
+    bar.classList.remove('hidden');
+    specs.forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cf-chip' + (p.id === state.presetId ? ' active' : '');
+      b.dataset.pid = p.id;
+      b.textContent = FRAME_LABELS[p.id] || p.name;
+      bar.appendChild(b);
+    });
+  }
+
+  function syncCropFrames(keepTransform) {
+    renderCropFrameBar();
+    if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) {
+      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, !!keepTransform);
+    }
+  }
+
+  function switchPresetInPlace(presetId) {
+    if (!isUnlocked()) return;
+    const target = getPresets().find((p) => p.id === presetId);
+    if (!target) return;
+    state.presetId = target.id;
+    const freeEl = $('customFree');
+    if (freeEl && freeEl.checked) freeEl.checked = false;
+    syncInputsFromPreset(true);
+    const gm = target.guide || (target.isId ? 'face' : 'grid');
+    if (window.CropSnapEngine) {
+      window.CropSnapEngine.setGuideMode(gm);
+      if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode(resolveSnapModeForPreset(target));
+    }
+    if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
+    renderPresets();
+    renderCropFrameBar();
+    const ph = state.photos[state.activeIdx];
+    const dims = getTargetDims(ph, ph ? getPhotoOpts(ph) : snapshotOpts());
+    if ($('presetBadge')) $('presetBadge').textContent = `${dims.w}×${dims.h}`;
+    if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) {
+      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true);
+    }
+    if (ph) {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(updateLivePreview, 90);
+      toast(`${target.name} (${dims.w}×${dims.h}) 맞춤 — 바로 [즉시 저장] 가능`);
+    }
   }
 
   function resolveSnapModeForPreset(p) {
@@ -281,6 +357,7 @@
         }
         if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
         renderPresets();
+        syncCropFrames(true);
         syncCropAspect();
         closeAllDropdowns();
       });
@@ -313,6 +390,7 @@
     }
     if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
     renderPresets();
+    syncCropFrames(false);
     syncCropAspect();
     closeAllDropdowns();
   }
@@ -383,6 +461,7 @@
     if ($('zoomVal')) $('zoomVal').textContent = '100%';
 
     if (window.CropSnapEngine) {
+      if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, false);
       if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode(resolveSnapModeForPreset(getPreset()));
       window.CropSnapEngine.init(imgEl, dims.aspect, ph.cropData, (resetZoom, relZoom) => {
         if (resetZoom) {
@@ -416,6 +495,7 @@
     const dims = getTargetDims(ph, opts);
     if ($('presetBadge')) $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     if (ph && window.CropSnapEngine) {
+      if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true);
       window.CropSnapEngine.setAspectRatio(dims.aspect);
       clearTimeout(previewTimer);
       previewTimer = setTimeout(updateLivePreview, 140);
@@ -560,7 +640,11 @@
     try {
       syncInputsFromPreset(true);
       renderPresets();
+      renderCropFrameBar();
       renderSlots();
+      if (window.CropSnapEngine && window.CropSnapEngine.setOnFrameSelect) {
+        window.CropSnapEngine.setOnFrameSelect((id) => switchPresetInPlace(id));
+      }
     } catch (err) {
       toast('초기화 오류: ' + (err && err.message));
     }
@@ -683,6 +767,20 @@
       if (!isUnlocked() || state.activeIdx < 0 || !window.CropSnapEngine) return;
       const ok = window.CropSnapEngine.autoFitToSubject && window.CropSnapEngine.autoFitToSubject();
       toast(ok ? '인식된 피사체 경계에 자동 맞춤 완료' : '기본 중앙 맞춤 적용');
+    });
+
+    on('cropFrameBar', 'click', (e) => {
+      const b = e.target.closest('.cf-chip');
+      if (!b || !isUnlocked()) return;
+      switchPresetInPlace(b.dataset.pid);
+    });
+
+    on('btnFramesToggle', 'click', () => {
+      if (!window.CropSnapEngine || !window.CropSnapEngine.setShowPresetFrames) return;
+      const next = !window.CropSnapEngine.getShowPresetFrames();
+      window.CropSnapEngine.setShowPresetFrames(next);
+      if ($('btnFramesToggle')) $('btnFramesToggle').classList.toggle('on', next);
+      if ($('cropFrameBar')) $('cropFrameBar').classList.toggle('hidden', !next);
     });
 
     on('btnSnapToggle', 'click', () => {

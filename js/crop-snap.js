@@ -3,8 +3,6 @@ window.CropSnapEngine = (function () {
     const n = w * h;
     const gray = new Uint8Array(n);
     const mag = new Uint16Array(n);
-    const gxArr = new Int16Array(n);
-    const gyArr = new Int16Array(n);
 
     let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
     const bMarginX = Math.max(2, Math.floor(w * 0.06));
@@ -42,8 +40,6 @@ window.CropSnapEngine = (function () {
         const agy = gy < 0 ? -gy : gy;
         const m = agx + agy;
         const idx = r1 + x;
-        gxArr[idx] = agx;
-        gyArr[idx] = agy;
         mag[idx] = m;
         totalMag += m;
         rowGy[y] += agy;
@@ -140,16 +136,10 @@ window.CropSnapEngine = (function () {
     };
 
     let bestH = -1, bestHY = Math.round(h * 0.5);
-    let secH = -1, secHY = Math.round(h * 0.33);
     const yStart = Math.floor(h * 0.14), yEnd = Math.floor(h * 0.86);
     for (let y = yStart; y < yEnd; y++) {
       const score = rowGy[y] - rowGx[y] * 0.35;
       if (score > bestH) { bestH = score; bestHY = y; }
-    }
-    for (let y = yStart; y < yEnd; y++) {
-      if (Math.abs(y - bestHY) < h * 0.14) continue;
-      const score = rowGy[y] - rowGx[y] * 0.35;
-      if (score > secH) { secH = score; secHY = y; }
     }
     let bestV = -1, bestVX = Math.round(w * 0.5);
     for (let x = Math.floor(w * 0.14); x < Math.floor(w * 0.86); x++) {
@@ -158,7 +148,6 @@ window.CropSnapEngine = (function () {
     const landscape = {
       found: bestH > w * 18,
       horizonY: bestHY / h,
-      secHorizonY: secHY / h,
       vertX: bestVX / w
     };
 
@@ -248,6 +237,12 @@ window.CropSnapEngine = (function () {
   let activeSnapLines = [];
   let lastSnapKey = '';
 
+  let presetFrames = [];
+  let activeFrameId = '';
+  let showPresetFrames = true;
+  let computedFrames = [];
+  let onFrameSelectCb = null;
+
   let onChangeCb = null;
   let rafId = 0, dirty = false, ready = false;
   let resizeObs = null;
@@ -288,7 +283,43 @@ window.CropSnapEngine = (function () {
     requestDraw();
   }
 
+  function computePresetFrameRects() {
+    computedFrames = [];
+    if (!showPresetFrames || !presetFrames.length || !aspectRatio || !isFinite(aspectRatio) || !(stageW > 0 && stageH > 0)) return null;
+    const maxW = stageW * AUTO_AREA;
+    const maxH = stageH * AUTO_AREA;
+    const allPhysical = presetFrames.every((f) => f.isId && f.mmW > 0 && f.mmH > 0);
+    let rects = [];
+    if (allPhysical) {
+      let maxMmW = 1, maxMmH = 1;
+      for (let i = 0; i < presetFrames.length; i++) {
+        if (presetFrames[i].mmW > maxMmW) maxMmW = presetFrames[i].mmW;
+        if (presetFrames[i].mmH > maxMmH) maxMmH = presetFrames[i].mmH;
+      }
+      const pxPerMm = Math.min(maxW / maxMmW, maxH / maxMmH);
+      rects = presetFrames.map((f) => {
+        const w = f.mmW * pxPerMm, h = f.mmH * pxPerMm;
+        return { id: f.id, label: f.label, left: (stageW - w) * 0.5, top: (stageH - h) * 0.5, width: w, height: h, area: w * h };
+      });
+    } else {
+      rects = presetFrames.map((f) => {
+        const r = (f.w > 0 && f.h > 0) ? (f.w / f.h) : 1;
+        let w, h;
+        if (maxW / maxH > r) { h = maxH; w = h * r; } else { w = maxW; h = w / r; }
+        return { id: f.id, label: f.label, left: (stageW - w) * 0.5, top: (stageH - h) * 0.5, width: w, height: h, area: w * h };
+      });
+    }
+    rects.sort((a, b) => b.area - a.area);
+    computedFrames = rects;
+    return rects.find((r) => r.id === activeFrameId) || null;
+  }
+
   function initCropBox() {
+    const matched = computePresetFrameRects();
+    if (matched) {
+      cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
+      return;
+    }
     const maxW = stageW * AUTO_AREA;
     const maxH = stageH * AUTO_AREA;
     let w, h;
@@ -532,6 +563,39 @@ window.CropSnapEngine = (function () {
     }
     ctx.restore();
 
+    if (showPresetFrames && computedFrames.length > 1) {
+      ctx.save();
+      ctx.font = '700 9.5px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < computedFrames.length; i++) {
+        const fr = computedFrames[i];
+        const isAct = fr.id === activeFrameId;
+        if (!isAct) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 2]);
+          ctx.strokeRect(fr.left + 0.5, fr.top + 0.5, fr.width - 1, fr.height - 1);
+          ctx.restore();
+        }
+        const tw = Math.ceil(ctx.measureText(fr.label).width) + 8;
+        const th = 14;
+        const alignRight = (i % 2 === 1);
+        const tx = alignRight ? Math.max(fr.left + 2, fr.left + fr.width - tw - 2) : (fr.left + 2);
+        const ty = fr.top + 2;
+        fr.tagRect = { x: tx, y: ty, w: tw, h: th };
+        ctx.fillStyle = isAct ? 'rgba(37, 99, 235, 0.92)' : 'rgba(15, 23, 42, 0.72)';
+        ctx.fillRect(tx, ty, tw, th);
+        ctx.strokeStyle = isAct ? '#93c5fd' : 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([]);
+        ctx.strokeRect(tx, ty, tw, th);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(fr.label, tx + 4, ty + th * 0.5 + 0.5);
+      }
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.strokeStyle = '#3b82f6';
     ctx.lineWidth = 1.8;
@@ -558,6 +622,18 @@ window.CropSnapEngine = (function () {
     ctx.restore();
     ctx.restore();
     updateBadge();
+  }
+
+  function hitPresetTag(x, y) {
+    if (!showPresetFrames || computedFrames.length < 2) return null;
+    for (let i = computedFrames.length - 1; i >= 0; i--) {
+      const tr = computedFrames[i].tagRect;
+      if (!tr) continue;
+      if (x >= tr.x - 5 && x <= tr.x + tr.w + 5 && y >= tr.y - 5 && y <= tr.y + tr.h + 5) {
+        return computedFrames[i];
+      }
+    }
+    return null;
   }
 
   function hitResizeHandle(x, y) {
@@ -589,6 +665,16 @@ window.CropSnapEngine = (function () {
     pointers.set(e.pointerId, pt);
 
     if (pointers.size === 1) {
+      const hitFr = hitPresetTag(pt.x, pt.y);
+      if (hitFr) {
+        pointers.delete(e.pointerId);
+        gesture = null;
+        if (hitFr.id !== activeFrameId) {
+          if (onFrameSelectCb) onFrameSelectCb(hitFr.id);
+          else selectPresetFrame(hitFr.id, true);
+        }
+        return;
+      }
       const h = hitResizeHandle(pt.x, pt.y);
       if (h) {
         gesture = { kind: 'resize', handle: h, startX: pt.x, startY: pt.y, startCb: Object.assign({}, cb) };
@@ -844,6 +930,26 @@ window.CropSnapEngine = (function () {
     loader.src = imgEl.src;
   }
 
+  function selectPresetFrame(id, keepTransform) {
+    activeFrameId = id || '';
+    const matched = computePresetFrameRects();
+    if (matched) {
+      aspectRatio = matched.width / matched.height;
+      cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
+    }
+    if (!ready || !natW || !natH) return;
+    if (keepTransform) {
+      baseScale = Math.max(cb.width / natW, cb.height / natH);
+    } else {
+      const oldRel = baseScale ? (scale / baseScale) : 1;
+      baseScale = Math.max(cb.width / natW, cb.height / natH);
+      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
+    }
+    activeSnapLines = [];
+    requestDraw();
+    if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+  }
+
   return {
     init,
     destroy,
@@ -853,6 +959,42 @@ window.CropSnapEngine = (function () {
     getBaseZoom: () => baseScale,
     getZoomRel: () => (baseScale ? scale / baseScale : 1),
     setSnapData(data) { snapMap = data || null; requestDraw(); },
+    setOnFrameSelect(cbFn) { onFrameSelectCb = typeof cbFn === 'function' ? cbFn : null; },
+    setShowPresetFrames(on) {
+      showPresetFrames = !!on;
+      if (!ready) return;
+      const oldRel = baseScale ? (scale / baseScale) : 1;
+      initCropBox();
+      baseScale = Math.max(cb.width / natW, cb.height / natH);
+      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
+      activeSnapLines = [];
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    },
+    getShowPresetFrames: () => showPresetFrames,
+    setPresetFrames(frames, actId, keepTransform) {
+      presetFrames = Array.isArray(frames) ? frames : [];
+      activeFrameId = actId || '';
+      if (!ready) { computePresetFrameRects(); return; }
+      const matched = computePresetFrameRects();
+      if (matched) {
+        aspectRatio = matched.width / matched.height;
+        cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
+      } else {
+        initCropBox();
+      }
+      if (keepTransform) {
+        baseScale = Math.max(cb.width / natW, cb.height / natH);
+      } else {
+        const oldRel = baseScale ? (scale / baseScale) : 1;
+        baseScale = Math.max(cb.width / natW, cb.height / natH);
+        scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
+      }
+      activeSnapLines = [];
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    },
+    selectPresetFrame,
     setSnapMode(mode) { snapMode = mode || 'portrait'; activeSnapLines = []; requestDraw(); },
     getSnapMode: () => snapMode,
     setAspectRatio(ratio) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'photo-conv-v1.0.7';
+const CACHE_NAME = 'photo-conv-v1.0.8';
 const ASSETS = [
   './', './index.html', './manifest.json', './icon.svg',
   './conv_logo.png', './kconv_logo.png', './og_share.png',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(e.request, { cache: 'no-cache' })
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && res.type === 'basic') {
             const cp = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(e.request, cp)).catch(() => {});
           }
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((cached) =>
       cached || fetch(e.request).then((res) => {
-        if (res && res.ok) {
+        if (res && res.ok && res.type === 'basic') {
           const cp = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(e.request, cp)).catch(() => {});
         }
@@ -56,4 +56,12 @@ self.addEventListener('fetch', (e) => {
       })
     )
   );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'HARD_CLEAR_CACHE') {
+    e.waitUntil(
+      caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {})
+    );
+  }
 });

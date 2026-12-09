@@ -19,7 +19,44 @@
     el.textContent = msg; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
   }
-  window.AppGate = { isUnlocked: () => _ok, toast: showToast };
+  function cleanReloadQuery() {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has('_r')) {
+        u.searchParams.delete('_r');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    } catch (_) {}
+  }
+
+  async function hardRefreshClearCache() {
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'HARD_CLEAR_CACHE' });
+      }
+    } catch (_) {}
+    try {
+      if ('caches' in window) {
+        const ks = await caches.keys();
+        await Promise.all(ks.map((k) => caches.delete(k)));
+      }
+    } catch (_) {}
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+      }
+    } catch (_) {}
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('_r', String(Date.now()));
+      location.replace(u.toString());
+    } catch (_) {
+      location.reload();
+    }
+  }
+
+  window.AppGate = { isUnlocked: () => _ok, toast: showToast, hardRefresh: hardRefreshClearCache };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _deferredPrompt = e; });
 
   function initLongDragRefresh() {
@@ -48,9 +85,9 @@
         holding = false;
         tracking = false;
         bar.classList.add('ready');
-        txt.textContent = '새로고침 실행 중…';
+        txt.textContent = '캐시 완전 삭제·새로고침 중…';
         if (navigator.vibrate) { try { navigator.vibrate(30); } catch (_) {} }
-        setTimeout(() => location.reload(), 120);
+        setTimeout(() => { hardRefreshClearCache(); }, 120);
         return;
       }
       txt.textContent = '계속 당기면 새로고침 (' + rem.toFixed(1) + '초)';
@@ -122,6 +159,14 @@
     document.getElementById('btnLinkShare').addEventListener('click', async () => {
       if (navigator.share) { try { await navigator.share({ title: 'Pic-edit 사진 변환기', url: location.href }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(location.href); showToast('링크 복사 완료'); } catch { showToast(location.href); }
+    });
+    cleanReloadQuery();
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        showToast('캐시 완전 삭제·새로고침 실행');
+        setTimeout(() => { hardRefreshClearCache(); }, 120);
+      }
     });
     initLongDragRefresh();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
