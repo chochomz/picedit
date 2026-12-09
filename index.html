@@ -8,23 +8,23 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://t1.kakaocdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://kapi.kakao.com https://t1.kakaocdn.net; font-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pic-edit" />
   <meta property="og:title" content="Pic-edit 사진 변환기" />
   <meta property="og:description" content="증명·여권·인물·사물·풍경 정밀 Canvas 크롭 및 포맷 변환기" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.8" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.9" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.8" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.9" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=1.0.8" />
+  <link rel="stylesheet" href="./css/app.css?v=1.0.9" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -277,14 +277,7 @@
             </div>
           </div>
           <div class="save-action-bar">
-            <button type="button" id="btnQuickSave" class="primary-btn quick-save" disabled>즉시 저장</button>
-            <button type="button" id="btnConvertSave" class="drawer-toggle-btn" disabled aria-expanded="false">공유·옵션 ▾</button>
-          </div>
-          <div id="saveDrawer" class="save-drawer hidden">
-            <button type="button" id="actImgSave" class="act-btn">이미지저장</button>
-            <button type="button" id="actFileSave" class="act-btn">파일저장</button>
-            <button type="button" id="actOsShare" class="act-btn">공유(카톡·메일)</button>
-            <button type="button" id="actKakaoApi" class="act-btn kakao">카톡API</button>
+            <button type="button" id="btnQuickSave" class="primary-btn quick-save" disabled>저장 및 공유하기</button>
           </div>
         </section>
       </div>
@@ -293,12 +286,11 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4" crossorigin="anonymous" async></script>
-  <script src="./js/gate.js?v=1.0.8"></script>
-  <script src="./js/presets.js?v=1.0.8"></script>
-  <script src="./js/gif-encoder.js?v=1.0.8"></script>
-  <script src="./js/crop-snap.js?v=1.0.8"></script>
-  <script src="./js/converter.js?v=1.0.8"></script>
-  <script src="./js/app.js?v=1.0.8"></script>
+  <script src="./js/gate.js?v=1.0.9"></script>
+  <script src="./js/presets.js?v=1.0.9"></script>
+  <script src="./js/gif-encoder.js?v=1.0.9"></script>
+  <script src="./js/crop-snap.js?v=1.0.9"></script>
+  <script src="./js/converter.js?v=1.0.9"></script>
+  <script src="./js/app.js?v=1.0.9"></script>
 </body>
 </html>
