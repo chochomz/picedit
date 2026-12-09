@@ -23,7 +23,7 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .badge { margin-left:auto; padding:2px 6px; border-radius:4px; background:var(--blue-lt); color:var(--blue); font-size:11px; font-weight:700; white-space:nowrap; }
 .status-txt { margin-left:auto; font-size:11px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-/* === v1.0.6: 모드 선택 칩 === */
+/* === 모드 선택 칩 === */
 .mode-bar { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:6px; }
 .mode-chip { height:27px; padding:0 4px; border:1px solid var(--s1-bd, var(--line)); border-radius:6px; background:#fff; color:var(--sub); font-size:11.5px; font-weight:800; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease; }
 .mode-chip.active { background:var(--s1-acc, var(--blue)); border-color:var(--s1-acc, var(--blue)); color:#fff; }
@@ -36,7 +36,7 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .p-cm { font-size:11px; color:var(--sub); white-space:nowrap; }
 .p-px { font-size:11px; font-weight:700; color:var(--blue); white-space:nowrap; font-variant-numeric:tabular-nums; }
 
-/* === v1.0.6: 4자리 픽셀 입력 + 비율유지 1열 고정 === */
+/* === 4자리 픽셀 입력 + 비율유지 1열 고정 === */
 .custom-row { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:4px; margin:6px 0 2px; padding:5px 6px; background:#fff; border:1px solid var(--line); border-radius:6px; min-width:0; }
 .custom-dims { display:flex; align-items:center; gap:3px; flex:0 0 auto; }
 .num-in { width:46px; height:25px; padding:0 3px; border:1px solid var(--line); border-radius:4px; text-align:center; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--text); background:#f8fafc; outline:none; }
@@ -50,14 +50,14 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .seg:last-child { border-right:0; }
 .seg.active { background:var(--blue); color:#fff; }
 
-/* === v1.0.6: 포맷·화질·용량 풀다운 그리드 메뉴 === */
+/* === 포맷·화질·용량 풀다운 그리드 메뉴 === */
 .dd-menu-grid { display:grid; gap:4px; }
 .dd-menu-grid.cols-4 { grid-template-columns:repeat(4,1fr); }
 .dd-menu-grid.cols-3 { grid-template-columns:repeat(3,1fr); }
 .dd-menu-grid.cols-5 { grid-template-columns:repeat(5,1fr); }
-.dd-opt-item { height:28px; padding:0 3px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); font-size:11.5px; font-weight:700; cursor:pointer; font-variant-numeric:tabular-nums; transition:background .12s ease, border-color .12s ease, color .12s ease; }
-.dd-opt-item:active { transform:scale(.97); }
-.dd-opt-item.active { background:var(--s1-acc, var(--blue)); border-color:var(--s1-acc, var(--blue)); color:#fff; }
+.dd-menu-grid .dd-opt-item { height:28px; padding:0 3px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); font-size:11.5px; font-weight:700; cursor:pointer; font-variant-numeric:tabular-nums; transition:background .12s ease, border-color .12s ease, color .12s ease; }
+.dd-menu-grid .dd-opt-item:active { transform:scale(.97); }
+.dd-menu-grid .dd-opt-item.active { background:var(--s1-acc, var(--blue)); border-color:var(--s1-acc, var(--blue)); color:#fff; }
 
 .slot-bar { display:flex; align-items:center; gap:4px; flex-wrap:nowrap; }
 .slot-add { height:34px; padding:0 9px; border:0; border-radius:6px; background:var(--blue); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; }
@@ -72,7 +72,7 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .mini-pill.on { border-color:var(--snap); background:#ecfeff; color:#0e7490; }
 .mini-pill.auto { border-color:#a78bfa; background:#f5f3ff; color:#6d28d9; }
 
-/* === v1.0.6: 순수 W3C Canvas 크롭 스테이지 (GPU 가속) === */
+/* === 순수 W3C Canvas 크롭 스테이지 (GPU 가속) === */
 .crop-stage { position:relative; width:100%; height:270px; background:#1e293b; border:1px solid var(--line); border-radius:6px; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
 .crop-empty { width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#cbd5e1; font-size:12px; white-space:nowrap; }
 .ce-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; transform:translate3d(0,0,0); will-change:transform; cursor:grab; }
@@ -93,7 +93,7 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .meta-line span { color:var(--sub); white-space:nowrap; }
 .meta-line strong { color:var(--text); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-/* === v1.0.6: 단일 터치 즉시 저장 + 옵션 드로어 바 === */
+/* === 단일 터치 즉시 저장 + 옵션 드로어 바 === */
 .save-action-bar { display:grid; grid-template-columns:1fr auto; gap:5px; }
 .primary-btn { width:100%; height:36px; border:0; border-radius:7px; background:var(--blue); color:#fff; font-size:13px; font-weight:800; cursor:pointer; }
 .primary-btn:disabled { background:#94a3b8; cursor:default; }
@@ -106,7 +106,7 @@ button, input { font-family:inherit; font-size:inherit; white-space:nowrap; }
 .act-btn.kakao { background:var(--kakao); border-color:#eab308; color:#191919; }
 @media (min-width:880px) { .workspace { padding:10px 12px; } .layout-grid { grid-template-columns:400px 1fr; gap:10px; align-items:start; } .crop-stage { height:360px; } }
 
-/* === v1.0.4: 로그인 후 단일 페이지 전환 + 작은 아이콘 3개 === */
+/* === 로그인 후 단일 페이지 전환 + 작은 아이콘 3개 === */
 body.unlocked .top-bar { display:none; }
 body.unlocked .top-toast { top:10px; }
 .workspace.locked .quick-icon-bar { display:none; }
@@ -119,7 +119,7 @@ body.unlocked .top-toast { top:10px; }
 .quick-icon-btn.logout-btn .q-icon-lbl { color:var(--danger); }
 .q-icon-lbl { font-size:10.5px; font-weight:700; color:var(--text); line-height:1.1; }
 
-/* === v1.0.4: 3초 롱드래그 새로고침 진행 바 === */
+/* === 3초 롱드래그 새로고침 진행 바 === */
 .ptr-bar { position:fixed; top:0; left:0; right:0; z-index:200; transform:translateY(-115%); opacity:0; pointer-events:none; transition:transform .16s ease, opacity .16s ease; padding:6px 12px; }
 .ptr-bar.active { transform:translateY(0); opacity:1; }
 .ptr-inner { max-width:340px; margin:0 auto; padding:7px 12px; border-radius:10px; background:rgba(17,24,39,.92); color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.22); }
@@ -128,7 +128,7 @@ body.unlocked .top-toast { top:10px; }
 .ptr-fill { width:0%; height:100%; border-radius:99px; background:#38bdf8; transition:width .05s linear; }
 .ptr-bar.ready .ptr-fill { background:#34d399; }
 
-/* === v1.0.4~v1.0.6: 비율유지 <-> 자유비율 슬라이드 스위치 (컴팩트 1열 최적화) === */
+/* === 비율유지 <-> 자유비율 슬라이드 스위치 (컴팩트 1열 최적화) === */
 .ratio-switch { display:inline-flex; align-items:center; gap:4px; cursor:pointer; user-select:none; -webkit-user-select:none; margin-left:auto; position:relative; flex:0 0 auto; }
 .ratio-chk { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
 .ratio-lbl { font-size:10.5px; font-weight:700; color:var(--sub); transition:color .18s ease; }
@@ -139,7 +139,7 @@ body.unlocked .top-toast { top:10px; }
 .ratio-chk:checked ~ .ratio-track .ratio-thumb { transform:translateX(14px); }
 .ratio-chk:checked ~ .lbl-free { color:#7c3aed; }
 
-/* === v1.0.5: 부드러운 슬라이드 풀다운 메뉴 === */
+/* === v1.0.7: 전 브라우저 100% 호환 슬라이드 풀다운 메뉴 === */
 .dd-wrap { margin-bottom:2px; }
 .dd-trigger { width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; border:1px solid var(--s1-bd, var(--line)); border-radius:7px; background:#fff; color:var(--text); cursor:pointer; transition:border-color .18s ease, background .18s ease, box-shadow .18s ease; }
 .dd-trigger-main { height:34px; padding:0 10px; }
@@ -150,9 +150,9 @@ body.unlocked .top-toast { top:10px; }
 .dd-trigger.open { border-color:var(--s1-acc, var(--blue)); background:var(--blue-lt); box-shadow:0 0 0 2px rgba(29,78,216,.1); }
 .dd-trigger.open .dd-arrow { transform:rotate(180deg); }
 
-.dd-panel { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .26s cubic-bezier(.22,1,.36,1), opacity .2s ease; pointer-events:none; }
-.dd-panel.open { grid-template-rows:1fr; opacity:1; pointer-events:auto; }
-.dd-panel-inner { overflow:hidden; min-height:0; }
+.dd-panel { display:block; max-height:0; overflow:hidden; opacity:0; pointer-events:none; transition:max-height .26s cubic-bezier(.22,1,.36,1), opacity .18s ease; }
+.dd-panel.open { max-height:520px; opacity:1; pointer-events:auto; }
+.dd-panel-inner { min-height:0; }
 .dd-panel-pad { padding:5px 0 2px; }
 
 .dd-opt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-top:6px; }
@@ -160,7 +160,7 @@ body.unlocked .top-toast { top:10px; }
 .dd-opt-k { font-size:10.5px; font-weight:700; color:var(--sub); }
 .dd-opt-v { font-size:11.5px; font-weight:800; color:var(--s1-acc, var(--blue)); margin-right:auto; overflow:hidden; text-overflow:ellipsis; }
 
-/* === v1.0.5: Card 2 선택적용 / 일괄적용 바 & 슬롯 배지 === */
+/* === Card 2 선택적용 / 일괄적용 바 & 슬롯 배지 === */
 .slot-num { font-size:11px; font-weight:800; }
 .slot-tag { font-size:9px; font-weight:800; padding:0 3px; border-radius:3px; background:rgba(17,24,39,.68); color:#fff; margin-top:1px; letter-spacing:-0.2px; }
 .apply-bar { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
@@ -174,7 +174,7 @@ body.unlocked .top-toast { top:10px; }
 .apply-status { margin-top:5px; padding:4px 7px; border-radius:5px; background:rgba(255,255,255,.78); border:1px dashed var(--s2-bd, var(--line)); font-size:11px; font-weight:600; color:var(--sub); white-space:normal; line-height:1.3; }
 .apply-status.pending { border-color:var(--blue); color:var(--blue); background:#eff6ff; font-weight:700; }
 
-/* === v1.0.2~v1.0.6: 확장형 파스텔 스킨 시스템 === */
+/* === 확장형 파스텔 스킨 시스템 === */
 :root, body[data-skin="pastel"] {
   --s1-bg:#f2f7ff; --s1-head:#e0eeff; --s1-bd:#9ec5fe; --s1-acc:#1d4ed8;
   --s2-bg:#f1fcf6; --s2-head:#dcfce7; --s2-bd:#86efac; --s2-acc:#047857;
