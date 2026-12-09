@@ -1,11 +1,11 @@
-const CACHE_NAME = 'photo-conv-v1.0.5';
+const CACHE_NAME = 'photo-conv-v1.0.6';
 const ASSETS = [
   './', './index.html', './manifest.json', './icon.svg',
   './conv_logo.png', './kconv_logo.png', './og_share.png',
   './css/app.css',
   './js/gate.js', './js/presets.js', './js/gif-encoder.js',
   './js/crop-snap.js', './js/converter.js', './js/app.js',
-  './lib/cropper.min.css', './lib/cropper.min.js', './lib/jspdf.umd.min.js', './lib/fflate.min.js'
+  './lib/jspdf.umd.min.js', './lib/fflate.min.js'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(

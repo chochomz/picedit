@@ -1,84 +1,922 @@
 window.CropSnapEngine = (function () {
-  let cropper = null, snapEnabled = true, guideMode = 'face', isSnapping = false, baseZoom = 1, onChangeCb = null, svgEl = null;
-  const SNAP_PX = 6;
-  function buildSvg(mode) {
-    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'snap-svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
-    const line = (x1, y1, x2, y2, id) => {
-      const el = document.createElementNS(ns, 'line');
-      el.setAttribute('x1', x1); el.setAttribute('y1', y1); el.setAttribute('x2', x2); el.setAttribute('y2', y2);
-      el.setAttribute('class', 'guide-line'); if (id) el.dataset.snap = id; svg.appendChild(el);
+  // === 1. 순수 픽셀 콘트라스트 경계선 분석 코어 (Worker & 폴백 공용) ===
+  function analyzePixelsCore(rgba, w, h) {
+    const n = w * h;
+    const gray = new Uint8Array(n);
+    const mag = new Uint16Array(n);
+    const gxArr = new Int16Array(n);
+    const gyArr = new Int16Array(n);
+
+    // 1) 그레이스케일 + 테두리 배경색 샘플링
+    let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
+    const bMarginX = Math.max(2, Math.floor(w * 0.06));
+    const bMarginY = Math.max(2, Math.floor(h * 0.06));
+    for (let y = 0; y < h; y++) {
+      const rowOff = y * w;
+      const isTopEdge = y < bMarginY;
+      for (let x = 0; x < w; x++) {
+        const i = rowOff + x;
+        const p = i << 2;
+        const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
+        gray[i] = (r * 77 + g * 150 + b * 29) >> 8;
+        if (isTopEdge || x < bMarginX || x >= w - bMarginX) {
+          bgR += r; bgG += g; bgB += b; bgCnt++;
+        }
+      }
+    }
+    bgR = bgCnt ? bgR / bgCnt : 128;
+    bgG = bgCnt ? bgG / bgCnt : 128;
+    bgB = bgCnt ? bgB / bgCnt : 128;
+
+    // 2) Sobel 3x3 에지 강도 & 방향별 투영
+    const rowGy = new Float32Array(h);
+    const rowGx = new Float32Array(h);
+    const colGx = new Float32Array(w);
+    let totalMag = 0;
+    for (let y = 1; y < h - 1; y++) {
+      const r0 = (y - 1) * w, r1 = y * w, r2 = (y + 1) * w;
+      for (let x = 1; x < w - 1; x++) {
+        const tl = gray[r0 + x - 1], tc = gray[r0 + x], tr = gray[r0 + x + 1];
+        const ml = gray[r1 + x - 1],                    mr = gray[r1 + x + 1];
+        const bl = gray[r2 + x - 1], bc = gray[r2 + x], br = gray[r2 + x + 1];
+        const gx = -tl + tr - (ml << 1) + (mr << 1) - bl + br;
+        const gy = -tl - (tc << 1) - tr + bl + (bc << 1) + br;
+        const agx = gx < 0 ? -gx : gx;
+        const agy = gy < 0 ? -gy : gy;
+        const m = agx + agy;
+        const idx = r1 + x;
+        gxArr[idx] = agx;
+        gyArr[idx] = agy;
+        mag[idx] = m;
+        totalMag += m;
+        rowGy[y] += agy;
+        rowGx[y] += agx;
+        colGx[x] += agx;
+      }
+    }
+    const avgMag = totalMag / Math.max(1, (w - 2) * (h - 2));
+    const edgeTh = Math.max(48, avgMag * 1.45);
+
+    // 3) 배경 색차 + 에지 결합 전경 마스크 & 피부톤 클러스터링
+    const colFg = new Float32Array(w);
+    const rowFg = new Float32Array(h);
+    let skinCnt = 0, skinXSum = 0, skinYSum = 0, skinMinY = h, skinMaxY = 0;
+    const colSkin = new Float32Array(w);
+
+    for (let y = 1; y < h - 1; y++) {
+      const rowOff = y * w;
+      const inUpper = y < h * 0.72;
+      for (let x = 1; x < w - 1; x++) {
+        const idx = rowOff + x;
+        const p = idx << 2;
+        const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
+        const dr = r - bgR, dg = g - bgG, db = b - bgB;
+        const dist = Math.abs(dr) + Math.abs(dg) + Math.abs(db);
+        const isFg = dist > 72 || mag[idx] > edgeTh;
+        if (isFg) {
+          const wt = dist > 72 ? 1.0 : 0.65;
+          colFg[x] += wt;
+          rowFg[y] += wt;
+        }
+        if (inUpper) {
+          const Y = gray[idx];
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          if (Y > 45 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && r > g && r > b) {
+            skinCnt++;
+            skinXSum += x;
+            skinYSum += y;
+            colSkin[x] += 1;
+            if (y < skinMinY) skinMinY = y;
+            if (y > skinMaxY) skinMaxY = y;
+          }
+        }
+      }
+    }
+
+    // 4) 사물/전경 바운딩 박스 추출
+    let maxColFg = 0, maxRowFg = 0;
+    for (let x = 0; x < w; x++) if (colFg[x] > maxColFg) maxColFg = colFg[x];
+    for (let y = 0; y < h; y++) if (rowFg[y] > maxRowFg) maxRowFg = rowFg[y];
+    const colTh = Math.max(h * 0.05, maxColFg * 0.18);
+    const rowTh = Math.max(w * 0.05, maxRowFg * 0.18);
+
+    let fgL = 0, fgR = w - 1, fgT = 0, fgB = h - 1;
+    for (let x = 2; x < w - 2; x++) { if (colFg[x] >= colTh) { fgL = x; break; } }
+    for (let x = w - 3; x >= 2; x--) { if (colFg[x] >= colTh) { fgR = x; break; } }
+    for (let y = 2; y < h - 2; y++) { if (rowFg[y] >= rowTh) { fgT = y; break; } }
+    for (let y = h - 3; y >= 2; y--) { if (rowFg[y] >= rowTh) { fgB = y; break; } }
+    const objValid = (fgR - fgL) > w * 0.08 && (fgB - fgT) > h * 0.08;
+    const objLeft = objValid ? fgL / w : 0.1;
+    const objRight = objValid ? fgR / w : 0.9;
+    const objTop = objValid ? fgT / h : 0.1;
+    const objBottom = objValid ? fgB / h : 0.9;
+    const objCx = (objLeft + objRight) * 0.5;
+    const objCy = (objTop + objBottom) * 0.5;
+
+    // 5) 인물 경계선(정수리/눈/턱/어깨/전신) 정밀 추출
+    const hasSkin = skinCnt > n * 0.012;
+    let pCx = objCx, headTop = objTop, eyeY = objTop + (objBottom - objTop) * 0.24;
+    let chinY = objTop + (objBottom - objTop) * 0.48;
+    if (hasSkin) {
+      pCx = Math.max(0.12, Math.min(0.88, (skinXSum / skinCnt) / w));
+      const faceCenterY = (skinYSum / skinCnt) / h;
+      const faceH = Math.max(0.12, Math.min(0.55, (skinMaxY - skinMinY) / h));
+      const cxPx = Math.round(pCx * w);
+      const bandL = Math.max(1, cxPx - Math.round(w * 0.14));
+      const bandR = Math.min(w - 2, cxPx + Math.round(w * 0.14));
+      let detectedHead = Math.max(0.02, (skinMinY / h) - faceH * 0.35);
+      for (let y = 2; y < Math.min(h - 2, skinMinY); y++) {
+        let hit = 0;
+        const ro = y * w;
+        for (let x = bandL; x <= bandR; x++) {
+          const p = (ro + x) << 2;
+          const dist = Math.abs(rgba[p] - bgR) + Math.abs(rgba[p + 1] - bgG) + Math.abs(rgba[p + 2] - bgB);
+          if (dist > 60 || mag[ro + x] > edgeTh) hit++;
+        }
+        if (hit >= (bandR - bandL + 1) * 0.22) {
+          detectedHead = y / h;
+          break;
+        }
+      }
+      headTop = Math.max(0.01, Math.min(0.65, detectedHead));
+      eyeY = Math.max(headTop + 0.06, Math.min(0.82, faceCenterY - faceH * 0.08));
+      chinY = Math.max(eyeY + 0.08, Math.min(0.95, skinMaxY / h));
+    }
+    const portrait = {
+      found: hasSkin || objValid,
+      headTop,
+      eyeY,
+      chinY,
+      bodyBottom: objBottom,
+      left: objLeft,
+      right: objRight,
+      cx: pCx,
+      cy: eyeY
     };
-    line(50, 0, 50, 100, 'cx'); line(0, 50, 100, 50, 'cy');
-    if (mode === 'face') {
-      line(0, 10, 100, 10, 'top'); line(0, 44, 100, 44, 'eye'); line(0, 85.5, 100, 85.5, 'chin');
-      const oval = document.createElementNS(ns, 'ellipse');
-      oval.setAttribute('cx', '50'); oval.setAttribute('cy', '48'); oval.setAttribute('rx', '27'); oval.setAttribute('ry', '37.5');
-      oval.setAttribute('class', 'guide-face'); svg.appendChild(oval);
-    } else {
-      line(33.33, 0, 33.33, 100); line(66.66, 0, 66.66, 100); line(0, 33.33, 100, 33.33); line(0, 66.66, 100, 66.66);
+
+    // 6) 풍경 지평선/수평선 & 주요 수직선 추출
+    let bestH = -1, bestHY = Math.round(h * 0.5);
+    let secH = -1, secHY = Math.round(h * 0.33);
+    const yStart = Math.floor(h * 0.14), yEnd = Math.floor(h * 0.86);
+    for (let y = yStart; y < yEnd; y++) {
+      const score = rowGy[y] - rowGx[y] * 0.35;
+      if (score > bestH) { bestH = score; bestHY = y; }
     }
-    return svg;
-  }
-  function mountSvg() {
-    const box = document.querySelector('#cropStage .cropper-crop-box'); if (!box) return;
-    if (svgEl) svgEl.remove(); svgEl = buildSvg(guideMode); box.appendChild(svgEl);
-  }
-  function markSnap(ids) {
-    if (!svgEl) return;
-    svgEl.querySelectorAll('.guide-line').forEach((el) => el.classList.toggle('snapped', ids.includes(el.dataset.snap)));
-  }
-  function applyMagneticSnap() {
-    if (!cropper || !snapEnabled || isSnapping) { markSnap([]); return; }
-    const cv = cropper.getCanvasData(), cb = cropper.getCropBoxData(); if (!cv || !cb || !cb.width) return;
-    let newLeft = cv.left, newTop = cv.top; const snapped = [];
-    const cvCx = cv.left + cv.width / 2, cbCx = cb.left + cb.width / 2, cvCy = cv.top + cv.height / 2, cbCy = cb.top + cb.height / 2;
-    if (Math.abs(cvCx - cbCx) <= SNAP_PX) { newLeft = cbCx - cv.width / 2; snapped.push('cx'); }
-    else if (Math.abs(cv.left - cb.left) <= SNAP_PX) newLeft = cb.left;
-    else if (Math.abs((cv.left + cv.width) - (cb.left + cb.width)) <= SNAP_PX) newLeft = cb.left + cb.width - cv.width;
-    if (Math.abs(cvCy - cbCy) <= SNAP_PX) { newTop = cbCy - cv.height / 2; snapped.push('cy'); }
-    else if (Math.abs(cv.top - cb.top) <= SNAP_PX) newTop = cb.top;
-    else if (Math.abs((cv.top + cv.height) - (cb.top + cb.height)) <= SNAP_PX) newTop = cb.top + cb.height - cv.height;
-    markSnap(snapped);
-    if (Math.abs(newLeft - cv.left) > 0.3 || Math.abs(newTop - cv.top) > 0.3) {
-      isSnapping = true; cropper.setCanvasData({ left: newLeft, top: newTop });
-      if (snapped.length && navigator.vibrate) navigator.vibrate(6);
-      setTimeout(() => { isSnapping = false; }, 16);
+    for (let y = yStart; y < yEnd; y++) {
+      if (Math.abs(y - bestHY) < h * 0.14) continue;
+      const score = rowGy[y] - rowGx[y] * 0.35;
+      if (score > secH) { secH = score; secHY = y; }
     }
+    let bestV = -1, bestVX = Math.round(w * 0.5);
+    for (let x = Math.floor(w * 0.14); x < Math.floor(w * 0.86); x++) {
+      if (colGx[x] > bestV) { bestV = colGx[x]; bestVX = x; }
+    }
+    const landscape = {
+      found: bestH > w * 18,
+      horizonY: bestHY / h,
+      secHorizonY: secHY / h,
+      vertX: bestVX / w
+    };
+
+    return {
+      w, h,
+      portrait,
+      object: { found: objValid, left: objLeft, right: objRight, top: objTop, bottom: objBottom, cx: objCx, cy: objCy },
+      landscape
+    };
   }
-  function init(imgEl, aspectRatio, savedData, onChange) {
-    destroy(); onChangeCb = onChange;
-    cropper = new Cropper(imgEl, {
-      aspectRatio: aspectRatio || NaN, viewMode: 0, dragMode: 'move', autoCropArea: 0.88,
-      restore: false, guides: false, center: false, highlight: false, background: true,
-      cropBoxMovable: false, cropBoxResizable: !aspectRatio, toggleDragModeOnDblclick: false,
-      ready() {
-        const imgData = cropper.getImageData(); baseZoom = imgData.width / imgData.naturalWidth;
-        if (savedData) cropper.setData(savedData);
-        mountSvg(); if (onChangeCb) onChangeCb(true);
-      },
-      cropmove() { applyMagneticSnap(); },
-      cropend() { applyMagneticSnap(); if (onChangeCb) onChangeCb(false); },
-      zoom(e) {
-        const ratio = e.detail.ratio / (baseZoom || 1);
-        if (ratio < 0.2 || ratio > 4) { e.preventDefault(); return; }
-        setTimeout(() => { if (onChangeCb) onChangeCb(false); }, 30);
+
+  // Inline Web Worker 비동기 실행기 (CSP 차단 시 자동 폴백)
+  function runAnalyzeAsync(imgData) {
+    return new Promise((resolve) => {
+      const fallback = () => {
+        setTimeout(() => {
+          try { resolve(analyzePixelsCore(imgData.data, imgData.width, imgData.height)); }
+          catch (_) { resolve(null); }
+        }, 0);
+      };
+      if (typeof Worker === 'undefined' || typeof Blob === 'undefined') { fallback(); return; }
+      let workerUrl = null, worker = null;
+      try {
+        const code = 'var analyzePixelsCore=' + analyzePixelsCore.toString() + ';' +
+          'self.onmessage=function(e){try{var d=e.data;var res=analyzePixelsCore(new Uint8ClampedArray(d.buf),d.w,d.h);self.postMessage({ok:true,res:res});}catch(err){self.postMessage({ok:false});}};';
+        workerUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+        worker = new Worker(workerUrl);
+        URL.revokeObjectURL(workerUrl); workerUrl = null;
+        const timer = setTimeout(() => { try { worker.terminate(); } catch (_) {} fallback(); }, 2500);
+        worker.onmessage = (e) => {
+          clearTimeout(timer);
+          try { worker.terminate(); } catch (_) {}
+          if (e.data && e.data.ok) resolve(e.data.res); else fallback();
+        };
+        worker.onerror = () => {
+          clearTimeout(timer);
+          try { worker.terminate(); } catch (_) {}
+          fallback();
+        };
+        const copy = new Uint8ClampedArray(imgData.data);
+        worker.postMessage({ buf: copy.buffer, w: imgData.width, h: imgData.height }, [copy.buffer]);
+      } catch (_) {
+        if (workerUrl) URL.revokeObjectURL(workerUrl);
+        if (worker) { try { worker.terminate(); } catch (__) {} }
+        fallback();
       }
     });
   }
-  function destroy() { if (cropper) { cropper.destroy(); cropper = null; } svgEl = null; }
-  return {
-    init, destroy, getInstance: () => cropper, getBaseZoom: () => baseZoom,
-    setAspectRatio(ratio) { if (!cropper) return; cropper.setAspectRatio(ratio || NaN); setTimeout(() => { mountSvg(); if (onChangeCb) onChangeCb(false); }, 30); },
-    setGuideMode(mode) { guideMode = mode; mountSvg(); }, getGuideMode: () => guideMode,
-    setSnap(on) { snapEnabled = on; if (!on) markSnap([]); }, getSnap: () => snapEnabled,
-    setZoomRel(mult) { if (!cropper) return; cropper.zoomTo(baseZoom * mult); if (onChangeCb) onChangeCb(false); },
-    setRotate(deg) { if (!cropper) return deg; let t = (snapEnabled && Math.abs(deg) <= 1.0) ? 0 : deg; cropper.rotateTo(t); if (onChangeCb) onChangeCb(false); return t; },
-    reset() { if (!cropper) return; cropper.reset(); markSnap([]); if (onChangeCb) onChangeCb(true); },
-    getData() { return cropper ? cropper.getData(true) : null; },
-    renderCanvas(width, height, fillWhite) {
-      if (!cropper) return null;
-      return cropper.getCroppedCanvas({ width, height, fillColor: fillWhite ? '#ffffff' : 'transparent', imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
+
+  async function analyzeImage(url) {
+    try {
+      const img = await new Promise((res, rej) => {
+        const el = new Image();
+        el.onload = () => res(el);
+        el.onerror = rej;
+        el.src = url;
+      });
+      const maxSide = 220;
+      const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const sw = Math.max(32, Math.round(img.naturalWidth * sc));
+      const sh = Math.max(32, Math.round(img.naturalHeight * sc));
+      const oc = document.createElement('canvas');
+      oc.width = sw; oc.height = sh;
+      const octx = oc.getContext('2d', { willReadFrequently: true });
+      octx.drawImage(img, 0, 0, sw, sh);
+      const idata = octx.getImageData(0, 0, sw, sh);
+      oc.width = 0; oc.height = 0;
+      return await runAnalyzeAsync(idata);
+    } catch (_) {
+      return null;
     }
+  }
+
+  // === 2. 순수 W3C Canvas GPU 크롭 엔진 ===
+  const SNAP_PX = 8;
+  const HANDLE_HIT = 18;
+  const AUTO_AREA = 0.86;
+
+  let stageEl = null, canvas = null, ctx = null, badgeEl = null;
+  let sourceImg = null, gpuBitmap = null, natW = 0, natH = 0;
+  let stageW = 0, stageH = 0, dpr = 1;
+  let aspectRatio = NaN;
+  let cb = { left: 0, top: 0, width: 100, height: 100 };
+  let imgCx = 0, imgCy = 0, scale = 1, baseScale = 1, rotateDeg = 0;
+
+  let snapEnabled = true;
+  let guideMode = 'face';
+  let snapMode = 'portrait';
+  let snapMap = null;
+  let activeSnapLines = [];
+  let lastSnapKey = '';
+
+  let onChangeCb = null;
+  let rafId = 0, dirty = false, ready = false;
+  let resizeObs = null;
+
+  const pointers = new Map();
+  let gesture = null;
+
+  function requestDraw() {
+    dirty = true;
+    if (!rafId) {
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (dirty && ready) { dirty = false; draw(); }
+      });
+    }
+  }
+
+  function resizeStage() {
+    if (!stageEl || !canvas) return;
+    const rect = stageEl.getBoundingClientRect();
+    const nw = Math.max(160, Math.round(rect.width));
+    const nh = Math.max(160, Math.round(rect.height));
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    const prevW = stageW, prevH = stageH;
+    stageW = nw; stageH = nh;
+    canvas.width = Math.round(nw * dpr);
+    canvas.height = Math.round(nh * dpr);
+    if (prevW > 0 && prevH > 0 && ready) {
+      const k = Math.min(nw / prevW, nh / prevH);
+      const oldCbCx = cb.left + cb.width / 2, oldCbCy = cb.top + cb.height / 2;
+      initCropBox();
+      const newCbCx = cb.left + cb.width / 2, newCbCy = cb.top + cb.height / 2;
+      scale *= k;
+      baseScale *= k;
+      imgCx = newCbCx + (imgCx - oldCbCx) * k;
+      imgCy = newCbCy + (imgCy - oldCbCy) * k;
+    }
+    requestDraw();
+  }
+
+  function initCropBox() {
+    const maxW = stageW * AUTO_AREA;
+    const maxH = stageH * AUTO_AREA;
+    let w, h;
+    if (aspectRatio && isFinite(aspectRatio) && aspectRatio > 0) {
+      if (maxW / maxH > aspectRatio) { h = maxH; w = h * aspectRatio; }
+      else { w = maxW; h = w / aspectRatio; }
+    } else {
+      const imgR = (natW > 0 && natH > 0) ? (natW / natH) : 1;
+      if (maxW / maxH > imgR) { h = maxH; w = h * imgR; }
+      else { w = maxW; h = w / imgR; }
+    }
+    cb = { left: (stageW - w) / 2, top: (stageH - h) / 2, width: w, height: h };
+  }
+
+  function fitImageInitial() {
+    if (!natW || !natH) return;
+    baseScale = Math.max(cb.width / natW, cb.height / natH);
+    scale = baseScale;
+    imgCx = cb.left + cb.width / 2;
+    imgCy = cb.top + cb.height / 2;
+    rotateDeg = 0;
+    activeSnapLines = [];
+  }
+
+  function imgNormToStage(nx, ny) {
+    const rad = (rotateDeg * Math.PI) / 180;
+    const lx = (nx - 0.5) * natW * scale;
+    const ly = (ny - 0.5) * natH * scale;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return { x: imgCx + lx * c - ly * s, y: imgCy + lx * s + ly * c };
+  }
+
+  function computeMagneticSnap(candCx, candCy) {
+    if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; return { cx: candCx, cy: candCy }; }
+    const savedCx = imgCx, savedCy = imgCy;
+    imgCx = candCx; imgCy = candCy;
+
+    const cbL = cb.left, cbR = cb.left + cb.width, cbT = cb.top, cbB = cb.top + cb.height;
+    const cbCx = cbL + cb.width * 0.5, cbCy = cbT + cb.height * 0.5;
+
+    const xCands = [], yCands = [];
+    const halfW = (natW * scale) * 0.5, halfH = (natH * scale) * 0.5;
+
+    xCands.push({ cur: imgCx, target: cbCx, label: '중심X', prio: 1 });
+    xCands.push({ cur: imgCx - halfW, target: cbL, label: '좌측끝', prio: 0 });
+    xCands.push({ cur: imgCx + halfW, target: cbR, label: '우측끝', prio: 0 });
+    yCands.push({ cur: imgCy, target: cbCy, label: '중심Y', prio: 1 });
+    yCands.push({ cur: imgCy - halfH, target: cbT, label: '상단끝', prio: 0 });
+    yCands.push({ cur: imgCy + halfH, target: cbB, label: '하단끝', prio: 0 });
+
+    if (snapMap) {
+      if (snapMode === 'portrait' && snapMap.portrait && snapMap.portrait.found) {
+        const p = snapMap.portrait;
+        const pCenter = imgNormToStage(p.cx, p.eyeY);
+        const pHead = imgNormToStage(p.cx, p.headTop);
+        const pLeft = imgNormToStage(p.left, p.eyeY);
+        const pRight = imgNormToStage(p.right, p.eyeY);
+        const pBottom = imgNormToStage(p.cx, p.bodyBottom);
+        xCands.push({ cur: pCenter.x, target: cbCx, label: '인물중심', prio: 3 });
+        xCands.push({ cur: pLeft.x, target: cbL + cb.width * 0.06, label: '인물좌측', prio: 2 });
+        xCands.push({ cur: pRight.x, target: cbR - cb.width * 0.06, label: '인물우측', prio: 2 });
+        if (guideMode === 'face') {
+          yCands.push({ cur: pHead.y, target: cbT + cb.height * 0.10, label: '정수리', prio: 4 });
+          yCands.push({ cur: pCenter.y, target: cbT + cb.height * 0.44, label: '눈높이', prio: 3 });
+        } else {
+          yCands.push({ cur: pHead.y, target: cbT + cb.height * 0.07, label: '머리선', prio: 3 });
+          yCands.push({ cur: pBottom.y, target: cbB - cb.height * 0.04, label: '전신하단', prio: 2 });
+        }
+      } else if (snapMode === 'object' && snapMap.object && snapMap.object.found) {
+        const o = snapMap.object;
+        const oC = imgNormToStage(o.cx, o.cy);
+        const oL = imgNormToStage(o.left, o.cy);
+        const oR = imgNormToStage(o.right, o.cy);
+        const oT = imgNormToStage(o.cx, o.top);
+        const oB = imgNormToStage(o.cx, o.bottom);
+        xCands.push({ cur: oC.x, target: cbCx, label: '사물중심X', prio: 3 });
+        xCands.push({ cur: oL.x, target: cbL + cb.width * 0.06, label: '사물좌변', prio: 2 });
+        xCands.push({ cur: oR.x, target: cbR - cb.width * 0.06, label: '사물우변', prio: 2 });
+        yCands.push({ cur: oC.y, target: cbCy, label: '사물중심Y', prio: 3 });
+        yCands.push({ cur: oT.y, target: cbT + cb.height * 0.06, label: '사물상변', prio: 2 });
+        yCands.push({ cur: oB.y, target: cbB - cb.height * 0.06, label: '사물하변', prio: 2 });
+      } else if (snapMode === 'landscape' && snapMap.landscape) {
+        const l = snapMap.landscape;
+        const h1 = imgNormToStage(0.5, l.horizonY);
+        const v1 = imgNormToStage(l.vertX, 0.5);
+        yCands.push({ cur: h1.y, target: cbT + cb.height * 0.3333, label: '지평선(상1/3)', prio: 4 });
+        yCands.push({ cur: h1.y, target: cbT + cb.height * 0.6667, label: '지평선(하1/3)', prio: 4 });
+        yCands.push({ cur: h1.y, target: cbCy, label: '지평선(중앙)', prio: 3 });
+        xCands.push({ cur: v1.x, target: cbL + cb.width * 0.3333, label: '수직1/3', prio: 2 });
+        xCands.push({ cur: v1.x, target: cbL + cb.width * 0.6667, label: '수직2/3', prio: 2 });
+      }
+    }
+
+    let bestX = null, bestY = null;
+    for (let i = 0; i < xCands.length; i++) {
+      const c = xCands[i], d = Math.abs(c.target - c.cur);
+      if (d <= SNAP_PX && (!bestX || c.prio > bestX.prio || (c.prio === bestX.prio && d < bestX.dist))) {
+        bestX = { delta: c.target - c.cur, target: c.target, label: c.label, prio: c.prio, dist: d };
+      }
+    }
+    for (let i = 0; i < yCands.length; i++) {
+      const c = yCands[i], d = Math.abs(c.target - c.cur);
+      if (d <= SNAP_PX && (!bestY || c.prio > bestY.prio || (c.prio === bestY.prio && d < bestY.dist))) {
+        bestY = { delta: c.target - c.cur, target: c.target, label: c.label, prio: c.prio, dist: d };
+      }
+    }
+
+    imgCx = savedCx; imgCy = savedCy;
+    let outCx = candCx, outCy = candCy;
+    const lines = [];
+    if (bestX) { outCx += bestX.delta; lines.push({ type: 'v', pos: bestX.target, label: bestX.label }); }
+    if (bestY) { outCy += bestY.delta; lines.push({ type: 'h', pos: bestY.target, label: bestY.label }); }
+    activeSnapLines = lines;
+
+    const key = lines.map((l) => l.label).join('|');
+    if (key && key !== lastSnapKey && navigator.vibrate) {
+      try { navigator.vibrate(6); } catch (_) {}
+    }
+    lastSnapKey = key;
+    return { cx: outCx, cy: outCy };
+  }
+
+  function updateBadge() {
+    if (!badgeEl) return;
+    if (activeSnapLines.length) {
+      badgeEl.textContent = '자석 스냅: ' + activeSnapLines.map((l) => l.label).join(' · ');
+      badgeEl.classList.remove('hidden');
+      return;
+    }
+    if (snapMap) {
+      const lbl = snapMode === 'portrait'
+        ? (snapMap.portrait && snapMap.portrait.found ? '인물 경계 인식됨' : '인물 모드')
+        : (snapMode === 'object'
+          ? (snapMap.object && snapMap.object.found ? '사물 외곽 인식됨' : '사물·기계 모드')
+          : (snapMap.landscape && snapMap.landscape.found ? '지평선 인식됨' : '풍경 모드'));
+      badgeEl.textContent = lbl;
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+  }
+
+  function draw() {
+    if (!ctx || !canvas) return;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, stageW, stageH);
+
+    const drawable = gpuBitmap || sourceImg;
+    if (drawable && natW > 0 && natH > 0) {
+      ctx.save();
+      ctx.translate(imgCx, imgCy);
+      ctx.rotate((rotateDeg * Math.PI) / 180);
+      ctx.scale(scale, scale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(drawable, -natW / 2, -natH / 2, natW, natH);
+      ctx.restore();
+    }
+
+    if (snapEnabled && snapMap && natW > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      if (snapMode === 'portrait' && snapMap.portrait && snapMap.portrait.found) {
+        const p = snapMap.portrait;
+        const p1 = imgNormToStage(p.left, p.headTop);
+        const p2 = imgNormToStage(p.right, p.bodyBottom);
+        ctx.strokeRect(Math.min(p1.x, p2.x), Math.min(p1.y, p2.y), Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
+      } else if (snapMode === 'object' && snapMap.object && snapMap.object.found) {
+        const o = snapMap.object;
+        const p1 = imgNormToStage(o.left, o.top);
+        const p2 = imgNormToStage(o.right, o.bottom);
+        ctx.strokeRect(Math.min(p1.x, p2.x), Math.min(p1.y, p2.y), Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
+      } else if (snapMode === 'landscape' && snapMap.landscape && snapMap.landscape.found) {
+        const hy = imgNormToStage(0.5, snapMap.landscape.horizonY).y;
+        ctx.beginPath(); ctx.moveTo(cb.left, hy); ctx.lineTo(cb.left + cb.width, hy); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
+    ctx.beginPath();
+    ctx.rect(0, 0, stageW, stageH);
+    ctx.rect(cb.left, cb.top, cb.width, cb.height);
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cb.left, cb.top, cb.width, cb.height);
+    ctx.clip();
+
+    const drawGuide = (x1, y1, x2, y2, color, lw, dash) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.setLineDash(dash || [4, 3]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.restore();
+    };
+
+    const cbL = cb.left, cbT = cb.top, cbW = cb.width, cbH = cb.height;
+    drawGuide(cbL + cbW * 0.5, cbT, cbL + cbW * 0.5, cbT + cbH, 'rgba(255,255,255,0.65)', 1, [4, 3]);
+    drawGuide(cbL, cbT + cbH * 0.5, cbL + cbW, cbT + cbH * 0.5, 'rgba(255,255,255,0.65)', 1, [4, 3]);
+
+    if (guideMode === 'face') {
+      drawGuide(cbL, cbT + cbH * 0.10, cbL + cbW, cbT + cbH * 0.10, 'rgba(255,255,255,0.85)', 1, [4, 3]);
+      drawGuide(cbL, cbT + cbH * 0.44, cbL + cbW, cbT + cbH * 0.44, 'rgba(255,255,255,0.85)', 1, [4, 3]);
+      drawGuide(cbL, cbT + cbH * 0.855, cbL + cbW, cbT + cbH * 0.855, 'rgba(255,255,255,0.85)', 1, [4, 3]);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.95)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.ellipse(cbL + cbW * 0.5, cbT + cbH * 0.48, cbW * 0.27, cbH * 0.375, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      drawGuide(cbL + cbW / 3, cbT, cbL + cbW / 3, cbT + cbH, 'rgba(255,255,255,0.6)', 1, [4, 3]);
+      drawGuide(cbL + (cbW * 2) / 3, cbT, cbL + (cbW * 2) / 3, cbT + cbH, 'rgba(255,255,255,0.6)', 1, [4, 3]);
+      drawGuide(cbL, cbT + cbH / 3, cbL + cbW, cbT + cbH / 3, 'rgba(255,255,255,0.6)', 1, [4, 3]);
+      drawGuide(cbL, cbT + (cbH * 2) / 3, cbL + cbW, cbT + (cbH * 2) / 3, 'rgba(255,255,255,0.6)', 1, [4, 3]);
+    }
+
+    for (let i = 0; i < activeSnapLines.length; i++) {
+      const s = activeSnapLines[i];
+      ctx.save();
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      if (s.type === 'v') { ctx.moveTo(s.pos, cbT); ctx.lineTo(s.pos, cbT + cbH); }
+      else { ctx.moveTo(cbL, s.pos); ctx.lineTo(cbL + cbW, s.pos); }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(cbL, cbT, cbW, cbH);
+
+    const cl = 14;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cbL, cbT + cl); ctx.lineTo(cbL, cbT); ctx.lineTo(cbL + cl, cbT);
+    ctx.moveTo(cbL + cbW - cl, cbT); ctx.lineTo(cbL + cbW, cbT); ctx.lineTo(cbL + cbW, cbT + cl);
+    ctx.moveTo(cbL, cbT + cbH - cl); ctx.lineTo(cbL, cbT + cbH); ctx.lineTo(cbL + cl, cbT + cbH);
+    ctx.moveTo(cbL + cbW - cl, cbT + cbH); ctx.lineTo(cbL + cbW, cbT + cbH); ctx.lineTo(cbL + cbW, cbT + cbH - cl);
+    ctx.stroke();
+
+    if (!aspectRatio || !isFinite(aspectRatio)) {
+      ctx.fillStyle = '#38bdf8';
+      const pts = [
+        [cbL + cbW / 2, cbT], [cbL + cbW / 2, cbT + cbH],
+        [cbL, cbT + cbH / 2], [cbL + cbW, cbT + cbH / 2]
+      ];
+      pts.forEach(([px, py]) => { ctx.fillRect(px - 4, py - 4, 8, 8); });
+    }
+    ctx.restore();
+    ctx.restore();
+    updateBadge();
+  }
+
+  function hitResizeHandle(x, y) {
+    if (aspectRatio && isFinite(aspectRatio)) return null;
+    const l = cb.left, r = cb.left + cb.width, t = cb.top, b = cb.top + cb.height;
+    const nearL = Math.abs(x - l) <= HANDLE_HIT, nearR = Math.abs(x - r) <= HANDLE_HIT;
+    const nearT = Math.abs(y - t) <= HANDLE_HIT, nearB = Math.abs(y - b) <= HANDLE_HIT;
+    if (nearL && nearT) return 'nw';
+    if (nearR && nearT) return 'ne';
+    if (nearL && nearB) return 'sw';
+    if (nearR && nearB) return 'se';
+    if (nearL && y > t && y < b) return 'w';
+    if (nearR && y > t && y < b) return 'e';
+    if (nearT && x > l && x < r) return 'n';
+    if (nearB && x > l && x < r) return 's';
+    return null;
+  }
+
+  function getLocalPt(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function onPointerDown(e) {
+    if (!ready) return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    const pt = getLocalPt(e);
+    pointers.set(e.pointerId, pt);
+
+    if (pointers.size === 1) {
+      const h = hitResizeHandle(pt.x, pt.y);
+      if (h) {
+        gesture = { kind: 'resize', handle: h, startX: pt.x, startY: pt.y, startCb: Object.assign({}, cb) };
+      } else {
+        gesture = { kind: 'pan', startX: pt.x, startY: pt.y, startCx: imgCx, startCy: imgCy };
+      }
+    } else if (pointers.size === 2) {
+      const arr = Array.from(pointers.values());
+      const dist = Math.max(10, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+      const mid = { x: (arr[0].x + arr[1].x) * 0.5, y: (arr[0].y + arr[1].y) * 0.5 };
+      gesture = { kind: 'pinch', startDist: dist, startMid: mid, startScale: scale, startCx: imgCx, startCy: imgCy };
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!ready || !pointers.has(e.pointerId)) return;
+    e.preventDefault();
+    const pt = getLocalPt(e);
+    pointers.set(e.pointerId, pt);
+    if (!gesture) return;
+
+    if (gesture.kind === 'pan' && pointers.size === 1) {
+      const dx = pt.x - gesture.startX, dy = pt.y - gesture.startY;
+      const snapped = computeMagneticSnap(gesture.startCx + dx, gesture.startCy + dy);
+      imgCx = snapped.cx; imgCy = snapped.cy;
+      requestDraw();
+    } else if (gesture.kind === 'resize' && pointers.size === 1) {
+      const dx = pt.x - gesture.startX, dy = pt.y - gesture.startY;
+      const s = gesture.startCb, h = gesture.handle;
+      let l = s.left, t = s.top, r = s.left + s.width, b = s.top + s.height;
+      const minSize = 48;
+      if (h.includes('w')) l = Math.max(4, Math.min(r - minSize, s.left + dx));
+      if (h.includes('e')) r = Math.min(stageW - 4, Math.max(l + minSize, s.left + s.width + dx));
+      if (h.includes('n')) t = Math.max(4, Math.min(b - minSize, s.top + dy));
+      if (h.includes('s')) b = Math.min(stageH - 4, Math.max(t + minSize, s.top + s.height + dy));
+      cb = { left: l, top: t, width: r - l, height: b - t };
+      requestDraw();
+    } else if (gesture.kind === 'pinch' && pointers.size >= 2) {
+      const arr = Array.from(pointers.values());
+      const dist = Math.max(10, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+      const mid = { x: (arr[0].x + arr[1].x) * 0.5, y: (arr[0].y + arr[1].y) * 0.5 };
+      const mult = dist / gesture.startDist;
+      const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, gesture.startScale * mult));
+      const ratio = newScale / gesture.startScale;
+      scale = newScale;
+      imgCx = mid.x + (gesture.startCx - gesture.startMid.x) * ratio;
+      imgCy = mid.y + (gesture.startCy - gesture.startMid.y) * ratio;
+      activeSnapLines = [];
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      gesture = null;
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    } else if (pointers.size === 1) {
+      const rem = Array.from(pointers.values())[0];
+      gesture = { kind: 'pan', startX: rem.x, startY: rem.y, startCx: imgCx, startCy: imgCy };
+    }
+  }
+
+  function onWheel(e) {
+    if (!ready) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.08 : 0.925;
+    const pt = getLocalPt(e);
+    const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, scale * factor));
+    const ratio = newScale / scale;
+    scale = newScale;
+    imgCx = pt.x + (imgCx - pt.x) * ratio;
+    imgCy = pt.y + (imgCy - pt.y) * ratio;
+    activeSnapLines = [];
+    requestDraw();
+    if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+  }
+
+  function applySavedData(d) {
+    if (!d || !(d.width > 0) || !(d.height > 0) || !natW || !natH) return;
+    rotateDeg = Number(d.rotate) || 0;
+    const rad = (rotateDeg * Math.PI) / 180;
+    scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, cb.width / d.width));
+    const localCx = d.x + d.width * 0.5 - natW * 0.5;
+    const localCy = d.y + d.height * 0.5 - natH * 0.5;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const vx = (localCx * c - localCy * s) * scale;
+    const vy = (localCx * s + localCy * c) * scale;
+    imgCx = cb.left + cb.width * 0.5 - vx;
+    imgCy = cb.top + cb.height * 0.5 - vy;
+  }
+
+  function getData() {
+    if (!ready || !natW || !natH || !scale) return null;
+    const rad = (rotateDeg * Math.PI) / 180;
+    const cbCx = cb.left + cb.width * 0.5, cbCy = cb.top + cb.height * 0.5;
+    const vx = cbCx - imgCx, vy = cbCy - imgCy;
+    const c = Math.cos(-rad), s = Math.sin(-rad);
+    const localCx = (vx * c - vy * s) / scale;
+    const localCy = (vx * s + vy * c) / scale;
+    const w = cb.width / scale, h = cb.height / scale;
+    return {
+      x: Math.round(natW * 0.5 + localCx - w * 0.5),
+      y: Math.round(natH * 0.5 + localCy - h * 0.5),
+      width: Math.max(1, Math.round(w)),
+      height: Math.max(1, Math.round(h)),
+      rotate: rotateDeg,
+      scaleX: 1,
+      scaleY: 1
+    };
+  }
+
+  function autoFitToSubject() {
+    if (!ready || !natW || !natH) return false;
+    if (!snapMap) { fitImageInitial(); requestDraw(); if (onChangeCb) onChangeCb(true, 1); return false; }
+    rotateDeg = 0;
+    const cbCx = cb.left + cb.width * 0.5, cbCy = cb.top + cb.height * 0.5;
+    if (snapMode === 'portrait' && snapMap.portrait && snapMap.portrait.found) {
+      const p = snapMap.portrait;
+      if (guideMode === 'face') {
+        const faceSpan = Math.max(0.18, p.chinY - p.headTop);
+        const targetSpan = (0.75 * cb.height) / (faceSpan * natH);
+        scale = Math.max(baseScale * 0.5, Math.min(baseScale * 3, targetSpan));
+        imgCx = cbCx - (p.cx - 0.5) * natW * scale;
+        imgCy = (cb.top + cb.height * 0.10) - (p.headTop - 0.5) * natH * scale;
+      } else {
+        const pw = Math.max(0.2, p.right - p.left) * natW;
+        const ph = Math.max(0.25, p.bodyBottom - p.headTop) * natH;
+        const sc = Math.min((cb.width * 0.88) / pw, (cb.height * 0.88) / ph);
+        scale = Math.max(baseScale * 0.5, Math.min(baseScale * 3, sc));
+        imgCx = cbCx - (p.cx - 0.5) * natW * scale;
+        imgCy = (cb.top + cb.height * 0.07) - (p.headTop - 0.5) * natH * scale;
+      }
+    } else if (snapMode === 'object' && snapMap.object && snapMap.object.found) {
+      const o = snapMap.object;
+      const ow = Math.max(0.15, o.right - o.left) * natW;
+      const oh = Math.max(0.15, o.bottom - o.top) * natH;
+      const sc = Math.min((cb.width * 0.86) / ow, (cb.height * 0.86) / oh);
+      scale = Math.max(baseScale * 0.4, Math.min(baseScale * 3, sc));
+      imgCx = cbCx - (o.cx - 0.5) * natW * scale;
+      imgCy = cbCy - (o.cy - 0.5) * natH * scale;
+    } else if (snapMode === 'landscape' && snapMap.landscape && snapMap.landscape.found) {
+      const l = snapMap.landscape;
+      scale = baseScale;
+      imgCx = cbCx;
+      const targetRatio = l.horizonY < 0.5 ? 0.3333 : 0.6667;
+      imgCy = (cb.top + cb.height * targetRatio) - (l.horizonY - 0.5) * natH * scale;
+    } else {
+      fitImageInitial();
+    }
+    const snapped = computeMagneticSnap(imgCx, imgCy);
+    imgCx = snapped.cx; imgCy = snapped.cy;
+    requestDraw();
+    if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    return true;
+  }
+
+  function renderCanvas(width, height, fillWhite) {
+    if (!ready || !sourceImg || !natW || !natH) return null;
+    const out = document.createElement('canvas');
+    out.width = width; out.height = height;
+    const octx = out.getContext('2d');
+    if (fillWhite) { octx.fillStyle = '#ffffff'; octx.fillRect(0, 0, width, height); }
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    const sx = width / cb.width, sy = height / cb.height;
+    octx.save();
+    octx.scale(sx, sy);
+    octx.translate(imgCx - cb.left, imgCy - cb.top);
+    octx.rotate((rotateDeg * Math.PI) / 180);
+    octx.scale(scale, scale);
+    octx.drawImage(sourceImg, -natW / 2, -natH / 2, natW, natH);
+    octx.restore();
+    return out;
+  }
+
+  function destroy() {
+    ready = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (resizeObs) { try { resizeObs.disconnect(); } catch (_) {} resizeObs = null; }
+    if (canvas) {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.width = 0; canvas.height = 0;
+      canvas.remove();
+      canvas = null;
+    }
+    if (badgeEl) { badgeEl.remove(); badgeEl = null; }
+    if (gpuBitmap) { try { gpuBitmap.close(); } catch (_) {} gpuBitmap = null; }
+    pointers.clear();
+    gesture = null;
+    ctx = null; sourceImg = null; natW = 0; natH = 0; activeSnapLines = []; lastSnapKey = '';
+  }
+
+  function init(imgEl, ratio, savedData, onChange, snapDataOpt) {
+    destroy();
+    if (!imgEl || !imgEl.parentElement) return;
+    stageEl = imgEl.parentElement;
+    aspectRatio = (ratio && isFinite(ratio) && ratio > 0) ? ratio : NaN;
+    onChangeCb = onChange || null;
+    if (snapDataOpt !== undefined) snapMap = snapDataOpt;
+
+    imgEl.classList.add('hidden');
+    canvas = document.createElement('canvas');
+    canvas.className = 'ce-canvas';
+    ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
+    stageEl.appendChild(canvas);
+
+    badgeEl = document.createElement('div');
+    badgeEl.className = 'ce-badge hidden';
+    stageEl.appendChild(badgeEl);
+
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+    canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObs = new ResizeObserver(() => resizeStage());
+      resizeObs.observe(stageEl);
+    }
+
+    const startWithImg = (img) => {
+      if (!canvas) return;
+      sourceImg = img;
+      natW = img.naturalWidth; natH = img.naturalHeight;
+      resizeStage();
+      initCropBox();
+      fitImageInitial();
+      if (savedData) applySavedData(savedData);
+      ready = true;
+      requestDraw();
+      if (onChangeCb) onChangeCb(!savedData, scale / (baseScale || 1));
+
+      if (typeof createImageBitmap === 'function') {
+        createImageBitmap(img).then((bm) => {
+          if (!ready || sourceImg !== img) { try { bm.close(); } catch (_) {} return; }
+          if (gpuBitmap) { try { gpuBitmap.close(); } catch (_) {} }
+          gpuBitmap = bm;
+          requestDraw();
+        }).catch(() => {});
+      }
+    };
+
+    const loader = new Image();
+    loader.onload = () => startWithImg(loader);
+    loader.src = imgEl.src;
+  }
+
+  return {
+    init,
+    destroy,
+    analyzeImage,
+    autoFitToSubject,
+    getInstance: () => (ready ? canvas : null),
+    getBaseZoom: () => baseScale,
+    getZoomRel: () => (baseScale ? scale / baseScale : 1),
+    setSnapData(data) { snapMap = data || null; requestDraw(); },
+    setSnapMode(mode) { snapMode = mode || 'portrait'; activeSnapLines = []; requestDraw(); },
+    getSnapMode: () => snapMode,
+    setAspectRatio(ratio) {
+      aspectRatio = (ratio && isFinite(ratio) && ratio > 0) ? ratio : NaN;
+      if (!ready) return;
+      const oldRel = baseScale ? (scale / baseScale) : 1;
+      initCropBox();
+      baseScale = Math.max(cb.width / natW, cb.height / natH);
+      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
+      activeSnapLines = [];
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    },
+    setGuideMode(mode) { guideMode = mode; requestDraw(); },
+    getGuideMode: () => guideMode,
+    setSnap(on) { snapEnabled = !!on; if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; } requestDraw(); },
+    getSnap: () => snapEnabled,
+    setZoomRel(mult) {
+      if (!ready) return;
+      const cbCx = cb.left + cb.width * 0.5, cbCy = cb.top + cb.height * 0.5;
+      const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * mult));
+      const ratio = newScale / scale;
+      scale = newScale;
+      imgCx = cbCx + (imgCx - cbCx) * ratio;
+      imgCy = cbCy + (imgCy - cbCy) * ratio;
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+    },
+    setRotate(deg) {
+      if (!ready) return deg;
+      const t = (snapEnabled && Math.abs(deg) <= 1.0) ? 0 : deg;
+      rotateDeg = t;
+      requestDraw();
+      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+      return t;
+    },
+    reset() {
+      if (!ready) return;
+      initCropBox();
+      fitImageInitial();
+      requestDraw();
+      if (onChangeCb) onChangeCb(true, 1);
+    },
+    getData,
+    renderCanvas
   };
 })();
