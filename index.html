@@ -8,22 +8,23 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://t1.kakaocdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://kapi.kakao.com https://t1.kakaocdn.net; font-src 'self' data:; object-src 'none'; base-uri 'self';" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pic-edit" />
   <meta property="og:title" content="Pic-edit 사진 변환기" />
   <meta property="og:description" content="증명·여권·인물·사물·풍경 정밀 Canvas 크롭 및 포맷 변환기" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.7" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.8" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.7" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.0.8" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=1.0.7" />
+  <link rel="stylesheet" href="./css/app.css?v=1.0.8" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -230,6 +231,7 @@
             <div class="head-actions">
               <button type="button" id="btnAutoFit" class="mini-pill auto">자동맞춤</button>
               <button type="button" id="btnSnapToggle" class="mini-pill on">자석ON</button>
+              <button type="button" id="btnFramesToggle" class="mini-pill on">규격선</button>
               <button type="button" id="btnGuideToggle" class="mini-pill">얼굴선</button>
               <button type="button" id="btnOrient" class="mini-pill">가로↔세로</button>
               <button type="button" id="btnResetCrop" class="mini-pill">초기화</button>
@@ -239,6 +241,7 @@
             <div id="cropEmpty" class="crop-empty">사진 선택 후 표시</div>
             <img id="cropImage" class="hidden" alt="" />
           </div>
+          <div id="cropFrameBar" class="crop-frame-bar" aria-label="크롭 규격 빠른 선택"></div>
           <div class="slider-row">
             <span class="sl-lbl">확대</span>
             <button type="button" class="sl-step" id="zoomOut">-</button>
@@ -291,11 +294,11 @@
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4" crossorigin="anonymous" async></script>
-  <script src="./js/gate.js?v=1.0.7"></script>
-  <script src="./js/presets.js?v=1.0.7"></script>
-  <script src="./js/gif-encoder.js?v=1.0.7"></script>
-  <script src="./js/crop-snap.js?v=1.0.7"></script>
-  <script src="./js/converter.js?v=1.0.7"></script>
-  <script src="./js/app.js?v=1.0.7"></script>
+  <script src="./js/gate.js?v=1.0.8"></script>
+  <script src="./js/presets.js?v=1.0.8"></script>
+  <script src="./js/gif-encoder.js?v=1.0.8"></script>
+  <script src="./js/crop-snap.js?v=1.0.8"></script>
+  <script src="./js/converter.js?v=1.0.8"></script>
+  <script src="./js/app.js?v=1.0.8"></script>
 </body>
 </html>
