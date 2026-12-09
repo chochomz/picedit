@@ -829,51 +829,6 @@ window.CropSnapEngine = (function () {
     };
   }
 
-  function autoFitToSubject() {
-    if (!ready || !natW || !natH) return false;
-    if (!snapMap) { fitImageInitial(); requestDraw(); if (onChangeCb) onChangeCb(true, 1); return false; }
-    rotateDeg = 0;
-    const cbCx = cb.left + cb.width * 0.5, cbCy = cb.top + cb.height * 0.5;
-    if (snapMode === 'portrait' && snapMap.portrait && snapMap.portrait.found) {
-      const p = snapMap.portrait;
-      if (guideMode === 'face') {
-        const faceSpan = Math.max(0.18, p.chinY - p.headTop);
-        const targetSpan = (0.75 * cb.height) / (faceSpan * natH);
-        scale = Math.max(baseScale * 0.5, Math.min(baseScale * 3, targetSpan));
-        imgCx = cbCx - (p.cx - 0.5) * natW * scale;
-        imgCy = (cb.top + cb.height * 0.10) - (p.headTop - 0.5) * natH * scale;
-      } else {
-        const pw = Math.max(0.2, p.right - p.left) * natW;
-        const ph = Math.max(0.25, p.bodyBottom - p.headTop) * natH;
-        const sc = Math.min((cb.width * 0.88) / pw, (cb.height * 0.88) / ph);
-        scale = Math.max(baseScale * 0.5, Math.min(baseScale * 3, sc));
-        imgCx = cbCx - (p.cx - 0.5) * natW * scale;
-        imgCy = (cb.top + cb.height * 0.07) - (p.headTop - 0.5) * natH * scale;
-      }
-    } else if (snapMode === 'object' && snapMap.object && snapMap.object.found) {
-      const o = snapMap.object;
-      const ow = Math.max(0.15, o.right - o.left) * natW;
-      const oh = Math.max(0.15, o.bottom - o.top) * natH;
-      const sc = Math.min((cb.width * 0.86) / ow, (cb.height * 0.86) / oh);
-      scale = Math.max(baseScale * 0.4, Math.min(baseScale * 3, sc));
-      imgCx = cbCx - (o.cx - 0.5) * natW * scale;
-      imgCy = cbCy - (o.cy - 0.5) * natH * scale;
-    } else if (snapMode === 'landscape' && snapMap.landscape && snapMap.landscape.found) {
-      const l = snapMap.landscape;
-      scale = baseScale;
-      imgCx = cbCx;
-      const targetRatio = l.horizonY < 0.5 ? 0.3333 : 0.6667;
-      imgCy = (cb.top + cb.height * targetRatio) - (l.horizonY - 0.5) * natH * scale;
-    } else {
-      fitImageInitial();
-    }
-    const snapped = computeMagneticSnap(imgCx, imgCy);
-    imgCx = snapped.cx; imgCy = snapped.cy;
-    requestDraw();
-    if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
-    return true;
-  }
-
   function renderCanvas(width, height, fillWhite) {
     if (!ready || !sourceImg || !natW || !natH) return null;
     const out = document.createElement('canvas');
@@ -1019,7 +974,6 @@ window.CropSnapEngine = (function () {
     init,
     destroy,
     analyzeImage,
-    autoFitToSubject,
     getInstance: () => (ready ? canvas : null),
     getBaseZoom: () => baseScale,
     getZoomRel: () => (baseScale ? scale / baseScale : 1),

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICEDIT_VER = '1.0.9';
+  window.__PICEDIT_VER = '1.1.0';
   const MAX_OUT_PIXELS = 16000000;
   const state = {
     mode: 'id',
@@ -11,6 +11,9 @@
     gifMode: 'single',
     swapped: false,
     userDimsDirty: false,
+    adjMode: 'zoom',
+    curZoom: 1,
+    curRot: 0,
     photos: [],
     activeIdx: -1,
     lastResult: null
@@ -82,6 +85,57 @@
     }
   }
 
+  const MODE_LABELS = { id: '증명', portrait: '인물', object: '사물·기계', landscape: '풍경' };
+
+  function syncAdjUI() {
+    const sl = $('adjSlider'), valEl = $('adjVal'), chk = $('adjModeChk');
+    if (chk) chk.checked = (state.adjMode === 'rot');
+    if (!sl || !valEl) return;
+    if (state.adjMode === 'rot') {
+      sl.min = '-15'; sl.max = '15'; sl.step = '0.5';
+      sl.value = String(state.curRot);
+      valEl.textContent = `${state.curRot.toFixed(1)}°`;
+    } else {
+      sl.min = '0.2'; sl.max = '3'; sl.step = '0.01';
+      sl.value = String(Math.max(0.2, Math.min(3, state.curZoom)));
+      valEl.textContent = `${Math.round(state.curZoom * 100)}%`;
+    }
+  }
+
+  function updateCardSummaries() {
+    const p = getPreset();
+    const ph = state.activeIdx >= 0 ? state.photos[state.activeIdx] : null;
+    const dims = getTargetDims(ph, ph ? getPhotoOpts(ph) : snapshotOpts());
+    const freeEl = $('customFree');
+    const ratioTag = (freeEl && freeEl.checked) ? '-자유' : '';
+    const extraFmt = state.fmt === 'pdf' ? `(${state.pdfMode})` : (state.fmt === 'gif' ? `(${state.gifMode === 'single' ? '개별' : '움짤'})` : '');
+
+    if ($('sumCard1')) {
+      $('sumCard1').textContent = `${MODE_LABELS[state.mode] || '증명'}-${p.name}(${dims.w}×${dims.h}${ratioTag})-${state.fmt}${extraFmt}-${state.dpi}dpi-${formatKbLabel(state.maxKb)}`;
+    }
+    if ($('sumCard2')) {
+      if (!ph) {
+        $('sumCard2').textContent = '사진 없음 (최대 5장)';
+      } else {
+        const ap = getPhotoOpts(ph), pd = snapshotOpts();
+        const waitTxt = !isSameOpts(ap, pd) ? ` ▶ 대기:${optsSummary(pd)}` : '';
+        $('sumCard2').textContent = `총 ${state.photos.length}장 · 현재 ${state.activeIdx + 1}번(${optsSummary(ap)})${waitTxt}`;
+      }
+    }
+    if ($('sumCard3')) {
+      const snapTxt = (window.CropSnapEngine && !window.CropSnapEngine.getSnap()) ? '자석OFF' : '자석ON';
+      const gmTxt = (window.CropSnapEngine && window.CropSnapEngine.getGuideMode() === 'grid') ? '3분할' : '얼굴선';
+      const nm = FRAME_LABELS[p.id] || p.name;
+      $('sumCard3').textContent = `${nm}(${dims.w}×${dims.h}) · 확대 ${Math.round(state.curZoom * 100)}% · 회전 ${state.curRot.toFixed(1)}° · ${snapTxt} · ${gmTxt}`;
+    }
+    if ($('sumCard4')) {
+      const mDim = $('metaDim') ? $('metaDim').textContent : '-';
+      const mSize = $('metaSize') ? $('metaSize').textContent : '-';
+      const mName = $('metaName') ? $('metaName').textContent : '-';
+      $('sumCard4').textContent = (ph && mName !== '-') ? `${mDim.replace(/\s+/g, '')} · ${mSize} · ${mName}` : '미리보기 대기 중';
+    }
+  }
+
   function updateDropdownLabels() {
     const p = getPreset();
     if ($('presetCurName')) $('presetCurName').textContent = p.name;
@@ -89,6 +143,7 @@
     if ($('valFmt')) $('valFmt').textContent = state.fmt;
     if ($('valDpi')) $('valDpi').textContent = String(state.dpi);
     if ($('valKb')) $('valKb').textContent = formatKbLabel(state.maxKb);
+    updateCardSummaries();
   }
 
   const FRAME_LABELS = {
@@ -300,35 +355,23 @@
   function updateApplyUI() {
     const total = state.photos.length;
     const ph = state.activeIdx >= 0 ? state.photos[state.activeIdx] : null;
-    const btnOne = $('btnApplyOne'), btnAll = $('btnApplyAll'), stEl = $('applyStatus');
-    if (!btnOne || !btnAll || !stEl) return;
-    btnOne.disabled = !ph;
-    btnAll.disabled = total === 0;
-    btnOne.textContent = ph ? `선택적용 (${state.activeIdx + 1}번)` : '선택적용';
-    btnAll.textContent = total > 0 ? `일괄적용 (${total}장)` : '일괄적용';
-
-    if (!ph) {
-      btnOne.classList.remove('pending');
-      btnAll.classList.remove('pending');
-      stEl.classList.remove('pending');
-      stEl.textContent = '사진 불러오기 후 포맷·화질·용량을 [선택적용] 또는 [일괄적용] 하세요';
-      return;
+    const btnOne = $('btnApplyOne'), btnAll = $('btnApplyAll');
+    if (btnOne && btnAll) {
+      btnOne.disabled = !ph;
+      btnAll.disabled = total === 0;
+      btnOne.textContent = ph ? `선택적용(${state.activeIdx + 1}번)` : '선택적용';
+      btnAll.textContent = total > 0 ? `일괄적용(${total}장)` : '일괄적용';
+      if (!ph) {
+        btnOne.classList.remove('pending');
+        btnAll.classList.remove('pending');
+      } else {
+        const applied = getPhotoOpts(ph);
+        const pending = snapshotOpts();
+        btnOne.classList.toggle('pending', !isSameOpts(applied, pending));
+        btnAll.classList.toggle('pending', state.photos.some((item) => !isSameOpts(getPhotoOpts(item), pending)));
+      }
     }
-
-    const applied = getPhotoOpts(ph);
-    const pending = snapshotOpts();
-    const diffOne = !isSameOpts(applied, pending);
-    const diffAny = state.photos.some((item) => !isSameOpts(getPhotoOpts(item), pending));
-
-    btnOne.classList.toggle('pending', diffOne);
-    btnAll.classList.toggle('pending', diffAny);
-    stEl.classList.toggle('pending', diffOne);
-
-    if (diffOne) {
-      stEl.textContent = `${state.activeIdx + 1}번 적용값: ${optsSummary(applied)} ▶ 변경대기: ${optsSummary(pending)} (적용 클릭)`;
-    } else {
-      stEl.textContent = `${state.activeIdx + 1}번 적용됨: ${optsSummary(applied)}`;
-    }
+    updateCardSummaries();
   }
 
   function renderPresets() {
@@ -417,7 +460,7 @@
           btn.append(numEl, tagEl);
         } else {
           btn.disabled = true; btn.classList.remove('filled', 'active'); btn.style.backgroundImage = '';
-          btn.textContent = String(i + 1);
+          btn.textContent = '';
         }
       });
     }
@@ -425,8 +468,7 @@
     const hasPhotos = state.photos.length > 0;
     if ($('btnDelPhoto')) $('btnDelPhoto').disabled = state.activeIdx < 0;
     if ($('btnQuickSave')) $('btnQuickSave').disabled = !hasPhotos;
-    if ($('zoomSlider')) $('zoomSlider').disabled = state.activeIdx < 0;
-    if ($('rotSlider')) $('rotSlider').disabled = state.activeIdx < 0;
+    if ($('adjSlider')) $('adjSlider').disabled = state.activeIdx < 0;
     updateApplyUI();
   }
 
@@ -450,6 +492,9 @@
       if ($('previewNone')) $('previewNone').classList.remove('hidden');
       ['metaDim', 'metaSpec', 'metaSize', 'metaName'].forEach((k) => { if ($(k)) $(k).textContent = '-'; });
       if ($('statusText')) $('statusText').textContent = '대기';
+      state.curZoom = 1; state.curRot = 0;
+      syncAdjUI();
+      updateCardSummaries();
       return;
     }
     const ph = state.photos[idx], opts = getPhotoOpts(ph);
@@ -460,10 +505,10 @@
     if ($('presetBadge')) $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     if (emptyEl) emptyEl.classList.add('hidden');
     if (imgEl) imgEl.src = ph.safeUrl;
-    if ($('rotSlider')) $('rotSlider').value = (ph.cropData && ph.cropData.rotate) || 0;
-    if ($('rotVal')) $('rotVal').textContent = `${Number(($('rotSlider') && $('rotSlider').value) || 0).toFixed(1)}°`;
-    if ($('zoomSlider')) $('zoomSlider').value = 1;
-    if ($('zoomVal')) $('zoomVal').textContent = '100%';
+    state.curRot = Number((ph.cropData && ph.cropData.rotate) || 0);
+    state.curZoom = 1;
+    syncAdjUI();
+    updateCardSummaries();
 
     if (window.CropSnapEngine) {
       if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, false, false);
@@ -471,13 +516,12 @@
       if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode(resolveSnapModeForPreset(getPreset()));
       window.CropSnapEngine.init(imgEl, dims.aspect, ph.cropData, (resetZoom, relZoom) => {
         if (resetZoom) {
-          if ($('zoomSlider')) $('zoomSlider').value = 1;
-          if ($('zoomVal')) $('zoomVal').textContent = '100%';
+          state.curZoom = 1;
         } else if (typeof relZoom === 'number' && isFinite(relZoom)) {
-          const clamped = Math.max(0.2, Math.min(3, relZoom));
-          if ($('zoomSlider')) $('zoomSlider').value = clamped;
-          if ($('zoomVal')) $('zoomVal').textContent = `${Math.round(relZoom * 100)}%`;
+          state.curZoom = Math.max(0.2, Math.min(5, relZoom));
         }
+        syncAdjUI();
+        updateCardSummaries();
         clearTimeout(previewTimer);
         previewTimer = setTimeout(updateLivePreview, 140);
       }, ph.snapMap || null);
@@ -500,6 +544,7 @@
     const opts = ph ? getPhotoOpts(ph) : snapshotOpts();
     const dims = getTargetDims(ph, opts);
     if ($('presetBadge')) $('presetBadge').textContent = `${dims.w}×${dims.h}`;
+    updateCardSummaries();
     if (ph && window.CropSnapEngine) {
       if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true);
       window.CropSnapEngine.setAspectRatio(dims.aspect);
@@ -537,6 +582,7 @@
     if ($('metaSize')) $('metaSize').textContent = (opts.fmt === 'jpg' || opts.fmt === 'png') ? `${kb} KB` : `약 ${kb} KB (${opts.fmt})`;
     if ($('metaName')) $('metaName').textContent = makeFileName(state.activeIdx, state.photos.length, opts);
     if ($('statusText')) $('statusText').textContent = '변환 준비 완료';
+    updateCardSummaries();
   }
 
   async function buildFinalFiles() {
@@ -589,6 +635,7 @@
     const kb = (out.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(1);
     if ($('metaSize')) $('metaSize').textContent = out.length > 1 ? `총 ${kb} KB (${out.length}개)` : `${kb} KB`;
     if ($('statusText')) $('statusText').textContent = '변환 완료';
+    updateCardSummaries();
     state.lastResult = Object.assign(state.lastResult || {}, { files: out });
     return out;
   }
@@ -649,6 +696,8 @@
       renderPresets();
       renderCropFrameBar();
       renderSlots();
+      syncAdjUI();
+      updateCardSummaries();
       if (window.CropSnapEngine && window.CropSnapEngine.setOnFrameSelect) {
         window.CropSnapEngine.setOnFrameSelect((id) => switchPresetInPlace(id));
       }
@@ -768,12 +817,6 @@
       selectPhoto(next);
     });
 
-    on('btnAutoFit', 'click', () => {
-      if (!isUnlocked() || state.activeIdx < 0 || !window.CropSnapEngine) return;
-      const ok = window.CropSnapEngine.autoFitToSubject && window.CropSnapEngine.autoFitToSubject();
-      toast(ok ? '인식된 피사체 경계에 자동 맞춤 완료' : '기본 중앙 맞춤 적용');
-    });
-
     on('cropFrameBar', 'click', (e) => {
       const b = e.target.closest('.cf-chip');
       if (!b || !isUnlocked()) return;
@@ -797,6 +840,7 @@
         $('btnSnapToggle').classList.toggle('on', n);
         $('btnSnapToggle').textContent = n ? '자석ON' : '자석OFF';
       }
+      updateCardSummaries();
     });
 
     on('btnGuideToggle', 'click', () => {
@@ -804,6 +848,7 @@
       const n = window.CropSnapEngine.getGuideMode() === 'face' ? 'grid' : 'face';
       window.CropSnapEngine.setGuideMode(n);
       if ($('btnGuideToggle')) $('btnGuideToggle').textContent = n === 'face' ? '얼굴선' : '3분할';
+      updateCardSummaries();
     });
 
     on('btnOrient', 'click', () => {
@@ -821,31 +866,44 @@
     });
 
     on('btnResetCrop', 'click', () => {
+      state.curZoom = 1;
+      state.curRot = 0;
       if (window.CropSnapEngine) window.CropSnapEngine.reset();
-      if ($('zoomSlider')) $('zoomSlider').value = 1;
-      if ($('zoomVal')) $('zoomVal').textContent = '100%';
-      if ($('rotSlider')) $('rotSlider').value = 0;
-      if ($('rotVal')) $('rotVal').textContent = '0.0°';
+      syncAdjUI();
+      updateCardSummaries();
     });
 
     const applyZoom = (v) => {
-      v = Math.max(0.2, Math.min(3, v));
-      if ($('zoomSlider')) $('zoomSlider').value = v;
-      if ($('zoomVal')) $('zoomVal').textContent = `${Math.round(v * 100)}%`;
-      if (window.CropSnapEngine) window.CropSnapEngine.setZoomRel(v);
+      state.curZoom = Math.max(0.2, Math.min(3, v));
+      syncAdjUI();
+      if (window.CropSnapEngine) window.CropSnapEngine.setZoomRel(state.curZoom);
+      updateCardSummaries();
     };
-    on('zoomSlider', 'input', (e) => applyZoom(Number(e.target.value)));
-    on('zoomOut', 'click', () => applyZoom(Number(($('zoomSlider') && $('zoomSlider').value) || 1) - 0.1));
-    on('zoomIn', 'click', () => applyZoom(Number(($('zoomSlider') && $('zoomSlider').value) || 1) + 0.1));
-
     const applyRot = (v) => {
-      const s = window.CropSnapEngine ? window.CropSnapEngine.setRotate(Math.max(-15, Math.min(15, v))) : v;
-      if ($('rotSlider')) $('rotSlider').value = s;
-      if ($('rotVal')) $('rotVal').textContent = `${s.toFixed(1)}°`;
+      const clamped = Math.max(-15, Math.min(15, v));
+      state.curRot = window.CropSnapEngine ? window.CropSnapEngine.setRotate(clamped) : clamped;
+      syncAdjUI();
+      updateCardSummaries();
     };
-    on('rotSlider', 'input', (e) => applyRot(Number(e.target.value)));
-    on('rotLeft', 'click', () => applyRot(Number(($('rotSlider') && $('rotSlider').value) || 0) - 0.5));
-    on('rotRight', 'click', () => applyRot(Number(($('rotSlider') && $('rotSlider').value) || 0) + 0.5));
+    on('adjModeChk', 'change', (e) => {
+      state.adjMode = e.target.checked ? 'rot' : 'zoom';
+      syncAdjUI();
+    });
+    on('adjSlider', 'input', (e) => {
+      const v = Number(e.target.value);
+      if (state.adjMode === 'rot') applyRot(v);
+      else applyZoom(v);
+    });
+    on('adjDec', 'click', () => {
+      if (state.activeIdx < 0) return;
+      if (state.adjMode === 'rot') applyRot(state.curRot - 0.5);
+      else applyZoom(state.curZoom - 0.1);
+    });
+    on('adjInc', 'click', () => {
+      if (state.activeIdx < 0) return;
+      if (state.adjMode === 'rot') applyRot(state.curRot + 0.5);
+      else applyZoom(state.curZoom + 0.1);
+    });
 
     on('btnQuickSave', 'click', async () => {
       if (!isUnlocked() || !state.photos.length) return;
