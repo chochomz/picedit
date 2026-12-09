@@ -219,3 +219,11 @@ body.unlocked .top-toast { top:10px; }
   .ratio-lbl { font-size:10px; }
   .mini-pill { padding:0 4px; font-size:10px; }
 }
+
+/* === v1.0.8: 정밀 크롭 내부 규격선 빠른 선택 칩 바 === */
+.card[data-step="3"] .card-head { flex-wrap:wrap; row-gap:4px; }
+.crop-frame-bar { display:flex; align-items:center; gap:4px; margin-top:5px; flex-wrap:nowrap; overflow-x:auto; }
+.crop-frame-bar.hidden { display:none; }
+.cf-chip { flex:1 1 0; min-width:0; height:26px; padding:0 4px; border:1px solid var(--s3-bd, var(--line)); border-radius:5px; background:#fff; color:var(--sub); font-size:10.5px; font-weight:800; cursor:pointer; text-overflow:ellipsis; overflow:hidden; transition:background .12s ease, color .12s ease, border-color .12s ease; }
+.cf-chip:active { transform:scale(.97); }
+.cf-chip.active { background:var(--s3-acc, #6d28d9); border-color:var(--s3-acc, #6d28d9); color:#fff; }
