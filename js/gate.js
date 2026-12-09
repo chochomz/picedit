@@ -97,7 +97,7 @@
     window.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 1 || window.scrollY > 2) return;
       const t = e.target;
-      if (t && t.closest && t.closest('#cropStage, .cropper-container, input, textarea, select, button')) return;
+      if (t && t.closest && t.closest('#cropStage, input, textarea, select, button')) return;
       startY = e.touches[0].clientY;
       tracking = true;
     }, { passive: true });

@@ -1,6 +1,5 @@
 (function () {
-  window.__PICEDIT_VER = '1.0.8';
-  const KAKAO_JS_KEY = '';
+  window.__PICEDIT_VER = '1.0.9';
   const MAX_OUT_PIXELS = 16000000;
   const state = {
     mode: 'id',
@@ -132,11 +131,19 @@
     });
   }
 
-  function syncCropFrames(keepTransform) {
+  function updateFramesToggleBtn() {
+    if (!$('btnFramesToggle') || !window.CropSnapEngine) return;
+    const multiOn = !!(window.CropSnapEngine.getShowPresetFrames && window.CropSnapEngine.getShowPresetFrames()) &&
+      !(window.CropSnapEngine.isFocusedFrame && window.CropSnapEngine.isFocusedFrame());
+    $('btnFramesToggle').classList.toggle('on', multiOn);
+  }
+
+  function syncCropFrames(keepTransform, focusOn) {
     renderCropFrameBar();
     if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) {
-      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, !!keepTransform);
+      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, !!keepTransform, focusOn);
     }
+    updateFramesToggleBtn();
   }
 
   function switchPresetInPlace(presetId) {
@@ -159,12 +166,13 @@
     const dims = getTargetDims(ph, ph ? getPhotoOpts(ph) : snapshotOpts());
     if ($('presetBadge')) $('presetBadge').textContent = `${dims.w}×${dims.h}`;
     if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) {
-      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true);
+      window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true, true);
     }
+    updateFramesToggleBtn();
     if (ph) {
       clearTimeout(previewTimer);
       previewTimer = setTimeout(updateLivePreview, 90);
-      toast(`${target.name} (${dims.w}×${dims.h}) 맞춤 — 바로 [즉시 저장] 가능`);
+      toast(`${target.name} (${dims.w}×${dims.h}) 집중 확대 — [규격선]으로 전체비교`);
     }
   }
 
@@ -390,7 +398,7 @@
     }
     if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
     renderPresets();
-    syncCropFrames(false);
+    syncCropFrames(false, false);
     syncCropAspect();
     closeAllDropdowns();
   }
@@ -417,7 +425,6 @@
     const hasPhotos = state.photos.length > 0;
     if ($('btnDelPhoto')) $('btnDelPhoto').disabled = state.activeIdx < 0;
     if ($('btnQuickSave')) $('btnQuickSave').disabled = !hasPhotos;
-    if ($('btnConvertSave')) $('btnConvertSave').disabled = !hasPhotos;
     if ($('zoomSlider')) $('zoomSlider').disabled = state.activeIdx < 0;
     if ($('rotSlider')) $('rotSlider').disabled = state.activeIdx < 0;
     updateApplyUI();
@@ -434,14 +441,12 @@
     saveCurrentCropData();
     state.activeIdx = idx;
     renderSlots();
-    if ($('saveDrawer')) $('saveDrawer').classList.add('hidden');
-    if ($('btnConvertSave')) $('btnConvertSave').setAttribute('aria-expanded', 'false');
     const imgEl = $('cropImage'), emptyEl = $('cropEmpty');
     if (idx < 0 || !state.photos[idx]) {
       if (window.CropSnapEngine) window.CropSnapEngine.destroy();
-      if (imgEl) imgEl.classList.add('hidden');
+      if (imgEl) { imgEl.classList.add('hidden'); imgEl.removeAttribute('src'); }
       if (emptyEl) emptyEl.classList.remove('hidden');
-      if ($('previewImg')) $('previewImg').classList.add('hidden');
+      if ($('previewImg')) { $('previewImg').classList.add('hidden'); $('previewImg').removeAttribute('src'); }
       if ($('previewNone')) $('previewNone').classList.remove('hidden');
       ['metaDim', 'metaSpec', 'metaSize', 'metaName'].forEach((k) => { if ($(k)) $(k).textContent = '-'; });
       if ($('statusText')) $('statusText').textContent = '대기';
@@ -461,7 +466,8 @@
     if ($('zoomVal')) $('zoomVal').textContent = '100%';
 
     if (window.CropSnapEngine) {
-      if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, false);
+      if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, false, false);
+      updateFramesToggleBtn();
       if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode(resolveSnapModeForPreset(getPreset()));
       window.CropSnapEngine.init(imgEl, dims.aspect, ph.cropData, (resetZoom, relZoom) => {
         if (resetZoom) {
@@ -470,7 +476,7 @@
         } else if (typeof relZoom === 'number' && isFinite(relZoom)) {
           const clamped = Math.max(0.2, Math.min(3, relZoom));
           if ($('zoomSlider')) $('zoomSlider').value = clamped;
-          if ($('zoomVal')) $('zoomVal').textContent = `${Math.round(clamped * 100)}%`;
+          if ($('zoomVal')) $('zoomVal').textContent = `${Math.round(relZoom * 100)}%`;
         }
         clearTimeout(previewTimer);
         previewTimer = setTimeout(updateLivePreview, 140);
@@ -561,6 +567,7 @@
         const nc = document.createElement('canvas'); nc.width = bw; nc.height = bh; nc.getContext('2d').drawImage(x.canvas, 0, 0, bw, bh); return nc;
       });
       out.push({ name: makeFileName(0, 1, items[0].opts), blob: window.ImageConverter.toGifBlob(norm, items[0].opts.gifMode === 'anim500' ? 500 : 1000) });
+      norm.forEach((c, idx) => { if (c !== items[idx].canvas) { c.width = 0; c.height = 0; } });
     } else {
       for (const it of items) {
         if (it.opts.fmt === 'pdf') {
@@ -619,7 +626,7 @@
     state.activeIdx = -1;
     if (state.lastResult && state.lastResult.previewUrl) URL.revokeObjectURL(state.lastResult.previewUrl);
     state.lastResult = null;
-    if ($('saveDrawer')) $('saveDrawer').classList.add('hidden');
+    if ($('fileInput')) $('fileInput').value = '';
     selectPhoto(-1);
   });
 
@@ -685,7 +692,6 @@
       if (!isUnlocked() || state.activeIdx < 0 || !state.photos[state.activeIdx]) return;
       const snap = snapshotOpts();
       state.photos[state.activeIdx].opts = snap;
-      if ($('saveDrawer')) $('saveDrawer').classList.add('hidden');
       renderSlots();
       syncCropAspect();
       toast(`${state.activeIdx + 1}번 사진에 ${optsSummary(snap)} 적용`);
@@ -695,7 +701,6 @@
       if (!isUnlocked() || !state.photos.length) return;
       const snap = snapshotOpts();
       state.photos.forEach((ph) => { ph.opts = Object.assign({}, snap); });
-      if ($('saveDrawer')) $('saveDrawer').classList.add('hidden');
       renderSlots();
       syncCropAspect();
       toast(`전체 ${state.photos.length}장에 ${optsSummary(snap)} 일괄적용`);
@@ -777,10 +782,11 @@
 
     on('btnFramesToggle', 'click', () => {
       if (!window.CropSnapEngine || !window.CropSnapEngine.setShowPresetFrames) return;
-      const next = !window.CropSnapEngine.getShowPresetFrames();
+      const isFocused = !!(window.CropSnapEngine.isFocusedFrame && window.CropSnapEngine.isFocusedFrame());
+      const next = isFocused ? true : !window.CropSnapEngine.getShowPresetFrames();
       window.CropSnapEngine.setShowPresetFrames(next);
-      if ($('btnFramesToggle')) $('btnFramesToggle').classList.toggle('on', next);
-      if ($('cropFrameBar')) $('cropFrameBar').classList.toggle('hidden', !next);
+      updateFramesToggleBtn();
+      toast(next ? '전체 규격선 비교 보기' : '선택 규격 단독 확대 보기');
     });
 
     on('btnSnapToggle', 'click', () => {
@@ -844,85 +850,30 @@
     on('btnQuickSave', 'click', async () => {
       if (!isUnlocked() || !state.photos.length) return;
       if ($('btnQuickSave')) $('btnQuickSave').disabled = true;
-      if ($('btnConvertSave')) $('btnConvertSave').disabled = true;
       try {
         const files = await buildFinalFiles();
         if (!files || !files.length) return;
         const isMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent);
-        if (files.length === 1) {
-          if (isMobile && !/\.pdf$/i.test(files[0].name)) {
-            const shared = await runOsShare(files);
-            if (!shared) triggerDownload(files[0].blob, files[0].name);
-          } else {
-            triggerDownload(files[0].blob, files[0].name);
+        if (isMobile) {
+          const shared = await runOsShare(files);
+          if (shared) {
+            if ($('statusText')) $('statusText').textContent = '저장·공유 완료';
+            return;
           }
-          if ($('statusText')) $('statusText').textContent = '즉시 저장 완료';
-          toast('즉시 저장 완료: ' + files[0].name);
+        }
+        if (files.length === 1) {
+          await saveViaPickerOrDownload(files[0].blob, files[0].name);
+          if ($('statusText')) $('statusText').textContent = '저장 완료';
         } else {
           const zip = await window.ImageConverter.toZipBlob(files);
-          triggerDownload(zip, `사진변환_${files.length}장.zip`);
+          await saveViaPickerOrDownload(zip, `사진변환_${files.length}장.zip`);
           if ($('statusText')) $('statusText').textContent = '일괄 저장 완료';
-          toast(`${files.length}장 ZIP 즉시 저장 완료`);
         }
       } catch {
-        toast('저장 중 오류 발생');
+        toast('저장·공유 중 오류 발생');
       } finally {
         if ($('btnQuickSave')) $('btnQuickSave').disabled = false;
-        if ($('btnConvertSave')) $('btnConvertSave').disabled = false;
       }
-    });
-
-    on('btnConvertSave', 'click', async () => {
-      if (!isUnlocked() || !state.photos.length) return;
-      const drawer = $('saveDrawer');
-      if (drawer && !drawer.classList.contains('hidden') && state.lastResult && state.lastResult.files) {
-        drawer.classList.add('hidden');
-        if ($('btnConvertSave')) $('btnConvertSave').setAttribute('aria-expanded', 'false');
-        return;
-      }
-      if ($('btnConvertSave')) $('btnConvertSave').disabled = true;
-      if ($('btnQuickSave')) $('btnQuickSave').disabled = true;
-      try {
-        await buildFinalFiles();
-        if (drawer) drawer.classList.remove('hidden');
-        if ($('btnConvertSave')) $('btnConvertSave').setAttribute('aria-expanded', 'true');
-        if ($('statusText')) $('statusText').textContent = '저장 위치 선택';
-      } catch {
-        toast('변환 오류 발생');
-      } finally {
-        if ($('btnConvertSave')) $('btnConvertSave').disabled = false;
-        if ($('btnQuickSave')) $('btnQuickSave').disabled = false;
-      }
-    });
-
-    on('actImgSave', 'click', async () => {
-      const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (files.some((f) => /\.pdf$/i.test(f.name))) { toast('pdf 포함 시 [파일저장] 또는 [공유] 사용'); return; }
-      if (/iphone|ipad|ipod|android/i.test(navigator.userAgent) && (await runOsShare(files))) return;
-      if (files.length === 1) await saveViaPickerOrDownload(files[0].blob, files[0].name);
-      else await saveViaPickerOrDownload(await window.ImageConverter.toZipBlob(files), `사진변환_${files.length}장.zip`);
-    });
-    on('actFileSave', 'click', async () => {
-      const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (files.length === 1) await saveViaPickerOrDownload(files[0].blob, files[0].name);
-      else await saveViaPickerOrDownload(await window.ImageConverter.toZipBlob(files), `사진변환_${files.length}장.zip`);
-    });
-    on('actOsShare', 'click', async () => {
-      const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (!(await runOsShare(files))) toast('PC에서는 [파일저장] 후 첨부해 주세요');
-    });
-    on('actKakaoApi', 'click', async () => {
-      const files = state.lastResult && state.lastResult.files; if (!files || !files.length) return;
-      if (!/\.(jpg|jpeg|png)$/i.test(files[0].name)) { toast('pdf·gif는 [공유(카톡·메일)] 사용'); return; }
-      if (!KAKAO_JS_KEY) { toast('js/app.js 상단에 카카오 JS 키 입력 필요'); return; }
-      if (!window.Kakao) { toast('오프라인 상태 또는 카카오 SDK 미로드'); return; }
-      try {
-        if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
-        if ($('statusText')) $('statusText').textContent = '카카오 전송 중…';
-        const up = await window.Kakao.Share.uploadImage({ file: [new File([files[0].blob], files[0].name, { type: files[0].blob.type })] });
-        window.Kakao.Share.sendDefault({ objectType: 'feed', content: { title: files[0].name, description: `${$('metaDim').textContent} · ${$('metaSize').textContent}`, imageUrl: up.infos.original.url, link: { mobileWebUrl: up.infos.original.url, webUrl: up.infos.original.url } } });
-        if ($('statusText')) $('statusText').textContent = '카카오 전송 완료';
-      } catch { toast('카카오 도메인 등록·키 확인 필요'); }
     });
   });
 })();

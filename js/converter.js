@@ -28,6 +28,7 @@ window.ImageConverter = (function () {
   const canvasToBlob = (c, t, q) => new Promise((res) => c.toBlob(res, t, q));
   async function loadSafeImage(file) {
     if (!file || file.size > MAX_FILE_BYTES) throw new Error('FILE_TOO_LARGE');
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) throw new Error('INVALID_IMAGE');
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = url; });

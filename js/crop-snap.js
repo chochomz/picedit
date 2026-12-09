@@ -219,7 +219,8 @@ window.CropSnapEngine = (function () {
     }
   }
 
-  const SNAP_PX = 8;
+  const SNAP_PX = 16;
+  const SNAP_RELEASE_PX = 20;
   const HANDLE_HIT = 18;
   const AUTO_AREA = 0.86;
 
@@ -240,8 +241,12 @@ window.CropSnapEngine = (function () {
   let presetFrames = [];
   let activeFrameId = '';
   let showPresetFrames = true;
+  let focusedFrame = false;
   let computedFrames = [];
   let onFrameSelectCb = null;
+  let snapHoldX = null;
+  let snapHoldY = null;
+  let snapZoomLabel = '';
 
   let onChangeCb = null;
   let rafId = 0, dirty = false, ready = false;
@@ -285,7 +290,7 @@ window.CropSnapEngine = (function () {
 
   function computePresetFrameRects() {
     computedFrames = [];
-    if (!showPresetFrames || !presetFrames.length || !aspectRatio || !isFinite(aspectRatio) || !(stageW > 0 && stageH > 0)) return null;
+    if (!showPresetFrames || focusedFrame || !presetFrames.length || !aspectRatio || !isFinite(aspectRatio) || !(stageW > 0 && stageH > 0)) return null;
     const maxW = stageW * AUTO_AREA;
     const maxH = stageH * AUTO_AREA;
     const allPhysical = presetFrames.every((f) => f.isId && f.mmW > 0 && f.mmH > 0);
@@ -353,7 +358,7 @@ window.CropSnapEngine = (function () {
   }
 
   function computeMagneticSnap(candCx, candCy) {
-    if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; return { cx: candCx, cy: candCy }; }
+    if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; snapHoldX = null; snapHoldY = null; return { cx: candCx, cy: candCy }; }
     const savedCx = imgCx, savedCy = imgCy;
     imgCx = candCx; imgCy = candCy;
 
@@ -416,13 +421,15 @@ window.CropSnapEngine = (function () {
     let bestX = null, bestY = null;
     for (let i = 0; i < xCands.length; i++) {
       const c = xCands[i], d = Math.abs(c.target - c.cur);
-      if (d <= SNAP_PX && (!bestX || c.prio > bestX.prio || (c.prio === bestX.prio && d < bestX.dist))) {
+      const th = (snapHoldX === c.label) ? SNAP_RELEASE_PX : SNAP_PX;
+      if (d <= th && (!bestX || c.prio > bestX.prio || (c.prio === bestX.prio && d < bestX.dist))) {
         bestX = { delta: c.target - c.cur, target: c.target, label: c.label, prio: c.prio, dist: d };
       }
     }
     for (let i = 0; i < yCands.length; i++) {
       const c = yCands[i], d = Math.abs(c.target - c.cur);
-      if (d <= SNAP_PX && (!bestY || c.prio > bestY.prio || (c.prio === bestY.prio && d < bestY.dist))) {
+      const th = (snapHoldY === c.label) ? SNAP_RELEASE_PX : SNAP_PX;
+      if (d <= th && (!bestY || c.prio > bestY.prio || (c.prio === bestY.prio && d < bestY.dist))) {
         bestY = { delta: c.target - c.cur, target: c.target, label: c.label, prio: c.prio, dist: d };
       }
     }
@@ -430,13 +437,15 @@ window.CropSnapEngine = (function () {
     imgCx = savedCx; imgCy = savedCy;
     let outCx = candCx, outCy = candCy;
     const lines = [];
+    snapHoldX = bestX ? bestX.label : null;
+    snapHoldY = bestY ? bestY.label : null;
     if (bestX) { outCx += bestX.delta; lines.push({ type: 'v', pos: bestX.target, label: bestX.label }); }
     if (bestY) { outCy += bestY.delta; lines.push({ type: 'h', pos: bestY.target, label: bestY.label }); }
     activeSnapLines = lines;
 
     const key = lines.map((l) => l.label).join('|');
     if (key && key !== lastSnapKey && navigator.vibrate) {
-      try { navigator.vibrate(6); } catch (_) {}
+      try { navigator.vibrate(14); } catch (_) {}
     }
     lastSnapKey = key;
     return { cx: outCx, cy: outCy };
@@ -444,8 +453,10 @@ window.CropSnapEngine = (function () {
 
   function updateBadge() {
     if (!badgeEl) return;
-    if (activeSnapLines.length) {
-      badgeEl.textContent = '자석 스냅: ' + activeSnapLines.map((l) => l.label).join(' · ');
+    if (activeSnapLines.length || snapZoomLabel) {
+      const parts = activeSnapLines.map((l) => l.label);
+      if (snapZoomLabel) parts.push(snapZoomLabel);
+      badgeEl.textContent = '자석 스냅: ' + parts.join(' · ');
       badgeEl.classList.remove('hidden');
       return;
     }
@@ -535,8 +546,8 @@ window.CropSnapEngine = (function () {
       drawGuide(cbL, cbT + cbH * 0.44, cbL + cbW, cbT + cbH * 0.44, 'rgba(255,255,255,0.85)', 1, [4, 3]);
       drawGuide(cbL, cbT + cbH * 0.855, cbL + cbW, cbT + cbH * 0.855, 'rgba(255,255,255,0.85)', 1, [4, 3]);
       ctx.save();
-      ctx.strokeStyle = 'rgba(96, 165, 250, 0.95)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.ellipse(cbL + cbW * 0.5, cbT + cbH * 0.48, cbW * 0.27, cbH * 0.375, 0, 0, Math.PI * 2);
@@ -552,8 +563,10 @@ window.CropSnapEngine = (function () {
     for (let i = 0; i < activeSnapLines.length; i++) {
       const s = activeSnapLines[i];
       ctx.save();
-      ctx.strokeStyle = '#00e5ff';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#00f0ff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+      ctx.shadowBlur = 9;
+      ctx.lineWidth = 2.6;
       ctx.setLineDash([]);
       ctx.beginPath();
       if (s.type === 'v') { ctx.moveTo(s.pos, cbT); ctx.lineTo(s.pos, cbT + cbH); }
@@ -563,7 +576,7 @@ window.CropSnapEngine = (function () {
     }
     ctx.restore();
 
-    if (showPresetFrames && computedFrames.length > 1) {
+    if (showPresetFrames && !focusedFrame && computedFrames.length > 1) {
       ctx.save();
       ctx.font = '700 9.5px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
       ctx.textBaseline = 'middle';
@@ -584,25 +597,30 @@ window.CropSnapEngine = (function () {
         const tx = alignRight ? Math.max(fr.left + 2, fr.left + fr.width - tw - 2) : (fr.left + 2);
         const ty = fr.top + 2;
         fr.tagRect = { x: tx, y: ty, w: tw, h: th };
-        ctx.fillStyle = isAct ? 'rgba(37, 99, 235, 0.92)' : 'rgba(15, 23, 42, 0.72)';
+        ctx.fillStyle = isAct ? 'rgba(250, 204, 21, 0.96)' : 'rgba(15, 23, 42, 0.72)';
         ctx.fillRect(tx, ty, tw, th);
-        ctx.strokeStyle = isAct ? '#93c5fd' : 'rgba(255, 255, 255, 0.45)';
-        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = isAct ? '#fef08a' : 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 0.9;
         ctx.setLineDash([]);
         ctx.strokeRect(tx, ty, tw, th);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isAct ? '#111827' : '#ffffff';
         ctx.fillText(fr.label, tx + 4, ty + th * 0.5 + 0.5);
       }
       ctx.restore();
     }
 
     ctx.save();
-    ctx.strokeStyle = '#3b82f6';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = (activeSnapLines.length || snapZoomLabel) ? 2.8 : 2.2;
+    if (activeSnapLines.length || snapZoomLabel) {
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.9)';
+      ctx.shadowBlur = 10;
+    }
     ctx.strokeRect(cbL, cbT, cbW, cbH);
+    ctx.shadowBlur = 0;
 
     const cl = 14;
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(cbL, cbT + cl); ctx.lineTo(cbL, cbT); ctx.lineTo(cbL + cl, cbT);
@@ -612,7 +630,7 @@ window.CropSnapEngine = (function () {
     ctx.stroke();
 
     if (!aspectRatio || !isFinite(aspectRatio)) {
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#facc15';
       const pts = [
         [cbL + cbW / 2, cbT], [cbL + cbW / 2, cbT + cbH],
         [cbL, cbT + cbH / 2], [cbL + cbW, cbT + cbH / 2]
@@ -625,7 +643,7 @@ window.CropSnapEngine = (function () {
   }
 
   function hitPresetTag(x, y) {
-    if (!showPresetFrames || computedFrames.length < 2) return null;
+    if (!showPresetFrames || focusedFrame || computedFrames.length < 2) return null;
     for (let i = computedFrames.length - 1; i >= 0; i--) {
       const tr = computedFrames[i].tagRect;
       if (!tr) continue;
@@ -669,10 +687,8 @@ window.CropSnapEngine = (function () {
       if (hitFr) {
         pointers.delete(e.pointerId);
         gesture = null;
-        if (hitFr.id !== activeFrameId) {
-          if (onFrameSelectCb) onFrameSelectCb(hitFr.id);
-          else selectPresetFrame(hitFr.id, true);
-        }
+        if (onFrameSelectCb) onFrameSelectCb(hitFr.id);
+        else selectPresetFrame(hitFr.id, true, true);
         return;
       }
       const h = hitResizeHandle(pt.x, pt.y);
@@ -717,12 +733,35 @@ window.CropSnapEngine = (function () {
       const dist = Math.max(10, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
       const mid = { x: (arr[0].x + arr[1].x) * 0.5, y: (arr[0].y + arr[1].y) * 0.5 };
       const mult = dist / gesture.startDist;
-      const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, gesture.startScale * mult));
+      let newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, gesture.startScale * mult));
+      let zLbl = '';
+      if (snapEnabled && baseScale > 0) {
+        const zTargets = [{ val: baseScale, lbl: '배율 100%' }];
+        if (snapMap && snapMode === 'portrait' && snapMap.portrait && snapMap.portrait.found && guideMode === 'face') {
+          const fSpan = Math.max(0.18, snapMap.portrait.chinY - snapMap.portrait.headTop);
+          zTargets.push({ val: (0.75 * cb.height) / (fSpan * natH), lbl: '얼굴배율 맞춤' });
+        } else if (snapMap && snapMode === 'object' && snapMap.object && snapMap.object.found) {
+          const ow = Math.max(0.15, snapMap.object.right - snapMap.object.left) * natW;
+          const oh = Math.max(0.15, snapMap.object.bottom - snapMap.object.top) * natH;
+          zTargets.push({ val: Math.min((cb.width * 0.86) / ow, (cb.height * 0.86) / oh), lbl: '사물배율 맞춤' });
+        }
+        for (let i = 0; i < zTargets.length; i++) {
+          const zt = zTargets[i];
+          if (zt.val > 0 && Math.abs(newScale - zt.val) / zt.val <= 0.045) {
+            newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, zt.val));
+            zLbl = zt.lbl;
+            break;
+          }
+        }
+      }
+      if (zLbl && zLbl !== snapZoomLabel && navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+      snapZoomLabel = zLbl;
       const ratio = newScale / gesture.startScale;
       scale = newScale;
-      imgCx = mid.x + (gesture.startCx - gesture.startMid.x) * ratio;
-      imgCy = mid.y + (gesture.startCy - gesture.startMid.y) * ratio;
-      activeSnapLines = [];
+      const candCx = mid.x + (gesture.startCx - gesture.startMid.x) * ratio;
+      const candCy = mid.y + (gesture.startCy - gesture.startMid.y) * ratio;
+      const snapped = computeMagneticSnap(candCx, candCy);
+      imgCx = snapped.cx; imgCy = snapped.cy;
       requestDraw();
       if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
     }
@@ -733,6 +772,7 @@ window.CropSnapEngine = (function () {
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
       gesture = null;
+      snapZoomLabel = '';
       if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
     } else if (pointers.size === 1) {
       const rem = Array.from(pointers.values())[0];
@@ -745,7 +785,7 @@ window.CropSnapEngine = (function () {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.08 : 0.925;
     const pt = getLocalPt(e);
-    const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, scale * factor));
+    const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, scale * factor));
     const ratio = newScale / scale;
     scale = newScale;
     imgCx = pt.x + (imgCx - pt.x) * ratio;
@@ -759,7 +799,7 @@ window.CropSnapEngine = (function () {
     if (!d || !(d.width > 0) || !(d.height > 0) || !natW || !natH) return;
     rotateDeg = Number(d.rotate) || 0;
     const rad = (rotateDeg * Math.PI) / 180;
-    scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, cb.width / d.width));
+    scale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, cb.width / d.width));
     const localCx = d.x + d.width * 0.5 - natW * 0.5;
     const localCy = d.y + d.height * 0.5 - natH * 0.5;
     const c = Math.cos(rad), s = Math.sin(rad);
@@ -871,7 +911,7 @@ window.CropSnapEngine = (function () {
     if (gpuBitmap) { try { gpuBitmap.close(); } catch (_) {} gpuBitmap = null; }
     pointers.clear();
     gesture = null;
-    ctx = null; sourceImg = null; natW = 0; natH = 0; activeSnapLines = []; lastSnapKey = '';
+    ctx = null; sourceImg = null; natW = 0; natH = 0; activeSnapLines = []; lastSnapKey = ''; focusedFrame = false; snapHoldX = null; snapHoldY = null; snapZoomLabel = '';
   }
 
   function init(imgEl, ratio, savedData, onChange, snapDataOpt) {
@@ -930,24 +970,49 @@ window.CropSnapEngine = (function () {
     loader.src = imgEl.src;
   }
 
-  function selectPresetFrame(id, keepTransform) {
-    activeFrameId = id || '';
+  function rescaleTransformForBox(srcRect, dstRect) {
+    if (!srcRect || !dstRect || !(srcRect.width > 0 && srcRect.height > 0 && dstRect.width > 0 && dstRect.height > 0)) return;
+    const oldCx = srcRect.left + srcRect.width * 0.5;
+    const oldCy = srcRect.top + srcRect.height * 0.5;
+    const newCx = dstRect.left + dstRect.width * 0.5;
+    const newCy = dstRect.top + dstRect.height * 0.5;
+    const k = Math.max(dstRect.width / srcRect.width, dstRect.height / srcRect.height);
+    baseScale = Math.max(dstRect.width / natW, dstRect.height / natH);
+    scale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, scale * k));
+    imgCx = newCx + (imgCx - oldCx) * k;
+    imgCy = newCy + (imgCy - oldCy) * k;
+  }
+
+  function applyFrameLayout(keepTransform, prevRect) {
+    const tf = presetFrames.find((f) => f.id === activeFrameId);
+    if (tf && tf.w > 0 && tf.h > 0) aspectRatio = tf.w / tf.h;
     const matched = computePresetFrameRects();
     if (matched) {
       aspectRatio = matched.width / matched.height;
       cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
+    } else {
+      initCropBox();
     }
     if (!ready || !natW || !natH) return;
-    if (keepTransform) {
+    if (keepTransform && prevRect) {
+      rescaleTransformForBox(prevRect, cb);
+    } else if (keepTransform) {
       baseScale = Math.max(cb.width / natW, cb.height / natH);
     } else {
       const oldRel = baseScale ? (scale / baseScale) : 1;
       baseScale = Math.max(cb.width / natW, cb.height / natH);
-      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
+      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, baseScale * oldRel));
     }
-    activeSnapLines = [];
+    activeSnapLines = []; snapHoldX = null; snapHoldY = null; snapZoomLabel = '';
     requestDraw();
     if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+  }
+
+  function selectPresetFrame(id, keepTransform, focusOn) {
+    const prevMatched = computedFrames.find((r) => r.id === (id || activeFrameId)) || Object.assign({}, cb);
+    activeFrameId = id || '';
+    if (typeof focusOn === 'boolean') focusedFrame = focusOn;
+    applyFrameLayout(keepTransform, prevMatched);
   }
 
   return {
@@ -960,62 +1025,50 @@ window.CropSnapEngine = (function () {
     getZoomRel: () => (baseScale ? scale / baseScale : 1),
     setSnapData(data) { snapMap = data || null; requestDraw(); },
     setOnFrameSelect(cbFn) { onFrameSelectCb = typeof cbFn === 'function' ? cbFn : null; },
+    isFocusedFrame: () => focusedFrame,
+    setFocusedFrame(on) {
+      const prevRect = (!focusedFrame && on && computedFrames.find((r) => r.id === activeFrameId)) || Object.assign({}, cb);
+      focusedFrame = !!on;
+      if (!ready) { computePresetFrameRects(); return; }
+      applyFrameLayout(true, prevRect);
+    },
     setShowPresetFrames(on) {
+      const prevRect = Object.assign({}, cb);
       showPresetFrames = !!on;
-      if (!ready) return;
-      const oldRel = baseScale ? (scale / baseScale) : 1;
-      initCropBox();
-      baseScale = Math.max(cb.width / natW, cb.height / natH);
-      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
-      activeSnapLines = [];
-      requestDraw();
-      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+      focusedFrame = false;
+      if (!ready) { computePresetFrameRects(); return; }
+      applyFrameLayout(true, prevRect);
     },
     getShowPresetFrames: () => showPresetFrames,
-    setPresetFrames(frames, actId, keepTransform) {
+    setPresetFrames(frames, actId, keepTransform, focusOn) {
+      const prevMatched = computedFrames.find((r) => r.id === (actId || activeFrameId)) || Object.assign({}, cb);
       presetFrames = Array.isArray(frames) ? frames : [];
       activeFrameId = actId || '';
+      if (typeof focusOn === 'boolean') focusedFrame = focusOn;
       if (!ready) { computePresetFrameRects(); return; }
-      const matched = computePresetFrameRects();
-      if (matched) {
-        aspectRatio = matched.width / matched.height;
-        cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
-      } else {
-        initCropBox();
-      }
-      if (keepTransform) {
-        baseScale = Math.max(cb.width / natW, cb.height / natH);
-      } else {
-        const oldRel = baseScale ? (scale / baseScale) : 1;
-        baseScale = Math.max(cb.width / natW, cb.height / natH);
-        scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
-      }
-      activeSnapLines = [];
-      requestDraw();
-      if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
+      applyFrameLayout(keepTransform, prevMatched);
     },
     selectPresetFrame,
-    setSnapMode(mode) { snapMode = mode || 'portrait'; activeSnapLines = []; requestDraw(); },
+    setSnapMode(mode) { snapMode = mode || 'portrait'; activeSnapLines = []; snapHoldX = null; snapHoldY = null; requestDraw(); },
     getSnapMode: () => snapMode,
     setAspectRatio(ratio) {
+      const prevRect = Object.assign({}, cb);
       aspectRatio = (ratio && isFinite(ratio) && ratio > 0) ? ratio : NaN;
       if (!ready) return;
-      const oldRel = baseScale ? (scale / baseScale) : 1;
       initCropBox();
-      baseScale = Math.max(cb.width / natW, cb.height / natH);
-      scale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * oldRel));
-      activeSnapLines = [];
+      rescaleTransformForBox(prevRect, cb);
+      activeSnapLines = []; snapHoldX = null; snapHoldY = null;
       requestDraw();
       if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
     },
     setGuideMode(mode) { guideMode = mode; requestDraw(); },
     getGuideMode: () => guideMode,
-    setSnap(on) { snapEnabled = !!on; if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; } requestDraw(); },
+    setSnap(on) { snapEnabled = !!on; if (!snapEnabled) { activeSnapLines = []; lastSnapKey = ''; snapHoldX = null; snapHoldY = null; snapZoomLabel = ''; } requestDraw(); },
     getSnap: () => snapEnabled,
     setZoomRel(mult) {
       if (!ready) return;
       const cbCx = cb.left + cb.width * 0.5, cbCy = cb.top + cb.height * 0.5;
-      const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 4, baseScale * mult));
+      const newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 5, baseScale * mult));
       const ratio = newScale / scale;
       scale = newScale;
       imgCx = cbCx + (imgCx - cbCx) * ratio;
@@ -1025,7 +1078,9 @@ window.CropSnapEngine = (function () {
     },
     setRotate(deg) {
       if (!ready) return deg;
-      const t = (snapEnabled && Math.abs(deg) <= 1.0) ? 0 : deg;
+      const hitZero = snapEnabled && Math.abs(deg) <= 2.0;
+      const t = hitZero ? 0 : deg;
+      if (hitZero && rotateDeg !== 0 && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
       rotateDeg = t;
       requestDraw();
       if (onChangeCb) onChangeCb(false, scale / (baseScale || 1));
@@ -1033,6 +1088,7 @@ window.CropSnapEngine = (function () {
     },
     reset() {
       if (!ready) return;
+      snapHoldX = null; snapHoldY = null; snapZoomLabel = '';
       initCropBox();
       fitImageInitial();
       requestDraw();
