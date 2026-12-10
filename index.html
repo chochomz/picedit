@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,18 +15,18 @@
   <meta property="og:title" content="Pic-edit 사진 변환기" />
   <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.3.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.4.0" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.3.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.4.0" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./conv_logo.png" />
   <link rel="shortcut icon" type="image/png" href="./conv_logo.png" />
   <link rel="apple-touch-icon" href="./conv_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./conv_logo.png" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.3.0" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="./css/app.css?v=1.4.0" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -44,6 +44,16 @@
       <h3 id="installModalTitle" class="modal-title">홈 화면에 아이콘 추가</h3>
       <p id="installModalDesc" class="modal-desc"></p>
       <button type="button" id="btnCloseInstallModal" class="primary-btn modal-close-btn">확인</button>
+    </div>
+  </div>
+
+  <div id="fontModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="fontModalTitle">
+    <div class="modal-card font-modal-card">
+      <div class="font-modal-head">
+        <h3 id="fontModalTitle" class="modal-title">글꼴 선택 (한글 7 · 영문 7)</h3>
+        <button type="button" id="btnCloseFontModal" class="mini-pill">닫기</button>
+      </div>
+      <div id="fontModalBody" class="font-modal-body"></div>
     </div>
   </div>
 
@@ -83,293 +93,349 @@
 
     <div class="layout-grid">
       <div class="col-left">
-        <section class="card" data-step="1">
-          <div class="card-head">
+        <section class="card acc-card" data-step="1">
+          <div class="card-head acc-head" data-acc="1" role="button" tabindex="0" aria-expanded="false">
             <span class="step-num">1</span>
             <span class="card-title">용도·규격 선택</span>
+            <span class="acc-arrow" aria-hidden="true">▾</span>
             <span id="presetBadge" class="badge">413×531</span>
           </div>
-
-          <div class="mode-bar" id="modeBar" role="tablist" aria-label="촬영 모드 선택">
-            <button type="button" class="mode-chip active" data-mode="id" role="tab" aria-selected="true">증명</button>
-            <button type="button" class="mode-chip" data-mode="portrait" role="tab" aria-selected="false">인물</button>
-            <button type="button" class="mode-chip" data-mode="object" role="tab" aria-selected="false">사물·기계</button>
-            <button type="button" class="mode-chip" data-mode="landscape" role="tab" aria-selected="false">풍경</button>
-          </div>
-
-          <div class="dd-wrap" id="ddPreset">
-            <button type="button" class="dd-trigger dd-trigger-main" id="presetTrigger" data-dd="preset" aria-expanded="false" aria-controls="presetPanel">
-              <span class="dd-main-info">
-                <strong id="presetCurName">여권/운전/민증</strong>
-                <span id="presetCurSub" class="dd-sub">3.5×4.5</span>
-              </span>
-              <span class="dd-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div class="dd-panel" id="presetPanel" aria-hidden="true">
-              <div class="dd-panel-inner">
-                <div id="presetList" class="preset-list"></div>
-              </div>
-            </div>
-          </div>
-
-          <div id="customRow" class="custom-row">
-            <div class="custom-dims">
-              <input type="text" id="customW" class="num-in" inputmode="numeric" maxlength="4" value="413" placeholder="가로" aria-label="가로 픽셀" />
-              <span class="sep">×</span>
-              <input type="text" id="customH" class="num-in" inputmode="numeric" maxlength="4" value="531" placeholder="세로" aria-label="세로 픽셀" />
-              <span class="unit">px</span>
-            </div>
-            <label class="ratio-switch" for="customFree" aria-label="비율유지 또는 자유비율 전환">
-              <input type="checkbox" id="customFree" class="ratio-chk" />
-              <span class="ratio-lbl lbl-lock">비율유지</span>
-              <span class="ratio-track"><span class="ratio-thumb"></span></span>
-              <span class="ratio-lbl lbl-free">자유비율</span>
-            </label>
-          </div>
-
-          <div class="dd-opt-grid" id="optDropdowns">
-            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdFmt" data-dd="fmt" aria-expanded="false" aria-controls="panelFmt">
-              <span class="dd-opt-k">포맷</span>
-              <strong id="valFmt" class="dd-opt-v">jpg</strong>
-              <span class="dd-arrow" aria-hidden="true">▾</span>
-            </button>
-            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdDpi" data-dd="dpi" aria-expanded="false" aria-controls="panelDpi">
-              <span class="dd-opt-k">화질</span>
-              <strong id="valDpi" class="dd-opt-v">300</strong>
-              <span class="dd-arrow" aria-hidden="true">▾</span>
-            </button>
-            <button type="button" class="dd-trigger dd-opt-btn" id="btnDdKb" data-dd="kb" aria-expanded="false" aria-controls="panelKb">
-              <span class="dd-opt-k">용량</span>
-              <strong id="valKb" class="dd-opt-v">기본</strong>
-              <span class="dd-arrow" aria-hidden="true">▾</span>
-            </button>
-          </div>
-
-          <div class="dd-panel dd-opt-panel" id="panelFmt" aria-hidden="true">
-            <div class="dd-panel-inner">
-              <div class="dd-panel-pad">
-                <div class="dd-menu-grid cols-4" id="fmtGroup">
-                  <button type="button" class="dd-opt-item active" data-fmt="jpg">jpg</button>
-                  <button type="button" class="dd-opt-item" data-fmt="png">png</button>
-                  <button type="button" class="dd-opt-item" data-fmt="gif">gif</button>
-                  <button type="button" class="dd-opt-item" data-fmt="pdf">pdf</button>
+          <div class="acc-body">
+            <div class="acc-body-inner">
+              <div class="acc-pad">
+                <div class="mode-bar" id="modeBar" role="tablist" aria-label="촬영 모드 선택">
+                  <button type="button" class="mode-chip active" data-mode="id" role="tab" aria-selected="true">증명</button>
+                  <button type="button" class="mode-chip" data-mode="portrait" role="tab" aria-selected="false">인물</button>
+                  <button type="button" class="mode-chip" data-mode="object" role="tab" aria-selected="false">사물·기계</button>
+                  <button type="button" class="mode-chip" data-mode="landscape" role="tab" aria-selected="false">풍경</button>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          <div class="dd-panel dd-opt-panel" id="panelDpi" aria-hidden="true">
-            <div class="dd-panel-inner">
-              <div class="dd-panel-pad">
-                <div class="dd-menu-grid cols-3" id="dpiGroup">
-                  <button type="button" class="dd-opt-item" data-dpi="100">100</button>
-                  <button type="button" class="dd-opt-item active" data-dpi="300">300</button>
-                  <button type="button" class="dd-opt-item" data-dpi="600">600</button>
-                  <button type="button" class="dd-opt-item" data-dpi="900">900</button>
-                  <button type="button" class="dd-opt-item" data-dpi="1200">1200</button>
-                  <button type="button" class="dd-opt-item" data-dpi="2400">2400</button>
+                <div class="dd-wrap" id="ddPreset">
+                  <button type="button" class="dd-trigger dd-trigger-main" id="presetTrigger" data-dd="preset" aria-expanded="false" aria-controls="presetPanel">
+                    <span class="dd-main-info">
+                      <strong id="presetCurName">여권/운전/민증</strong>
+                      <span id="presetCurSub" class="dd-sub">3.5×4.5</span>
+                    </span>
+                    <span class="dd-arrow" aria-hidden="true">▾</span>
+                  </button>
+                  <div class="dd-panel" id="presetPanel" aria-hidden="true">
+                    <div class="dd-panel-inner">
+                      <div id="presetList" class="preset-list"></div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          <div class="dd-panel dd-opt-panel" id="panelKb" aria-hidden="true">
-            <div class="dd-panel-inner">
-              <div class="dd-panel-pad">
-                <div class="dd-menu-grid cols-5" id="kbGroup">
-                  <button type="button" class="dd-opt-item active" data-kb="0">기본</button>
-                  <button type="button" class="dd-opt-item" data-kb="50">50kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="100">100kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="150">150kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="200">200kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="300">300kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="500">500kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="700">700kb</button>
-                  <button type="button" class="dd-opt-item" data-kb="1024">1mb</button>
-                  <button type="button" class="dd-opt-item" data-kb="2048">2mb</button>
+                <div id="customRow" class="custom-row">
+                  <div class="custom-dims">
+                    <input type="text" id="customW" class="num-in" inputmode="numeric" maxlength="4" value="413" placeholder="가로" aria-label="가로 픽셀" />
+                    <span class="sep">×</span>
+                    <input type="text" id="customH" class="num-in" inputmode="numeric" maxlength="4" value="531" placeholder="세로" aria-label="세로 픽셀" />
+                    <span class="unit">px</span>
+                  </div>
+                  <label class="ratio-switch" for="customFree" aria-label="비율유지 또는 자유비율 전환">
+                    <input type="checkbox" id="customFree" class="ratio-chk" />
+                    <span class="ratio-lbl lbl-lock">비율유지</span>
+                    <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                    <span class="ratio-lbl lbl-free">자유비율</span>
+                  </label>
                 </div>
+
+                <div class="dd-opt-grid" id="optDropdowns">
+                  <button type="button" class="dd-trigger dd-opt-btn" id="btnDdFmt" data-dd="fmt" aria-expanded="false" aria-controls="panelFmt">
+                    <span class="dd-opt-k">포맷</span>
+                    <strong id="valFmt" class="dd-opt-v">jpg</strong>
+                    <span class="dd-arrow" aria-hidden="true">▾</span>
+                  </button>
+                  <button type="button" class="dd-trigger dd-opt-btn" id="btnDdDpi" data-dd="dpi" aria-expanded="false" aria-controls="panelDpi">
+                    <span class="dd-opt-k">화질</span>
+                    <strong id="valDpi" class="dd-opt-v">300</strong>
+                    <span class="dd-arrow" aria-hidden="true">▾</span>
+                  </button>
+                  <button type="button" class="dd-trigger dd-opt-btn" id="btnDdKb" data-dd="kb" aria-expanded="false" aria-controls="panelKb">
+                    <span class="dd-opt-k">용량</span>
+                    <strong id="valKb" class="dd-opt-v">기본</strong>
+                    <span class="dd-arrow" aria-hidden="true">▾</span>
+                  </button>
+                </div>
+
+                <div class="dd-panel dd-opt-panel" id="panelFmt" aria-hidden="true">
+                  <div class="dd-panel-inner">
+                    <div class="dd-panel-pad">
+                      <div class="dd-menu-grid cols-4" id="fmtGroup">
+                        <button type="button" class="dd-opt-item active" data-fmt="jpg">jpg</button>
+                        <button type="button" class="dd-opt-item" data-fmt="png">png</button>
+                        <button type="button" class="dd-opt-item" data-fmt="gif">gif</button>
+                        <button type="button" class="dd-opt-item" data-fmt="pdf">pdf</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dd-panel dd-opt-panel" id="panelDpi" aria-hidden="true">
+                  <div class="dd-panel-inner">
+                    <div class="dd-panel-pad">
+                      <div class="dd-menu-grid cols-3" id="dpiGroup">
+                        <button type="button" class="dd-opt-item" data-dpi="100">100</button>
+                        <button type="button" class="dd-opt-item active" data-dpi="300">300</button>
+                        <button type="button" class="dd-opt-item" data-dpi="600">600</button>
+                        <button type="button" class="dd-opt-item" data-dpi="900">900</button>
+                        <button type="button" class="dd-opt-item" data-dpi="1200">1200</button>
+                        <button type="button" class="dd-opt-item" data-dpi="2400">2400</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dd-panel dd-opt-panel" id="panelKb" aria-hidden="true">
+                  <div class="dd-panel-inner">
+                    <div class="dd-panel-pad">
+                      <div class="dd-menu-grid cols-5" id="kbGroup">
+                        <button type="button" class="dd-opt-item active" data-kb="0">기본</button>
+                        <button type="button" class="dd-opt-item" data-kb="50">50kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="100">100kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="150">150kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="200">200kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="300">300kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="500">500kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="700">700kb</button>
+                        <button type="button" class="dd-opt-item" data-kb="1024">1mb</button>
+                        <button type="button" class="dd-opt-item" data-kb="2048">2mb</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="pdfOptRow" class="opt-row hidden">
+                  <span class="opt-lbl">pdf</span>
+                  <div class="seg-group" id="pdfModeGroup">
+                    <button type="button" class="seg active" data-pdf="fit">규격맞춤</button>
+                    <button type="button" class="seg" data-pdf="a4">A4인화배열</button>
+                    <button type="button" class="seg" data-pdf="4x6">4×6인화</button>
+                  </div>
+                </div>
+                <div id="gifOptRow" class="opt-row hidden">
+                  <span class="opt-lbl">gif</span>
+                  <div class="seg-group" id="gifModeGroup">
+                    <button type="button" class="seg active" data-gif="single">개별변환</button>
+                    <button type="button" class="seg" data-gif="anim500">움짤0.5초</button>
+                    <button type="button" class="seg" data-gif="anim1000">움짤1초</button>
+                  </div>
+                </div>
+                <div id="sumCard1" class="card-summary">증명-여권/운전/민증(413×531)-jpg-300dpi-기본</div>
               </div>
             </div>
           </div>
-
-          <div id="pdfOptRow" class="opt-row hidden">
-            <span class="opt-lbl">pdf</span>
-            <div class="seg-group" id="pdfModeGroup">
-              <button type="button" class="seg active" data-pdf="fit">규격맞춤</button>
-              <button type="button" class="seg" data-pdf="a4">A4인화배열</button>
-              <button type="button" class="seg" data-pdf="4x6">4×6인화</button>
-            </div>
-          </div>
-          <div id="gifOptRow" class="opt-row hidden">
-            <span class="opt-lbl">gif</span>
-            <div class="seg-group" id="gifModeGroup">
-              <button type="button" class="seg active" data-gif="single">개별변환</button>
-              <button type="button" class="seg" data-gif="anim500">움짤0.5초</button>
-              <button type="button" class="seg" data-gif="anim1000">움짤1초</button>
-            </div>
-          </div>
-          <div id="sumCard1" class="card-summary">증명-여권/운전/민증(413×531)-jpg-300dpi-기본</div>
         </section>
 
-        <section class="card" data-step="2">
-          <div class="card-head">
+        <section class="card acc-card" data-step="2">
+          <div class="card-head acc-head" data-acc="2" role="button" tabindex="0" aria-expanded="false">
             <span class="step-num">2</span>
-            <span class="card-title">사진 선택</span>
+            <span class="card-title">사진선택/불러오기</span>
+            <span class="acc-arrow" aria-hidden="true">▾</span>
             <span id="photoCount" class="badge">0 / 30장</span>
           </div>
-          <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple class="hidden" />
-          <div class="slot-bar">
-            <div id="photoSlots" class="slot-list">
-              <button type="button" class="slot-btn slot-add-box" data-action="add" aria-label="사진 불러오기">
-                <span class="slot-plus">+</span>
-                <span class="slot-add-lbl">불러오기</span>
-              </button>
+          <div class="acc-body">
+            <div class="acc-body-inner">
+              <div class="acc-pad">
+                <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple class="hidden" />
+                <div class="slot-bar">
+                  <div id="photoSlots" class="slot-list">
+                    <button type="button" class="slot-btn slot-add-box" data-action="add" aria-label="사진 불러오기">
+                      <span class="slot-plus">+</span>
+                      <span class="slot-add-lbl">불러오기</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="apply-bar">
+                  <button type="button" id="btnApplyOne" class="apply-btn one" disabled>선택적용</button>
+                  <button type="button" id="btnApplyAll" class="apply-btn all" disabled>일괄적용</button>
+                  <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
+                </div>
+                <div id="sumCard2" class="card-summary">사진 없음 (현재 설정 최대 30장 가능)</div>
+              </div>
             </div>
           </div>
-          <div class="apply-bar">
-            <button type="button" id="btnApplyOne" class="apply-btn one" disabled>선택적용</button>
-            <button type="button" id="btnApplyAll" class="apply-btn all" disabled>일괄적용</button>
-            <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
-          </div>
-          <div id="sumCard2" class="card-summary">사진 없음 (현재 설정 최대 30장 가능)</div>
         </section>
       </div>
 
       <div class="col-right">
-        <section class="card" data-step="3">
-          <div class="card-head">
+        <section class="card acc-card no-head-line" data-step="3">
+          <div class="card-head acc-head" data-acc="3" role="button" tabindex="0" aria-expanded="false">
             <span class="step-num">3</span>
-            <span class="card-title">정밀 크롭</span>
-            <div class="head-actions">
-              <button type="button" id="btnSnapToggle" class="mini-pill on">자석ON</button>
-              <button type="button" id="btnFramesToggle" class="mini-pill on">규격선</button>
-              <button type="button" id="btnGuideToggle" class="mini-pill">얼굴선</button>
-              <button type="button" id="btnOrient" class="mini-pill">가로↔세로</button>
-              <button type="button" id="btnResetCrop" class="mini-pill">초기화</button>
-              <button type="button" id="btnSmartLine" class="mini-pill on">지능형선</button>
+            <span class="card-title">정밀 조정하기</span>
+            <span class="acc-arrow" aria-hidden="true">▾</span>
+          </div>
+          <div class="acc-body">
+            <div class="acc-body-inner">
+              <div class="acc-pad acc-pad-tight">
+                <div class="sub-action-bar">
+                  <button type="button" id="btnSnapToggle" class="mini-pill on">자석ON</button>
+                  <button type="button" id="btnFramesToggle" class="mini-pill on">규격선</button>
+                  <button type="button" id="btnGuideToggle" class="mini-pill">얼굴선</button>
+                  <button type="button" id="btnOrient" class="mini-pill">가로↔세로</button>
+                  <button type="button" id="btnResetCrop" class="mini-pill">초기화</button>
+                  <button type="button" id="btnSmartLine" class="mini-pill on">지능형선</button>
+                </div>
+                <div id="cropStage" class="crop-stage">
+                  <div id="cropEmpty" class="crop-empty">사진 선택 후 표시</div>
+                  <img id="cropImage" class="hidden" alt="" />
+                </div>
+                <div class="slider-row adj-row">
+                  <label class="adj-switch" for="adjModeChk" aria-label="확대 또는 회전 모드 전환">
+                    <input type="checkbox" id="adjModeChk" class="ratio-chk" />
+                    <span class="ratio-lbl lbl-lock">확대</span>
+                    <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                    <span class="ratio-lbl lbl-free">회전</span>
+                  </label>
+                  <button type="button" class="sl-step" id="adjDec">-</button>
+                  <input type="range" id="adjSlider" min="0.2" max="3" step="0.01" value="1" disabled />
+                  <button type="button" class="sl-step" id="adjInc">+</button>
+                  <span id="adjVal" class="sl-val">100%</span>
+                </div>
+                <div id="cropFrameBar" class="crop-frame-bar" aria-label="크롭 규격 빠른 선택"></div>
+                <div id="sumCard3" class="card-summary">여권(413×531) · 확대 100% · 회전 0.0° · 자석ON · 지능선ON</div>
+              </div>
             </div>
           </div>
-          <div id="cropStage" class="crop-stage">
-            <div id="cropEmpty" class="crop-empty">사진 선택 후 표시</div>
-            <img id="cropImage" class="hidden" alt="" />
-          </div>
-          <div class="slider-row adj-row">
-            <label class="adj-switch" for="adjModeChk" aria-label="확대 또는 회전 모드 전환">
-              <input type="checkbox" id="adjModeChk" class="ratio-chk" />
-              <span class="ratio-lbl lbl-lock">확대</span>
-              <span class="ratio-track"><span class="ratio-thumb"></span></span>
-              <span class="ratio-lbl lbl-free">회전</span>
-            </label>
-            <button type="button" class="sl-step" id="adjDec">-</button>
-            <input type="range" id="adjSlider" min="0.2" max="3" step="0.01" value="1" disabled />
-            <button type="button" class="sl-step" id="adjInc">+</button>
-            <span id="adjVal" class="sl-val">100%</span>
-          </div>
-          <div id="cropFrameBar" class="crop-frame-bar" aria-label="크롭 규격 빠른 선택"></div>
-          <div id="sumCard3" class="card-summary">여권(413×531) · 확대 100% · 회전 0.0° · 자석ON · 지능선ON</div>
         </section>
 
-        <section class="card" data-step="4">
-          <div class="card-head">
+        <section class="card acc-card no-head-line" data-step="4">
+          <div class="card-head acc-head" data-acc="4" role="button" tabindex="0" aria-expanded="false">
             <span class="step-num">4</span>
-            <span class="card-title">도형·문자 꾸미기</span>
-            <div class="head-actions">
-              <button type="button" id="btnOvUndo" class="mini-pill" disabled>되돌리기</button>
-              <button type="button" id="btnOvDel" class="mini-pill" disabled>선택삭제</button>
-              <button type="button" id="btnOvClear" class="mini-pill" disabled>전체삭제</button>
-            </div>
+            <span class="card-title">사진 꾸미기</span>
+            <span class="acc-arrow" aria-hidden="true">▾</span>
           </div>
+          <div class="acc-body">
+            <div class="acc-body-inner">
+              <div class="acc-pad acc-pad-tight">
+                <div class="sub-action-bar">
+                  <button type="button" id="btnOvUndo" class="mini-pill" disabled>되돌리기</button>
+                  <button type="button" id="btnOvDel" class="mini-pill" disabled>선택삭제</button>
+                  <button type="button" id="btnOvClear" class="mini-pill" disabled>전체삭제</button>
+                </div>
 
-          <div id="ovStage" class="ov-stage">
-            <div id="ovEmpty" class="crop-empty">3번 크롭 완료 후 도형·문자 편집 표시</div>
-          </div>
+                <div id="ovStage" class="ov-stage">
+                  <div id="ovEmpty" class="crop-empty">사진 선택 후 도형·문자·테두리 꾸미기 표시</div>
+                  <div id="ovInlineWrap" class="ov-inline-wrap hidden">
+                    <div class="ov-inline-tools">
+                      <button type="button" id="btnInlineDec" class="ov-in-btn" title="축소">A-</button>
+                      <button type="button" id="btnInlineInc" class="ov-in-btn" title="확대">A+</button>
+                      <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
+                    </div>
+                    <div id="ovInlineEditor" class="ov-inline-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 문자 편집"></div>
+                    <div id="ovInlineResize" class="ov-inline-resize" title="드래그 확대·축소" aria-hidden="true">↘</div>
+                  </div>
+                </div>
 
-          <div class="ov-tab-bar" id="ovTabBar" role="tablist" aria-label="꾸미기 도구 선택">
-            <button type="button" class="ov-tab active" data-ovtab="shape" role="tab" aria-selected="true">도형 추가</button>
-            <button type="button" class="ov-tab" data-ovtab="text" role="tab" aria-selected="false">문자 추가</button>
-          </div>
+                <div class="ov-tab-bar cols-3" id="ovTabBar" role="tablist" aria-label="꾸미기 도구 선택">
+                  <button type="button" class="ov-tab active" data-ovtab="shape" role="tab" aria-selected="true">도형</button>
+                  <button type="button" class="ov-tab" data-ovtab="text" role="tab" aria-selected="false">문자</button>
+                  <button type="button" class="ov-tab" data-ovtab="border" role="tab" aria-selected="false">테두리</button>
+                </div>
 
-          <div id="ovPanelShape" class="ov-panel">
-            <div id="ovShapeGrid" class="ov-shape-grid" aria-label="표준 도형 8종">
-              <button type="button" class="ov-shape-btn" data-shape="line"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>직선</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="arrow"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살표</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="rect"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>사각형</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="roundRect"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>둥근사각</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>원형</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="triangle"><svg viewBox="0 0 24 24"><polygon points="12 4 21 19 3 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>삼각형</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="star"><svg viewBox="0 0 24 24"><polygon points="12 3 14.9 9 21.5 9.9 16.7 14.5 17.9 21 12 17.8 6.1 21 7.3 14.5 2.5 9.9 9.1 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>별</span></button>
-              <button type="button" class="ov-shape-btn" data-shape="bubble"><svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>말풍선</span></button>
-            </div>
-            <div class="ov-ctrl-row">
-              <label class="adj-switch ov-fill-sw" for="ovShapeFill">
-                <input type="checkbox" id="ovShapeFill" class="ratio-chk" />
-                <span class="ratio-lbl lbl-lock">테두리</span>
-                <span class="ratio-track"><span class="ratio-thumb"></span></span>
-                <span class="ratio-lbl lbl-free">채움</span>
-              </label>
-              <span class="ov-lbl">굵기</span>
-              <input type="range" id="ovStrokeSlider" class="ov-range" min="1" max="12" step="1" value="3" />
-              <span id="ovStrokeVal" class="ov-val">3px</span>
-            </div>
-          </div>
+                <div id="ovPanelShape" class="ov-panel">
+                  <div id="ovShapeGrid" class="ov-shape-grid cols-8" aria-label="표준 도형 16종">
+                    <button type="button" class="ov-shape-btn" data-shape="line" title="직선"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>직선</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="arrow" title="화살표"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="dblArrow" title="양방향화살표"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2.2"/><polyline points="9 8 4 12 9 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><polyline points="15 8 20 12 15 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>양화살</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="rect" title="사각형"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>사각</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="roundRect" title="둥근사각"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>둥근</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="circle" title="원형"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>원형</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="triangle" title="삼각형"><svg viewBox="0 0 24 24"><polygon points="12 4 21 19 3 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>삼각</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="diamond" title="마름모"><svg viewBox="0 0 24 24"><polygon points="12 3 21 12 12 21 3 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>마름</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="pentagon" title="오각형"><svg viewBox="0 0 24 24"><polygon points="12 3 21 10 17.5 20 6.5 20 3 10" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg><span>오각</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="hexagon" title="육각형"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg><span>육각</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="star" title="별"><svg viewBox="0 0 24 24"><polygon points="12 3 14.9 9 21.5 9.9 16.7 14.5 17.9 21 12 17.8 6.1 21 7.3 14.5 2.5 9.9 9.1 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>별</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="heart" title="하트"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.8-9-9.5C1.8 7 4.4 4 7.6 4c1.9 0 3.5 1 4.4 2.5C12.9 5 14.5 4 16.4 4 19.6 4 22.2 7 21 10.5 19.5 15.2 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>하트</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="bubble" title="말풍선"><svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>말풍</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cloud" title="구름"><svg viewBox="0 0 24 24"><path d="M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.6 3.8 3.8 0 0 0 6.5 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>구름</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="ribbon" title="배지리본"><svg viewBox="0 0 24 24"><polygon points="4 6 20 6 18 12 20 18 4 18 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>리본</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cross" title="십자"><svg viewBox="0 0 24 24"><path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>십자</span></button>
+                  </div>
+                  <div class="ov-ctrl-row">
+                    <label class="adj-switch ov-fill-sw" for="ovShapeFill">
+                      <input type="checkbox" id="ovShapeFill" class="ratio-chk" />
+                      <span class="ratio-lbl lbl-lock">테두리</span>
+                      <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                      <span class="ratio-lbl lbl-free">채움</span>
+                    </label>
+                    <span class="ov-lbl">굵기</span>
+                    <input type="range" id="ovStrokeSlider" class="ov-range" min="1" max="12" step="1" value="3" />
+                    <span id="ovStrokeVal" class="ov-val">3px</span>
+                  </div>
+                </div>
 
-          <div id="ovPanelText" class="ov-panel hidden">
-            <div class="ov-text-row">
-              <input type="text" id="ovTextInput" class="ov-text-in" maxlength="60" placeholder="사진에 넣을 문자를 입력하세요" aria-label="넣을 문자" />
-              <button type="button" id="btnOvAddText" class="ov-add-btn">+ 추가</button>
-            </div>
-            <div class="ov-ctrl-row">
-              <select id="ovFontSelect" class="ov-select" aria-label="폰트 선택">
-                <optgroup label="한글 공개 폰트 (5종)">
-                  <option value="'Noto Sans KR', sans-serif">본고딕 (Noto Sans)</option>
-                  <option value="'Noto Serif KR', serif">본명조 (Noto Serif)</option>
-                  <option value="'Jua', sans-serif">배민 주아체 (Jua)</option>
-                  <option value="'Nanum Pen Script', cursive">나눔손글씨 펜</option>
-                  <option value="'Black Han Sans', sans-serif">검은고딕 (강조)</option>
-                </optgroup>
-                <optgroup label="영문 공개 폰트 (5종)">
-                  <option value="'Roboto', sans-serif">Roboto</option>
-                  <option value="'Playfair Display', serif">Playfair Display</option>
-                  <option value="'Montserrat', sans-serif">Montserrat</option>
-                  <option value="'Pacifico', cursive">Pacifico</option>
-                  <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
-                </optgroup>
-              </select>
-              <button type="button" id="ovTextBold" class="mini-pill on">굵게</button>
-              <button type="button" id="ovTextBg" class="mini-pill on">테두리</button>
-            </div>
-            <div class="ov-ctrl-row">
-              <span class="ov-lbl">크기</span>
-              <input type="range" id="ovFontSizeSlider" class="ov-range" min="14" max="96" step="1" value="36" />
-              <span id="ovFontSizeVal" class="ov-val">36</span>
-            </div>
-          </div>
+                <div id="ovPanelText" class="ov-panel hidden">
+                  <div class="ov-text-row align-top">
+                    <div id="ovRichEditor" class="ov-rich-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="시·문구 입력 (Enter 줄바꿈, 띄어쓰기·글꼴/색상 혼합 가능)"></div>
+                    <button type="button" id="btnOvAddText" class="ov-add-btn">+ 추가</button>
+                  </div>
+                  <div class="ov-ctrl-row">
+                    <button type="button" id="btnOvFontPopup" class="ov-font-btn">
+                      <span id="ovFontCurLabel">본고딕 (Noto Sans)</span>
+                      <span aria-hidden="true">▾</span>
+                    </button>
+                    <button type="button" id="ovTextBold" class="mini-pill on">굵게</button>
+                    <button type="button" id="ovTextBg" class="mini-pill on">글테두리</button>
+                  </div>
+                  <div class="ov-ctrl-row">
+                    <span class="ov-lbl">크기</span>
+                    <input type="range" id="ovFontSizeSlider" class="ov-range" min="14" max="96" step="1" value="36" />
+                    <span id="ovFontSizeVal" class="ov-val">36</span>
+                  </div>
+                </div>
 
-          <div id="ovCommonBar" class="ov-common-bar">
-            <div id="ovColorPalette" class="ov-palette" aria-label="색상 선택">
-              <button type="button" class="ov-swatch" data-color="#ffffff" style="background:#ffffff" aria-label="흰색"></button>
-              <button type="button" class="ov-swatch" data-color="#111827" style="background:#111827" aria-label="검정"></button>
-              <button type="button" class="ov-swatch active" data-color="#ef4444" style="background:#ef4444" aria-label="빨강"></button>
-              <button type="button" class="ov-swatch" data-color="#f59e0b" style="background:#f59e0b" aria-label="주황"></button>
-              <button type="button" class="ov-swatch" data-color="#10b981" style="background:#10b981" aria-label="초록"></button>
-              <button type="button" class="ov-swatch" data-color="#2563eb" style="background:#2563eb" aria-label="파랑"></button>
-              <button type="button" class="ov-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="보라"></button>
-              <button type="button" class="ov-swatch" data-color="#ec4899" style="background:#ec4899" aria-label="분홍"></button>
-              <input type="color" id="ovColorPicker" class="ov-picker" value="#ef4444" aria-label="직접 색상 선택" />
-            </div>
-            <div class="ov-op-wrap">
-              <span class="ov-lbl">투명</span>
-              <input type="range" id="ovOpacitySlider" class="ov-range" min="20" max="100" step="5" value="100" />
-              <span id="ovOpacityVal" class="ov-val">100%</span>
+                <div id="ovPanelBorder" class="ov-panel hidden">
+                  <div id="ovBorderGrid" class="ov-border-grid" aria-label="오피스 표준 이미지 테두리 테마">
+                    <button type="button" class="ov-border-btn active" data-border="none">없음</button>
+                    <button type="button" class="ov-border-btn" data-border="solid">실선</button>
+                    <button type="button" class="ov-border-btn" data-border="bold">굵은선</button>
+                    <button type="button" class="ov-border-btn" data-border="double">이중선</button>
+                    <button type="button" class="ov-border-btn" data-border="dashed">점선</button>
+                    <button type="button" class="ov-border-btn" data-border="round">라운드</button>
+                    <button type="button" class="ov-border-btn" data-border="whiteFrame">화이트액자</button>
+                    <button type="button" class="ov-border-btn" data-border="classicFrame">클래식액자</button>
+                  </div>
+                  <div class="ov-ctrl-row">
+                    <span class="ov-lbl">두께</span>
+                    <input type="range" id="ovBorderWidthSlider" class="ov-range" min="2" max="24" step="1" value="6" />
+                    <span id="ovBorderWidthVal" class="ov-val">6px</span>
+                  </div>
+                </div>
+
+                <div id="ovCommonBar" class="ov-common-bar">
+                  <div id="ovColorPalette" class="ov-palette cols-11" aria-label="색상 선택">
+                    <button type="button" class="ov-swatch" data-color="#ffffff" aria-label="흰색"></button>
+                    <button type="button" class="ov-swatch" data-color="#111827" aria-label="검정"></button>
+                    <button type="button" class="ov-swatch" data-color="#64748b" aria-label="회색"></button>
+                    <button type="button" class="ov-swatch active" data-color="#ef4444" aria-label="빨강"></button>
+                    <button type="button" class="ov-swatch" data-color="#f59e0b" aria-label="주황"></button>
+                    <button type="button" class="ov-swatch" data-color="#eab308" aria-label="노랑"></button>
+                    <button type="button" class="ov-swatch" data-color="#10b981" aria-label="초록"></button>
+                    <button type="button" class="ov-swatch" data-color="#06b6d4" aria-label="하늘"></button>
+                    <button type="button" class="ov-swatch" data-color="#2563eb" aria-label="파랑"></button>
+                    <button type="button" class="ov-swatch" data-color="#7c3aed" aria-label="보라"></button>
+                    <label class="ov-picker-wrap" id="ovPickerWrap" title="색상 확장 선택">
+                      <span class="ov-picker-plus" aria-hidden="true">+</span>
+                      <input type="color" id="ovColorPicker" class="ov-picker-in" value="#ef4444" aria-label="직접 색상 선택" />
+                    </label>
+                  </div>
+                  <div class="ov-op-wrap">
+                    <span class="ov-lbl">투명</span>
+                    <input type="range" id="ovOpacitySlider" class="ov-range" min="20" max="100" step="5" value="100" />
+                    <span id="ovOpacityVal" class="ov-val">100%</span>
+                  </div>
+                </div>
+                <div id="sumCard4" class="card-summary">도형 0개 · 문자 0개 · 테두리 없음 (선택 후 좌상단 T로 직접 편집)</div>
+              </div>
             </div>
           </div>
-          <div id="sumCard4" class="card-summary">도형 0개 · 문자 0개 (추가 후 드래그로 이동·크기·회전)</div>
         </section>
 
         <section class="card" data-step="5">
           <div class="card-head">
             <span class="step-num">5</span>
-            <span class="card-title">미리보기·저장</span>
+            <span class="card-title">미리보기·저장하기</span>
             <span id="statusText" class="status-txt">대기</span>
           </div>
           <div class="preview-box">
@@ -381,7 +447,7 @@
               <div class="meta-line"><span>크기</span><strong id="metaDim">-</strong></div>
               <div class="meta-line"><span>규격</span><strong id="metaSpec">-</strong></div>
               <div class="meta-line"><span>용량</span><strong id="metaSize">-</strong></div>
-              <div class="meta-line"><span>파일</span><strong id="metaName">-</strong></div>
+              <div class="meta-line meta-file"><span>파일</span><strong id="metaName">-</strong></div>
             </div>
           </div>
           <div class="save-action-bar">
@@ -395,12 +461,12 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.3.0"></script>
-  <script src="./js/presets.js?v=1.3.0"></script>
-  <script src="./js/gif-encoder.js?v=1.3.0"></script>
-  <script src="./js/crop-snap.js?v=1.3.0"></script>
-  <script src="./js/overlay-editor.js?v=1.3.0"></script>
-  <script src="./js/converter.js?v=1.3.0"></script>
-  <script src="./js/app.js?v=1.3.0"></script>
+  <script src="./js/gate.js?v=1.4.0"></script>
+  <script src="./js/presets.js?v=1.4.0"></script>
+  <script src="./js/gif-encoder.js?v=1.4.0"></script>
+  <script src="./js/crop-snap.js?v=1.4.0"></script>
+  <script src="./js/overlay-editor.js?v=1.4.0"></script>
+  <script src="./js/converter.js?v=1.4.0"></script>
+  <script src="./js/app.js?v=1.4.0"></script>
 </body>
 </html>
