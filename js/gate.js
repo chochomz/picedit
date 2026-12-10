@@ -3,6 +3,8 @@
   const _k = [0x37, 0xce, 0x51, 0xaa];
   const _p = [0x6a3f, 0x650f, 0xd4bc, 0xd182, 0xb792];
   let _ok = false, _deferredPrompt = null;
+  let _failCount = 0, _lockUntil = 0;
+
   function _chk(s) {
     if (typeof s !== 'string' || s.length !== 4) return false;
     const t = [0, 0, 0, 0];
@@ -17,7 +19,7 @@
     const el = document.getElementById('topToast');
     if (!el) return;
     el.textContent = msg; el.classList.add('show');
-    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2500);
   }
   function cleanReloadQuery() {
     try {
@@ -56,7 +58,11 @@
     }
   }
 
-  window.AppGate = { isUnlocked: () => _ok, toast: showToast, hardRefresh: hardRefreshClearCache };
+  Object.defineProperty(window, 'AppGate', {
+    value: Object.freeze({ isUnlocked: () => _ok, toast: showToast, hardRefresh: hardRefreshClearCache }),
+    writable: false,
+    configurable: false
+  });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _deferredPrompt = e; });
 
   function initLongDragRefresh() {
@@ -97,7 +103,7 @@
     window.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 1 || window.scrollY > 2) return;
       const t = e.target;
-      if (t && t.closest && t.closest('#cropStage, input, textarea, select, button')) return;
+      if (t && t.closest && t.closest('#cropStage, #photoSlots, input, textarea, select, button')) return;
       startY = e.touches[0].clientY;
       tracking = true;
     }, { passive: true });
@@ -125,13 +131,32 @@
     const input = document.getElementById('gateInput'), wrap = document.getElementById('codeWrap'), ws = document.getElementById('workspace');
     input.addEventListener('input', () => {
       if (_ok) return;
-      if (input.value.length === 4 && _chk(input.value)) {
-        _ok = true;
-        ws.classList.remove('locked');
-        ws.removeAttribute('inert');
-        wrap.classList.add('unlocked');
-        document.body.classList.add('unlocked');
-        input.type = 'text'; input.value = 'OK'; input.disabled = true; input.blur();
+      const now = Date.now();
+      if (_lockUntil > now) {
+        input.value = '';
+        showToast(`오류 초과 · ${Math.ceil((_lockUntil - now) / 1000)}초 후 재시도`);
+        return;
+      }
+      if (input.value.length === 4) {
+        if (_chk(input.value)) {
+          _ok = true;
+          _failCount = 0;
+          ws.classList.remove('locked');
+          ws.removeAttribute('inert');
+          wrap.classList.add('unlocked');
+          document.body.classList.add('unlocked');
+          input.type = 'text'; input.value = 'OK'; input.disabled = true; input.blur();
+        } else {
+          _failCount++;
+          input.value = '';
+          if (_failCount >= 5) {
+            _lockUntil = Date.now() + 15000;
+            _failCount = 0;
+            showToast('코드 5회 오류 · 15초간 입력 잠금');
+          } else {
+            showToast(`코드 불일치 (${_failCount}/5)`);
+          }
+        }
       }
     });
     const btnLogout = document.getElementById('btnLogout');

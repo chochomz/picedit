@@ -24,6 +24,20 @@ window.CropSnapEngine = (function () {
     bgG = bgCnt ? bgG / bgCnt : 128;
     bgB = bgCnt ? bgB / bgCnt : 128;
 
+    const lumaGrid = new Uint8Array(256);
+    for (let gy = 0; gy < 16; gy++) {
+      const y0 = Math.floor((gy * h) / 16), y1 = Math.max(y0 + 1, Math.floor(((gy + 1) * h) / 16));
+      for (let gx = 0; gx < 16; gx++) {
+        const x0 = Math.floor((gx * w) / 16), x1 = Math.max(x0 + 1, Math.floor(((gx + 1) * w) / 16));
+        let sum = 0, cnt = 0;
+        for (let yy = y0; yy < y1; yy++) {
+          const ro = yy * w;
+          for (let xx = x0; xx < x1; xx++) { sum += gray[ro + xx]; cnt++; }
+        }
+        lumaGrid[gy * 16 + gx] = cnt ? Math.round(sum / cnt) : 128;
+      }
+    }
+
     const rowGy = new Float32Array(h);
     const rowGx = new Float32Array(h);
     const colGx = new Float32Array(w);
@@ -152,7 +166,7 @@ window.CropSnapEngine = (function () {
     };
 
     return {
-      w, h, portrait,
+      w, h, lumaGrid: Array.from(lumaGrid), portrait,
       object: { found: objValid, left: objLeft, right: objRight, top: objTop, bottom: objBottom, cx: objCx, cy: objCy },
       landscape
     };
@@ -219,10 +233,27 @@ window.CropSnapEngine = (function () {
     }
   }
 
+  function drawRoundRect(c, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
   const SNAP_PX = 16;
   const SNAP_RELEASE_PX = 20;
   const HANDLE_HIT = 18;
-  const AUTO_AREA = 0.86;
+  const PAD_TOP = 26;
+  const PAD_BOT = 24;
+  const PAD_SIDE = 44;
 
   let stageEl = null, canvas = null, ctx = null, badgeEl = null;
   let sourceImg = null, gpuBitmap = null, natW = 0, natH = 0;
@@ -232,6 +263,8 @@ window.CropSnapEngine = (function () {
   let imgCx = 0, imgCy = 0, scale = 1, baseScale = 1, rotateDeg = 0;
 
   let snapEnabled = true;
+  let smartLines = true;
+  let lastTone = 'dark';
   let guideMode = 'face';
   let snapMode = 'portrait';
   let snapMap = null;
@@ -244,6 +277,7 @@ window.CropSnapEngine = (function () {
   let focusedFrame = false;
   let computedFrames = [];
   let onFrameSelectCb = null;
+  let frameMeta = { title: '', mmW: 0, mmH: 0, targetW: 0, targetH: 0, dpi: 300 };
   let snapHoldX = null;
   let snapHoldY = null;
   let snapZoomLabel = '';
@@ -263,6 +297,14 @@ window.CropSnapEngine = (function () {
         if (dirty && ready) { dirty = false; draw(); }
       });
     }
+  }
+
+  function getAvailBox() {
+    const maxW = Math.max(80, Math.min(stageW * 0.84, stageW - PAD_SIDE * 2));
+    const maxH = Math.max(80, Math.min(stageH * 0.82, stageH - PAD_TOP - PAD_BOT));
+    const cx = stageW * 0.5;
+    const cy = PAD_TOP + (stageH - PAD_TOP - PAD_BOT) * 0.5;
+    return { maxW, maxH, cx, cy };
   }
 
   function resizeStage() {
@@ -291,8 +333,7 @@ window.CropSnapEngine = (function () {
   function computePresetFrameRects() {
     computedFrames = [];
     if (!showPresetFrames || focusedFrame || !presetFrames.length || !aspectRatio || !isFinite(aspectRatio) || !(stageW > 0 && stageH > 0)) return null;
-    const maxW = stageW * AUTO_AREA;
-    const maxH = stageH * AUTO_AREA;
+    const { maxW, maxH, cx, cy } = getAvailBox();
     const allPhysical = presetFrames.every((f) => f.isId && f.mmW > 0 && f.mmH > 0);
     let rects = [];
     if (allPhysical) {
@@ -304,14 +345,14 @@ window.CropSnapEngine = (function () {
       const pxPerMm = Math.min(maxW / maxMmW, maxH / maxMmH);
       rects = presetFrames.map((f) => {
         const w = f.mmW * pxPerMm, h = f.mmH * pxPerMm;
-        return { id: f.id, label: f.label, left: (stageW - w) * 0.5, top: (stageH - h) * 0.5, width: w, height: h, area: w * h };
+        return { id: f.id, label: f.label, left: cx - w * 0.5, top: cy - h * 0.5, width: w, height: h, area: w * h };
       });
     } else {
       rects = presetFrames.map((f) => {
         const r = (f.w > 0 && f.h > 0) ? (f.w / f.h) : 1;
         let w, h;
         if (maxW / maxH > r) { h = maxH; w = h * r; } else { w = maxW; h = w / r; }
-        return { id: f.id, label: f.label, left: (stageW - w) * 0.5, top: (stageH - h) * 0.5, width: w, height: h, area: w * h };
+        return { id: f.id, label: f.label, left: cx - w * 0.5, top: cy - h * 0.5, width: w, height: h, area: w * h };
       });
     }
     rects.sort((a, b) => b.area - a.area);
@@ -325,8 +366,7 @@ window.CropSnapEngine = (function () {
       cb = { left: matched.left, top: matched.top, width: matched.width, height: matched.height };
       return;
     }
-    const maxW = stageW * AUTO_AREA;
-    const maxH = stageH * AUTO_AREA;
+    const { maxW, maxH, cx, cy } = getAvailBox();
     let w, h;
     if (aspectRatio && isFinite(aspectRatio) && aspectRatio > 0) {
       if (maxW / maxH > aspectRatio) { h = maxH; w = h * aspectRatio; }
@@ -336,7 +376,7 @@ window.CropSnapEngine = (function () {
       if (maxW / maxH > imgR) { h = maxH; w = h * imgR; }
       else { w = maxW; h = w / imgR; }
     }
-    cb = { left: (stageW - w) / 2, top: (stageH - h) / 2, width: w, height: h };
+    cb = { left: cx - w * 0.5, top: cy - h * 0.5, width: w, height: h };
   }
 
   function fitImageInitial() {
@@ -355,6 +395,124 @@ window.CropSnapEngine = (function () {
     const ly = (ny - 0.5) * natH * scale;
     const c = Math.cos(rad), s = Math.sin(rad);
     return { x: imgCx + lx * c - ly * s, y: imgCy + lx * s + ly * c };
+  }
+
+  function stageToImgNorm(sx, sy) {
+    if (!natW || !natH || !scale) return { nx: 0.5, ny: 0.5 };
+    const rad = (-rotateDeg * Math.PI) / 180;
+    const vx = sx - imgCx, vy = sy - imgCy;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const lx = (vx * c - vy * s) / scale;
+    const ly = (vx * s + vy * c) / scale;
+    return { nx: lx / natW + 0.5, ny: ly / natH + 0.5 };
+  }
+
+  function sampleCropLuma() {
+    if (!snapMap || !snapMap.lumaGrid || snapMap.lumaGrid.length < 256) return 100;
+    const grid = snapMap.lumaGrid;
+    let sum = 0, cnt = 0;
+    for (let iy = 0; iy < 5; iy++) {
+      const sy = cb.top + cb.height * (0.1 + iy * 0.2);
+      for (let ix = 0; ix < 5; ix++) {
+        const sx = cb.left + cb.width * (0.1 + ix * 0.2);
+        const pt = stageToImgNorm(sx, sy);
+        if (pt.nx >= 0 && pt.nx <= 1 && pt.ny >= 0 && pt.ny <= 1) {
+          const gx = Math.max(0, Math.min(15, Math.floor(pt.nx * 16)));
+          const gy = Math.max(0, Math.min(15, Math.floor(pt.ny * 16)));
+          sum += grid[gy * 16 + gx];
+          cnt++;
+        }
+      }
+    }
+    return cnt ? (sum / cnt) : 100;
+  }
+
+  function resolveLinePalette() {
+    if (!smartLines) {
+      return {
+        guideMain: 'rgba(255,255,255,0.65)',
+        guideStrong: 'rgba(255,255,255,0.85)',
+        guideHalo: '',
+        ellipse: 'rgba(250, 204, 21, 0.92)',
+        frame: '#facc15',
+        frameGlow: 'rgba(250, 204, 21, 0.9)',
+        corner: '#fef08a',
+        snap: '#00f0ff',
+        snapGlow: 'rgba(0, 240, 255, 0.85)',
+        otherFrame: 'rgba(255, 255, 255, 0.72)'
+      };
+    }
+    const avg = sampleCropLuma();
+    if (lastTone === 'light') {
+      if (avg < 152) lastTone = avg < 110 ? 'dark' : 'mid';
+    } else if (lastTone === 'dark') {
+      if (avg > 125) lastTone = avg > 168 ? 'light' : 'mid';
+    } else {
+      if (avg > 168) lastTone = 'light';
+      else if (avg < 110) lastTone = 'dark';
+    }
+
+    if (lastTone === 'light') {
+      return {
+        guideMain: 'rgba(15, 23, 42, 0.68)',
+        guideStrong: 'rgba(15, 23, 42, 0.84)',
+        guideHalo: 'rgba(255, 255, 255, 0.55)',
+        ellipse: 'rgba(29, 78, 216, 0.88)',
+        frame: '#1d4ed8',
+        frameGlow: 'rgba(29, 78, 216, 0.65)',
+        corner: '#0f172a',
+        snap: '#0284c7',
+        snapGlow: 'rgba(2, 132, 199, 0.65)',
+        otherFrame: 'rgba(15, 23, 42, 0.58)'
+      };
+    }
+    if (lastTone === 'mid') {
+      return {
+        guideMain: 'rgba(255, 255, 255, 0.84)',
+        guideStrong: 'rgba(255, 255, 255, 0.95)',
+        guideHalo: 'rgba(15, 23, 42, 0.62)',
+        ellipse: 'rgba(250, 204, 21, 0.94)',
+        frame: '#facc15',
+        frameGlow: 'rgba(15, 23, 42, 0.65)',
+        corner: '#fef08a',
+        snap: '#06b6d4',
+        snapGlow: 'rgba(6, 182, 212, 0.75)',
+        otherFrame: 'rgba(255, 255, 255, 0.78)'
+      };
+    }
+    return {
+      guideMain: 'rgba(255, 255, 255, 0.78)',
+      guideStrong: 'rgba(255, 255, 255, 0.92)',
+      guideHalo: '',
+      ellipse: 'rgba(253, 224, 71, 0.95)',
+      frame: '#fde047',
+      frameGlow: 'rgba(253, 224, 71, 0.85)',
+      corner: '#fef9c3',
+      snap: '#22d3ee',
+      snapGlow: 'rgba(34, 211, 238, 0.85)',
+      otherFrame: 'rgba(255, 255, 255, 0.76)'
+    };
+  }
+
+  function formatMm(v) {
+    if (!(v > 0) || !isFinite(v)) return '';
+    const rounded = Math.round(v * 10) / 10;
+    return (Math.abs(rounded - Math.round(rounded)) < 0.05 ? String(Math.round(rounded)) : rounded.toFixed(1)) + 'mm';
+  }
+
+  function getCurrentMmDims() {
+    const dpi = Math.max(72, frameMeta.dpi || 300);
+    if (aspectRatio && isFinite(aspectRatio) && aspectRatio > 0) {
+      if (frameMeta.mmW > 0 && frameMeta.mmH > 0) return { mmW: frameMeta.mmW, mmH: frameMeta.mmH };
+      if (frameMeta.targetW > 0 && frameMeta.targetH > 0) {
+        return { mmW: (frameMeta.targetW / dpi) * 25.4, mmH: (frameMeta.targetH / dpi) * 25.4 };
+      }
+    }
+    const baseW = frameMeta.targetW || 800;
+    const curRatio = (cb.width > 0 && cb.height > 0) ? (cb.width / cb.height) : 1;
+    const mmW = (baseW / dpi) * 25.4;
+    const mmH = ((baseW / curRatio) / dpi) * 25.4;
+    return { mmW, mmH };
   }
 
   function computeMagneticSnap(candCx, candCy) {
@@ -473,8 +631,13 @@ window.CropSnapEngine = (function () {
     }
   }
 
+  function rectsOverlap(a, b) {
+    return !(a.x + a.w + 2 < b.x || b.x + b.w + 2 < a.x || a.y + a.h + 2 < b.y || b.y + b.h + 2 < a.y);
+  }
+
   function draw() {
     if (!ctx || !canvas) return;
+    const pal = resolveLinePalette();
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -530,43 +693,55 @@ window.CropSnapEngine = (function () {
 
     const drawGuide = (x1, y1, x2, y2, color, lw, dash) => {
       ctx.save();
+      ctx.setLineDash(dash || [4, 3]);
+      if (pal.guideHalo) {
+        ctx.strokeStyle = pal.guideHalo;
+        ctx.lineWidth = lw + 1.4;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
       ctx.strokeStyle = color;
       ctx.lineWidth = lw;
-      ctx.setLineDash(dash || [4, 3]);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       ctx.restore();
     };
 
     const cbL = cb.left, cbT = cb.top, cbW = cb.width, cbH = cb.height;
-    drawGuide(cbL + cbW * 0.5, cbT, cbL + cbW * 0.5, cbT + cbH, 'rgba(255,255,255,0.65)', 1, [4, 3]);
-    drawGuide(cbL, cbT + cbH * 0.5, cbL + cbW, cbT + cbH * 0.5, 'rgba(255,255,255,0.65)', 1, [4, 3]);
+    drawGuide(cbL + cbW * 0.5, cbT, cbL + cbW * 0.5, cbT + cbH, pal.guideMain, 1.1, [4, 3]);
+    drawGuide(cbL, cbT + cbH * 0.5, cbL + cbW, cbT + cbH * 0.5, pal.guideMain, 1.1, [4, 3]);
 
     if (guideMode === 'face') {
-      drawGuide(cbL, cbT + cbH * 0.10, cbL + cbW, cbT + cbH * 0.10, 'rgba(255,255,255,0.85)', 1, [4, 3]);
-      drawGuide(cbL, cbT + cbH * 0.44, cbL + cbW, cbT + cbH * 0.44, 'rgba(255,255,255,0.85)', 1, [4, 3]);
-      drawGuide(cbL, cbT + cbH * 0.855, cbL + cbW, cbT + cbH * 0.855, 'rgba(255,255,255,0.85)', 1, [4, 3]);
+      drawGuide(cbL, cbT + cbH * 0.10, cbL + cbW, cbT + cbH * 0.10, pal.guideStrong, 1.15, [4, 3]);
+      drawGuide(cbL, cbT + cbH * 0.44, cbL + cbW, cbT + cbH * 0.44, pal.guideStrong, 1.15, [4, 3]);
+      drawGuide(cbL, cbT + cbH * 0.855, cbL + cbW, cbT + cbH * 0.855, pal.guideStrong, 1.15, [4, 3]);
       ctx.save();
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
-      ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 3]);
+      if (pal.guideHalo) {
+        ctx.strokeStyle = pal.guideHalo;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(cbL + cbW * 0.5, cbT + cbH * 0.48, cbW * 0.27, cbH * 0.375, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = pal.ellipse;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(cbL + cbW * 0.5, cbT + cbH * 0.48, cbW * 0.27, cbH * 0.375, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     } else {
-      drawGuide(cbL + cbW / 3, cbT, cbL + cbW / 3, cbT + cbH, 'rgba(255,255,255,0.6)', 1, [4, 3]);
-      drawGuide(cbL + (cbW * 2) / 3, cbT, cbL + (cbW * 2) / 3, cbT + cbH, 'rgba(255,255,255,0.6)', 1, [4, 3]);
-      drawGuide(cbL, cbT + cbH / 3, cbL + cbW, cbT + cbH / 3, 'rgba(255,255,255,0.6)', 1, [4, 3]);
-      drawGuide(cbL, cbT + (cbH * 2) / 3, cbL + cbW, cbT + (cbH * 2) / 3, 'rgba(255,255,255,0.6)', 1, [4, 3]);
+      drawGuide(cbL + cbW / 3, cbT, cbL + cbW / 3, cbT + cbH, pal.guideMain, 1.1, [4, 3]);
+      drawGuide(cbL + (cbW * 2) / 3, cbT, cbL + (cbW * 2) / 3, cbT + cbH, pal.guideMain, 1.1, [4, 3]);
+      drawGuide(cbL, cbT + cbH / 3, cbL + cbW, cbT + cbH / 3, pal.guideMain, 1.1, [4, 3]);
+      drawGuide(cbL, cbT + (cbH * 2) / 3, cbL + cbW, cbT + (cbH * 2) / 3, pal.guideMain, 1.1, [4, 3]);
     }
 
     for (let i = 0; i < activeSnapLines.length; i++) {
       const s = activeSnapLines[i];
       ctx.save();
-      ctx.strokeStyle = '#00f0ff';
-      ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
-      ctx.shadowBlur = 9;
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = pal.snap;
+      ctx.shadowColor = pal.snapGlow;
+      ctx.shadowBlur = 7;
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([]);
       ctx.beginPath();
       if (s.type === 'v') { ctx.moveTo(s.pos, cbT); ctx.lineTo(s.pos, cbT + cbH); }
@@ -578,50 +753,69 @@ window.CropSnapEngine = (function () {
 
     if (showPresetFrames && !focusedFrame && computedFrames.length > 1) {
       ctx.save();
-      ctx.font = '700 9.5px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
+      ctx.font = '800 13.5px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
       ctx.textBaseline = 'middle';
+      const placed = [];
       for (let i = 0; i < computedFrames.length; i++) {
         const fr = computedFrames[i];
         const isAct = fr.id === activeFrameId;
         if (!isAct) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = pal.otherFrame;
+          ctx.lineWidth = 1.15;
+          ctx.setLineDash([3, 2.5]);
           ctx.strokeRect(fr.left + 0.5, fr.top + 0.5, fr.width - 1, fr.height - 1);
           ctx.restore();
         }
-        const tw = Math.ceil(ctx.measureText(fr.label).width) + 8;
-        const th = 14;
-        const alignRight = (i % 2 === 1);
-        const tx = alignRight ? Math.max(fr.left + 2, fr.left + fr.width - tw - 2) : (fr.left + 2);
-        const ty = fr.top + 2;
-        fr.tagRect = { x: tx, y: ty, w: tw, h: th };
-        ctx.fillStyle = isAct ? 'rgba(250, 204, 21, 0.96)' : 'rgba(15, 23, 42, 0.72)';
-        ctx.fillRect(tx, ty, tw, th);
-        ctx.strokeStyle = isAct ? '#fef08a' : 'rgba(255, 255, 255, 0.45)';
-        ctx.lineWidth = 0.9;
+        const tw = Math.ceil(ctx.measureText(fr.label).width) + 12;
+        const th = 22;
+        const candidates = [
+          { x: fr.left + 3, y: fr.top + 3 },
+          { x: Math.max(fr.left + 3, fr.left + fr.width - tw - 3), y: fr.top + 3 },
+          { x: fr.left + 3, y: Math.max(fr.top + 3, fr.top + fr.height - th - 3) },
+          { x: Math.max(fr.left + 3, fr.left + fr.width - tw - 3), y: Math.max(fr.top + 3, fr.top + fr.height - th - 3) }
+        ];
+        let chosen = null;
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const cand = { x: candidates[(i + ci) % 4].x, y: candidates[(i + ci) % 4].y, w: tw, h: th };
+          if (!placed.some((p) => rectsOverlap(p, cand))) { chosen = cand; break; }
+        }
+        if (!chosen) {
+          chosen = { x: candidates[i % 2].x, y: candidates[i % 2].y, w: tw, h: th };
+          for (let tries = 0; tries < 6 && placed.some((p) => rectsOverlap(p, chosen)); tries++) {
+            chosen.y += th + 3;
+          }
+          chosen.y = Math.min(fr.top + fr.height - th - 2, chosen.y);
+        }
+        placed.push(chosen);
+        fr.tagRect = chosen;
+
+        drawRoundRect(ctx, chosen.x, chosen.y, chosen.w, chosen.h, 4);
+        ctx.fillStyle = isAct ? 'rgba(250, 204, 21, 0.96)' : 'rgba(15, 23, 42, 0.80)';
+        ctx.fill();
+        ctx.strokeStyle = isAct ? '#fef08a' : 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.1;
         ctx.setLineDash([]);
-        ctx.strokeRect(tx, ty, tw, th);
+        ctx.stroke();
         ctx.fillStyle = isAct ? '#111827' : '#ffffff';
-        ctx.fillText(fr.label, tx + 4, ty + th * 0.5 + 0.5);
+        ctx.fillText(fr.label, chosen.x + 6, chosen.y + chosen.h * 0.5 + 0.5);
       }
       ctx.restore();
     }
 
     ctx.save();
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = pal.frame;
     ctx.lineWidth = (activeSnapLines.length || snapZoomLabel) ? 2.8 : 2.2;
     if (activeSnapLines.length || snapZoomLabel) {
-      ctx.shadowColor = 'rgba(250, 204, 21, 0.9)';
-      ctx.shadowBlur = 10;
+      ctx.shadowColor = pal.frameGlow;
+      ctx.shadowBlur = 9;
     }
     ctx.strokeRect(cbL, cbT, cbW, cbH);
     ctx.shadowBlur = 0;
 
-    const cl = 14;
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2.6;
+    const cl = 15;
+    ctx.strokeStyle = pal.corner;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.moveTo(cbL, cbT + cl); ctx.lineTo(cbL, cbT); ctx.lineTo(cbL + cl, cbT);
     ctx.moveTo(cbL + cbW - cl, cbT); ctx.lineTo(cbL + cbW, cbT); ctx.lineTo(cbL + cbW, cbT + cl);
@@ -630,14 +824,69 @@ window.CropSnapEngine = (function () {
     ctx.stroke();
 
     if (!aspectRatio || !isFinite(aspectRatio)) {
-      ctx.fillStyle = '#facc15';
+      ctx.fillStyle = pal.frame;
       const pts = [
         [cbL + cbW / 2, cbT], [cbL + cbW / 2, cbT + cbH],
         [cbL, cbT + cbH / 2], [cbL + cbW, cbT + cbH / 2]
       ];
-      pts.forEach(([px, py]) => { ctx.fillRect(px - 4, py - 4, 8, 8); });
+      pts.forEach(([px, py]) => { ctx.fillRect(px - 4.5, py - 4.5, 9, 9); });
     }
     ctx.restore();
+
+    // === v1.2.0: 선택 틀 상단 줄 위 중앙 기능 이름 + 가로/세로 mm 치수 ===
+    const title = frameMeta && frameMeta.title ? frameMeta.title : '';
+    if (title) {
+      ctx.save();
+      ctx.font = '800 12px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = Math.ceil(ctx.measureText(title).width) + 14;
+      const th = 19;
+      const tx = Math.max(4 + tw * 0.5, Math.min(stageW - 4 - tw * 0.5, cbL + cbW * 0.5));
+      const ty = Math.max(th * 0.5 + 2, cbT - th * 0.5 - 3);
+      drawRoundRect(ctx, tx - tw * 0.5, ty - th * 0.5, tw, th, 4);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(title, tx, ty + 0.5);
+      ctx.restore();
+    }
+
+    const mm = getCurrentMmDims();
+    const wTxt = formatMm(mm.mmW);
+    const hTxt = formatMm(mm.mmH);
+    if (wTxt && hTxt) {
+      ctx.save();
+      ctx.font = '700 10.5px -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const bw = Math.ceil(ctx.measureText(wTxt).width) + 10;
+      const bh = 16;
+      const wx = Math.max(bw * 0.5 + 3, Math.min(stageW - bw * 0.5 - 3, cbL + cbW * 0.5));
+      const wy = Math.min(stageH - bh * 0.5 - 2, cbT + cbH + bh * 0.5 + 3);
+      drawRoundRect(ctx, wx - bw * 0.5, wy - bh * 0.5, bw, bh, 3);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(wTxt, wx, wy + 0.5);
+
+      const hw = Math.ceil(ctx.measureText(hTxt).width) + 10;
+      const hh = 16;
+      const fitsRight = (cbL + cbW + hw + 5) <= stageW;
+      const hx = fitsRight ? (cbL + cbW + hw * 0.5 + 3) : (cbL + cbW - hw * 0.5 - 4);
+      const hy = Math.max(hh * 0.5 + 4, Math.min(stageH - hh * 0.5 - 4, cbT + cbH * 0.5));
+      drawRoundRect(ctx, hx - hw * 0.5, hy - hh * 0.5, hw, hh, 3);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(hTxt, hx, hy + 0.5);
+      ctx.restore();
+    }
+
     ctx.restore();
     updateBadge();
   }
@@ -647,7 +896,7 @@ window.CropSnapEngine = (function () {
     for (let i = computedFrames.length - 1; i >= 0; i--) {
       const tr = computedFrames[i].tagRect;
       if (!tr) continue;
-      if (x >= tr.x - 5 && x <= tr.x + tr.w + 5 && y >= tr.y - 5 && y <= tr.y + tr.h + 5) {
+      if (x >= tr.x - 6 && x <= tr.x + tr.w + 6 && y >= tr.y - 6 && y <= tr.y + tr.h + 6) {
         return computedFrames[i];
       }
     }
@@ -724,8 +973,8 @@ window.CropSnapEngine = (function () {
       const minSize = 48;
       if (h.includes('w')) l = Math.max(4, Math.min(r - minSize, s.left + dx));
       if (h.includes('e')) r = Math.min(stageW - 4, Math.max(l + minSize, s.left + s.width + dx));
-      if (h.includes('n')) t = Math.max(4, Math.min(b - minSize, s.top + dy));
-      if (h.includes('s')) b = Math.min(stageH - 4, Math.max(t + minSize, s.top + s.height + dy));
+      if (h.includes('n')) t = Math.max(PAD_TOP, Math.min(b - minSize, s.top + dy));
+      if (h.includes('s')) b = Math.min(stageH - PAD_BOT, Math.max(t + minSize, s.top + s.height + dy));
       cb = { left: l, top: t, width: r - l, height: b - t };
       requestDraw();
     } else if (gesture.kind === 'pinch' && pointers.size >= 2) {
@@ -922,6 +1171,7 @@ window.CropSnapEngine = (function () {
 
     const loader = new Image();
     loader.onload = () => startWithImg(loader);
+    loader.onerror = () => { ready = false; };
     loader.src = imgEl.src;
   }
 
@@ -978,6 +1228,9 @@ window.CropSnapEngine = (function () {
     getBaseZoom: () => baseScale,
     getZoomRel: () => (baseScale ? scale / baseScale : 1),
     setSnapData(data) { snapMap = data || null; requestDraw(); },
+    setFrameMeta(meta) { frameMeta = Object.assign({ title: '', mmW: 0, mmH: 0, targetW: 0, targetH: 0, dpi: 300 }, meta || {}); requestDraw(); },
+    setSmartLines(on) { smartLines = !!on; requestDraw(); },
+    getSmartLines: () => smartLines,
     setOnFrameSelect(cbFn) { onFrameSelectCb = typeof cbFn === 'function' ? cbFn : null; },
     isFocusedFrame: () => focusedFrame,
     setFocusedFrame(on) {
