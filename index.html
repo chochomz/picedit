@@ -14,17 +14,17 @@
   <meta property="og:title" content="Pic-edit 사진 변환기" />
   <meta property="og:description" content="증명·여권·인물·사물·풍경 정밀 Canvas 크롭 및 포맷 변환기" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.1.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.2.0" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.1.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.2.0" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=1.1.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.2.0" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -136,10 +136,10 @@
             <div class="dd-panel-inner">
               <div class="dd-panel-pad">
                 <div class="dd-menu-grid cols-4" id="fmtGroup">
-                  <button type="button" class="dd-opt-item seg active" data-fmt="jpg">jpg</button>
-                  <button type="button" class="dd-opt-item seg" data-fmt="png">png</button>
-                  <button type="button" class="dd-opt-item seg" data-fmt="gif">gif</button>
-                  <button type="button" class="dd-opt-item seg" data-fmt="pdf">pdf</button>
+                  <button type="button" class="dd-opt-item active" data-fmt="jpg">jpg</button>
+                  <button type="button" class="dd-opt-item" data-fmt="png">png</button>
+                  <button type="button" class="dd-opt-item" data-fmt="gif">gif</button>
+                  <button type="button" class="dd-opt-item" data-fmt="pdf">pdf</button>
                 </div>
               </div>
             </div>
@@ -149,12 +149,12 @@
             <div class="dd-panel-inner">
               <div class="dd-panel-pad">
                 <div class="dd-menu-grid cols-3" id="dpiGroup">
-                  <button type="button" class="dd-opt-item seg" data-dpi="100">100</button>
-                  <button type="button" class="dd-opt-item seg active" data-dpi="300">300</button>
-                  <button type="button" class="dd-opt-item seg" data-dpi="600">600</button>
-                  <button type="button" class="dd-opt-item seg" data-dpi="900">900</button>
-                  <button type="button" class="dd-opt-item seg" data-dpi="1200">1200</button>
-                  <button type="button" class="dd-opt-item seg" data-dpi="2400">2400</button>
+                  <button type="button" class="dd-opt-item" data-dpi="100">100</button>
+                  <button type="button" class="dd-opt-item active" data-dpi="300">300</button>
+                  <button type="button" class="dd-opt-item" data-dpi="600">600</button>
+                  <button type="button" class="dd-opt-item" data-dpi="900">900</button>
+                  <button type="button" class="dd-opt-item" data-dpi="1200">1200</button>
+                  <button type="button" class="dd-opt-item" data-dpi="2400">2400</button>
                 </div>
               </div>
             </div>
@@ -164,16 +164,16 @@
             <div class="dd-panel-inner">
               <div class="dd-panel-pad">
                 <div class="dd-menu-grid cols-5" id="kbGroup">
-                  <button type="button" class="dd-opt-item seg active" data-kb="0">기본</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="50">50kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="100">100kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="150">150kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="200">200kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="300">300kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="500">500kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="700">700kb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="1024">1mb</button>
-                  <button type="button" class="dd-opt-item seg" data-kb="2048">2mb</button>
+                  <button type="button" class="dd-opt-item active" data-kb="0">기본</button>
+                  <button type="button" class="dd-opt-item" data-kb="50">50kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="100">100kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="150">150kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="200">200kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="300">300kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="500">500kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="700">700kb</button>
+                  <button type="button" class="dd-opt-item" data-kb="1024">1mb</button>
+                  <button type="button" class="dd-opt-item" data-kb="2048">2mb</button>
                 </div>
               </div>
             </div>
@@ -202,27 +202,23 @@
           <div class="card-head">
             <span class="step-num">2</span>
             <span class="card-title">사진 선택</span>
-            <span id="photoCount" class="badge">0 / 5</span>
+            <span id="photoCount" class="badge">0 / 30장</span>
           </div>
           <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple class="hidden" />
           <div class="slot-bar">
-            <div class="slot-top">
-              <button type="button" id="btnAddPhoto" class="slot-add">+ 사진불러오기</button>
-              <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
-            </div>
             <div id="photoSlots" class="slot-list">
-              <button type="button" class="slot-btn" data-idx="0" disabled></button>
-              <button type="button" class="slot-btn" data-idx="1" disabled></button>
-              <button type="button" class="slot-btn" data-idx="2" disabled></button>
-              <button type="button" class="slot-btn" data-idx="3" disabled></button>
-              <button type="button" class="slot-btn" data-idx="4" disabled></button>
+              <button type="button" class="slot-btn slot-add-box" data-action="add" aria-label="사진 불러오기">
+                <span class="slot-plus">+</span>
+                <span class="slot-add-lbl">불러오기</span>
+              </button>
             </div>
           </div>
           <div class="apply-bar">
             <button type="button" id="btnApplyOne" class="apply-btn one" disabled>선택적용</button>
             <button type="button" id="btnApplyAll" class="apply-btn all" disabled>일괄적용</button>
+            <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
           </div>
-          <div id="sumCard2" class="card-summary">사진 없음 (최대 5장)</div>
+          <div id="sumCard2" class="card-summary">사진 없음 (현재 설정 최대 30장 가능)</div>
         </section>
       </div>
 
@@ -237,6 +233,7 @@
               <button type="button" id="btnGuideToggle" class="mini-pill">얼굴선</button>
               <button type="button" id="btnOrient" class="mini-pill">가로↔세로</button>
               <button type="button" id="btnResetCrop" class="mini-pill">초기화</button>
+              <button type="button" id="btnSmartLine" class="mini-pill on">지능형선</button>
             </div>
           </div>
           <div id="cropStage" class="crop-stage">
@@ -256,7 +253,7 @@
             <span id="adjVal" class="sl-val">100%</span>
           </div>
           <div id="cropFrameBar" class="crop-frame-bar" aria-label="크롭 규격 빠른 선택"></div>
-          <div id="sumCard3" class="card-summary">여권(413×531) · 확대 100% · 회전 0.0° · 자석ON</div>
+          <div id="sumCard3" class="card-summary">여권(413×531) · 확대 100% · 회전 0.0° · 자석ON · 지능선ON</div>
         </section>
 
         <section class="card" data-step="4">
@@ -288,11 +285,11 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.1.0"></script>
-  <script src="./js/presets.js?v=1.1.0"></script>
-  <script src="./js/gif-encoder.js?v=1.1.0"></script>
-  <script src="./js/crop-snap.js?v=1.1.0"></script>
-  <script src="./js/converter.js?v=1.1.0"></script>
-  <script src="./js/app.js?v=1.1.0"></script>
+  <script src="./js/gate.js?v=1.2.0"></script>
+  <script src="./js/presets.js?v=1.2.0"></script>
+  <script src="./js/gif-encoder.js?v=1.2.0"></script>
+  <script src="./js/crop-snap.js?v=1.2.0"></script>
+  <script src="./js/converter.js?v=1.2.0"></script>
+  <script src="./js/app.js?v=1.2.0"></script>
 </body>
 </html>
