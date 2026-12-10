@@ -6,31 +6,44 @@
   <meta name="theme-color" content="#ffffff" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pic-edit" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://t1.kakaocdn.net; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://*.kakao.com https://*.kakaocdn.net; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pic-edit" />
   <meta property="og:title" content="Pic-edit 사진 변환기" />
-  <meta property="og:description" content="증명·여권·인물·사물·풍경 정밀 Canvas 크롭 및 포맷 변환기" />
+  <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.2.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.3.0" />
   <meta property="og:image:type" content="image/png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/og_share.png?v=1.2.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.3.0" />
   <title>Pic-edit · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./css/app.css?v=1.2.0" />
+  <link rel="icon" type="image/png" href="./conv_logo.png" />
+  <link rel="shortcut icon" type="image/png" href="./conv_logo.png" />
+  <link rel="apple-touch-icon" href="./conv_logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./conv_logo.png" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="./css/app.css?v=1.3.0" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
     <div class="ptr-inner">
       <span id="ptrText" class="ptr-text">계속 당기면 새로고침 (3.0초)</span>
       <div class="ptr-track"><div id="ptrFill" class="ptr-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="installModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-card">
+      <div class="modal-icon-box">
+        <img src="./conv_logo.png" alt="Pic-edit 아이콘" class="modal-icon-img" />
+      </div>
+      <h3 id="installModalTitle" class="modal-title">홈 화면에 아이콘 추가</h3>
+      <p id="installModalDesc" class="modal-desc"></p>
+      <button type="button" id="btnCloseInstallModal" class="primary-btn modal-close-btn">확인</button>
     </div>
   </div>
 
@@ -259,6 +272,103 @@
         <section class="card" data-step="4">
           <div class="card-head">
             <span class="step-num">4</span>
+            <span class="card-title">도형·문자 꾸미기</span>
+            <div class="head-actions">
+              <button type="button" id="btnOvUndo" class="mini-pill" disabled>되돌리기</button>
+              <button type="button" id="btnOvDel" class="mini-pill" disabled>선택삭제</button>
+              <button type="button" id="btnOvClear" class="mini-pill" disabled>전체삭제</button>
+            </div>
+          </div>
+
+          <div id="ovStage" class="ov-stage">
+            <div id="ovEmpty" class="crop-empty">3번 크롭 완료 후 도형·문자 편집 표시</div>
+          </div>
+
+          <div class="ov-tab-bar" id="ovTabBar" role="tablist" aria-label="꾸미기 도구 선택">
+            <button type="button" class="ov-tab active" data-ovtab="shape" role="tab" aria-selected="true">도형 추가</button>
+            <button type="button" class="ov-tab" data-ovtab="text" role="tab" aria-selected="false">문자 추가</button>
+          </div>
+
+          <div id="ovPanelShape" class="ov-panel">
+            <div id="ovShapeGrid" class="ov-shape-grid" aria-label="표준 도형 8종">
+              <button type="button" class="ov-shape-btn" data-shape="line"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>직선</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="arrow"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살표</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="rect"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>사각형</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="roundRect"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>둥근사각</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>원형</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="triangle"><svg viewBox="0 0 24 24"><polygon points="12 4 21 19 3 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>삼각형</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="star"><svg viewBox="0 0 24 24"><polygon points="12 3 14.9 9 21.5 9.9 16.7 14.5 17.9 21 12 17.8 6.1 21 7.3 14.5 2.5 9.9 9.1 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>별</span></button>
+              <button type="button" class="ov-shape-btn" data-shape="bubble"><svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>말풍선</span></button>
+            </div>
+            <div class="ov-ctrl-row">
+              <label class="adj-switch ov-fill-sw" for="ovShapeFill">
+                <input type="checkbox" id="ovShapeFill" class="ratio-chk" />
+                <span class="ratio-lbl lbl-lock">테두리</span>
+                <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                <span class="ratio-lbl lbl-free">채움</span>
+              </label>
+              <span class="ov-lbl">굵기</span>
+              <input type="range" id="ovStrokeSlider" class="ov-range" min="1" max="12" step="1" value="3" />
+              <span id="ovStrokeVal" class="ov-val">3px</span>
+            </div>
+          </div>
+
+          <div id="ovPanelText" class="ov-panel hidden">
+            <div class="ov-text-row">
+              <input type="text" id="ovTextInput" class="ov-text-in" maxlength="60" placeholder="사진에 넣을 문자를 입력하세요" aria-label="넣을 문자" />
+              <button type="button" id="btnOvAddText" class="ov-add-btn">+ 추가</button>
+            </div>
+            <div class="ov-ctrl-row">
+              <select id="ovFontSelect" class="ov-select" aria-label="폰트 선택">
+                <optgroup label="한글 공개 폰트 (5종)">
+                  <option value="'Noto Sans KR', sans-serif">본고딕 (Noto Sans)</option>
+                  <option value="'Noto Serif KR', serif">본명조 (Noto Serif)</option>
+                  <option value="'Jua', sans-serif">배민 주아체 (Jua)</option>
+                  <option value="'Nanum Pen Script', cursive">나눔손글씨 펜</option>
+                  <option value="'Black Han Sans', sans-serif">검은고딕 (강조)</option>
+                </optgroup>
+                <optgroup label="영문 공개 폰트 (5종)">
+                  <option value="'Roboto', sans-serif">Roboto</option>
+                  <option value="'Playfair Display', serif">Playfair Display</option>
+                  <option value="'Montserrat', sans-serif">Montserrat</option>
+                  <option value="'Pacifico', cursive">Pacifico</option>
+                  <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                </optgroup>
+              </select>
+              <button type="button" id="ovTextBold" class="mini-pill on">굵게</button>
+              <button type="button" id="ovTextBg" class="mini-pill on">테두리</button>
+            </div>
+            <div class="ov-ctrl-row">
+              <span class="ov-lbl">크기</span>
+              <input type="range" id="ovFontSizeSlider" class="ov-range" min="14" max="96" step="1" value="36" />
+              <span id="ovFontSizeVal" class="ov-val">36</span>
+            </div>
+          </div>
+
+          <div id="ovCommonBar" class="ov-common-bar">
+            <div id="ovColorPalette" class="ov-palette" aria-label="색상 선택">
+              <button type="button" class="ov-swatch" data-color="#ffffff" style="background:#ffffff" aria-label="흰색"></button>
+              <button type="button" class="ov-swatch" data-color="#111827" style="background:#111827" aria-label="검정"></button>
+              <button type="button" class="ov-swatch active" data-color="#ef4444" style="background:#ef4444" aria-label="빨강"></button>
+              <button type="button" class="ov-swatch" data-color="#f59e0b" style="background:#f59e0b" aria-label="주황"></button>
+              <button type="button" class="ov-swatch" data-color="#10b981" style="background:#10b981" aria-label="초록"></button>
+              <button type="button" class="ov-swatch" data-color="#2563eb" style="background:#2563eb" aria-label="파랑"></button>
+              <button type="button" class="ov-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="보라"></button>
+              <button type="button" class="ov-swatch" data-color="#ec4899" style="background:#ec4899" aria-label="분홍"></button>
+              <input type="color" id="ovColorPicker" class="ov-picker" value="#ef4444" aria-label="직접 색상 선택" />
+            </div>
+            <div class="ov-op-wrap">
+              <span class="ov-lbl">투명</span>
+              <input type="range" id="ovOpacitySlider" class="ov-range" min="20" max="100" step="5" value="100" />
+              <span id="ovOpacityVal" class="ov-val">100%</span>
+            </div>
+          </div>
+          <div id="sumCard4" class="card-summary">도형 0개 · 문자 0개 (추가 후 드래그로 이동·크기·회전)</div>
+        </section>
+
+        <section class="card" data-step="5">
+          <div class="card-head">
+            <span class="step-num">5</span>
             <span class="card-title">미리보기·저장</span>
             <span id="statusText" class="status-txt">대기</span>
           </div>
@@ -277,7 +387,7 @@
           <div class="save-action-bar">
             <button type="button" id="btnQuickSave" class="primary-btn quick-save" disabled>저장 및 공유하기</button>
           </div>
-          <div id="sumCard4" class="card-summary">미리보기 대기 중</div>
+          <div id="sumCard5" class="card-summary">미리보기 대기 중</div>
         </section>
       </div>
     </div>
@@ -285,11 +395,12 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.2.0"></script>
-  <script src="./js/presets.js?v=1.2.0"></script>
-  <script src="./js/gif-encoder.js?v=1.2.0"></script>
-  <script src="./js/crop-snap.js?v=1.2.0"></script>
-  <script src="./js/converter.js?v=1.2.0"></script>
-  <script src="./js/app.js?v=1.2.0"></script>
+  <script src="./js/gate.js?v=1.3.0"></script>
+  <script src="./js/presets.js?v=1.3.0"></script>
+  <script src="./js/gif-encoder.js?v=1.3.0"></script>
+  <script src="./js/crop-snap.js?v=1.3.0"></script>
+  <script src="./js/overlay-editor.js?v=1.3.0"></script>
+  <script src="./js/converter.js?v=1.3.0"></script>
+  <script src="./js/app.js?v=1.3.0"></script>
 </body>
 </html>
