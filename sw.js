@@ -1,0 +1,68 @@
+const CACHE_NAME = 'photo-conv-v1.3.0';
+const ASSETS = [
+  './', './index.html', './manifest.json', './icon.svg',
+  './conv_logo.png', './kconv_logo.png', './og_share.png',
+  './css/app.css',
+  './js/gate.js', './js/presets.js', './js/gif-encoder.js',
+  './js/crop-snap.js', './js/overlay-editor.js',
+  './js/converter.js', './js/app.js',
+  './lib/jspdf.umd.min.js', './lib/fflate.min.js'
+];
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((c) =>
+      Promise.allSettled(ASSETS.map((u) => c.add(new Request(u, { cache: 'reload' }))))
+    ).catch(() => {})
+  );
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((ks) =>
+      Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
+  const p = url.pathname;
+  const isCore = e.request.mode === 'navigate' ||
+    p.endsWith('/') || p.endsWith('.html') ||
+    ((p.endsWith('.css') || p.endsWith('.js')) && !p.includes('/lib/'));
+  if (isCore) {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const cp = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(e.request, cp)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((cached) =>
+      cached || fetch(e.request).then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const cp = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, cp)).catch(() => {});
+        }
+        return res;
+      })
+    )
+  );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'HARD_CLEAR_CACHE') {
+    e.waitUntil(
+      caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {})
+    );
+  }
+});
