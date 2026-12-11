@@ -281,7 +281,7 @@ body.unlocked .login-stage { display: none !important; }
   padding: 16px 16px 14vh;
 }
 .login-card {
-  position: relative; width: min(272px, 74vw); overflow: hidden; border-radius: 26px;
+  position: relative; width: min(272px, 74vw, 44vh); width: min(272px, 74vw, 44dvh); overflow: hidden; border-radius: 26px;
   user-select: none; -webkit-user-select: none; cursor: pointer;
   filter: drop-shadow(0 14px 28px rgba(15,23,42,.16));
 }
@@ -310,7 +310,7 @@ body.unlocked .login-stage { display: none !important; }
   background: transparent; color: transparent; caret-color: transparent;
   font-size: 16px !important; -webkit-appearance: none; appearance: none;
 }
-.login-credit { width: min(272px, 74vw); margin-top: 8px; padding: 2px 6px 0 0; }
+.login-credit { width: min(272px, 74vw, 44vh); width: min(272px, 74vw, 44dvh); margin-top: 8px; padding: 2px 6px 0 0; }
 @keyframes pbSlotPulse { 0%, 100% { box-shadow: inset 0 0 0 2px rgba(234,88,12,.34); } 50% { box-shadow: inset 0 0 0 2px rgba(234,88,12,.78); } }
 @keyframes pbCaret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes pbEmojiPop  { 0% { transform: scale(.45); opacity: .2; } 70% { transform: scale(1.16); opacity: 1; } 100% { transform: scale(1); } }
@@ -371,4 +371,5 @@ body[data-skin="cinema"]   { --pb-sig: rgba(148, 198, 208, 0.42); }
 body[data-skin="booth"]    { --pb-sig: rgba(196, 82, 124, 0.44); }
 body[data-skin="gallery"]  { --pb-sig: rgba(28, 28, 28, 0.35); }
 body[data-skin="darkpro"]  { --pb-sig: rgba(130, 185, 180, 0.42); }
+@media (max-height: 520px) { .login-stage { padding: 8px 16px 6vh; } }
 /* === PICBOX_V170_END === */
