@@ -406,3 +406,220 @@ body.login-kb-open .login-credit {
   body.login-kb-open .login-credit { width: min(272px, 74vw, 44vh); width: min(272px, 74vw, 44dvh); }
 }
 /* === PICBOX_V174_END === */
+
+/* === PICBOX_V180_START === */
+/* =========================================================================
+ * PicBox v1.8.0 · 5기능바 꽉채움 · 번호/아이콘 강화 · 2줄 종합정보
+ *                · 04번 순차 연결 플로우 · 05번 다중 그리드 & 지능형 여백
+ * ========================================================================= */
+
+/* 1. 상단 5기능바: 안쪽 테두리에 꽉 찬 이미지 & 선명한 아이콘 */
+body.unlocked .quick-icon-btn { height: 54px; padding: 5px 2px 4px; gap: 4px; }
+body.unlocked .q-icon-wrap {
+  width: 28px; height: 28px; flex: 0 0 28px;
+  padding: 0; border-radius: 7px; overflow: hidden;
+}
+body.unlocked .q-icon-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.unlocked .q-icon-wrap svg { width: 20px; height: 20px; stroke-width: 2.15; }
+body.unlocked .q-skin-wrap,
+body.unlocked .q-help-wrap { background: var(--pb-acc-soft, rgba(29,78,216,.11)); border-color: var(--pb-acc-bd, #93c5fd); }
+@media (max-width: 360px) {
+  body.unlocked .quick-icon-btn { height: 50px; }
+  body.unlocked .q-icon-wrap { width: 24px; height: 24px; flex: 0 0 24px; }
+  body.unlocked .q-icon-wrap svg { width: 17px; height: 17px; }
+}
+
+/* 2. 번호(01~05) 숫자 굵기 강화 + 타이틀 우측 아이콘 확대 및 속도 향상 */
+.card[data-step] .step-num {
+  min-width: 36px; height: 23px; padding: 0 8px;
+  font-size: 13.5px; font-weight: 900; letter-spacing: 0.35px;
+  text-shadow: 0.35px 0 0 currentColor, -0.2px 0 0 currentColor;
+}
+.step-ico { width: 22px; height: 22px; flex: 0 0 22px; opacity: 0.72; }
+.step-ico svg { stroke-width: 1.85; }
+.step-ico .m-ruler { animation-duration: 1.9s; }
+.step-ico .m-film  { animation-duration: 1.8s; }
+.step-ico .m-k1    { animation-duration: 2.0s; }
+.step-ico .m-k2    { animation-duration: 2.2s; }
+.step-ico .m-k3    { animation-duration: 1.9s; }
+.step-ico .m-pen   { animation-duration: 1.7s; }
+.step-ico .m-frame { animation-duration: 2.1s; }
+.step-ico .m-sun   { animation-duration: 1.6s; }
+@media (max-width: 360px) {
+  .card[data-step] .step-num { min-width: 32px; height: 21px; font-size: 12px; }
+  .step-ico { width: 19px; height: 19px; flex: 0 0 19px; }
+}
+
+/* 3. 카드 최하단 통합정보 최대 2줄 자동 줄바꿈 */
+.card-summary {
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+  line-height: 1.38; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 4. 04번 사진 꾸미기: 상단 4탭 부각 + 하부 순차 연결선/색상 흐름 */
+.ov-flow-wrap {
+  --flow-acc: #0f766e; --flow-soft: rgba(15, 118, 110, 0.08); --flow-bd: rgba(15, 118, 110, 0.34);
+  margin-top: 7px;
+}
+.ov-flow-wrap[data-active-tab="shape"]  { --flow-acc: #0f766e; --flow-soft: rgba(15, 118, 110, 0.08); --flow-bd: rgba(15, 118, 110, 0.36); }
+.ov-flow-wrap[data-active-tab="text"]   { --flow-acc: #2563eb; --flow-soft: rgba(37, 99, 235, 0.08); --flow-bd: rgba(37, 99, 235, 0.36); }
+.ov-flow-wrap[data-active-tab="border"] { --flow-acc: #7c3aed; --flow-soft: rgba(124, 58, 237, 0.08); --flow-bd: rgba(124, 58, 237, 0.36); }
+.ov-flow-wrap[data-active-tab="filter"] { --flow-acc: #d97706; --flow-soft: rgba(217, 119, 6, 0.09); --flow-bd: rgba(217, 119, 6, 0.38); }
+body[data-skin="darkroom"] .ov-flow-wrap[data-active-tab="shape"],
+body[data-skin="cinema"] .ov-flow-wrap[data-active-tab="shape"],
+body[data-skin="darkpro"] .ov-flow-wrap[data-active-tab="shape"]  { --flow-acc: #2dd4bf; --flow-soft: rgba(45,212,191,.13); --flow-bd: rgba(45,212,191,.44); }
+body[data-skin="darkroom"] .ov-flow-wrap[data-active-tab="text"],
+body[data-skin="cinema"] .ov-flow-wrap[data-active-tab="text"],
+body[data-skin="darkpro"] .ov-flow-wrap[data-active-tab="text"]   { --flow-acc: #60a5fa; --flow-soft: rgba(96,165,250,.13); --flow-bd: rgba(96,165,250,.44); }
+body[data-skin="darkroom"] .ov-flow-wrap[data-active-tab="border"],
+body[data-skin="cinema"] .ov-flow-wrap[data-active-tab="border"],
+body[data-skin="darkpro"] .ov-flow-wrap[data-active-tab="border"] { --flow-acc: #a78bfa; --flow-soft: rgba(167,139,250,.14); --flow-bd: rgba(167,139,250,.44); }
+body[data-skin="darkroom"] .ov-flow-wrap[data-active-tab="filter"],
+body[data-skin="cinema"] .ov-flow-wrap[data-active-tab="filter"],
+body[data-skin="darkpro"] .ov-flow-wrap[data-active-tab="filter"] { --flow-acc: #fbbf24; --flow-soft: rgba(251,191,36,.13); --flow-bd: rgba(251,191,36,.44); }
+
+.ov-flow-wrap .ov-tab-bar {
+  margin-top: 0; padding: 3px; border-radius: 9px;
+  border: 1.5px solid var(--flow-bd); background: var(--flow-soft);
+  position: relative; z-index: 2;
+}
+.ov-flow-wrap .ov-tab {
+  position: relative; height: 34px; border-radius: 7px;
+  font-size: 13.5px; font-weight: 900; letter-spacing: -0.25px;
+  transition: background .16s ease, color .16s ease;
+}
+.ov-flow-wrap .ov-tab.active {
+  background: var(--flow-acc) !important; color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(15,23,42,.16);
+}
+body[data-skin="darkroom"] .ov-flow-wrap .ov-tab.active,
+body[data-skin="cinema"] .ov-flow-wrap .ov-tab.active,
+body[data-skin="darkpro"] .ov-flow-wrap .ov-tab.active { color: #0f172a !important; }
+.ov-flow-wrap .ov-tab.active::after {
+  content: ""; position: absolute; left: 50%; bottom: -8px;
+  transform: translateX(-50%); width: 0; height: 0;
+  border-left: 6px solid transparent; border-right: 6px solid transparent;
+  border-top: 6px solid var(--flow-acc);
+}
+.ov-flow-wrap .ov-panel {
+  margin-top: 7px; padding: 8px 8px 8px 11px;
+  border: 1.5px solid var(--flow-bd); border-left: 3.5px solid var(--flow-acc);
+  border-radius: 8px; background: var(--flow-soft);
+}
+.ov-flow-wrap .ov-common-bar {
+  margin-top: 6px; padding: 8px 8px 8px 11px;
+  border: 1.5px solid var(--flow-bd); border-left: 3.5px solid var(--flow-acc);
+  border-radius: 8px; background: var(--flow-soft);
+  position: relative;
+}
+.ov-flow-wrap .ov-common-bar::before {
+  content: ""; position: absolute; left: 16px; top: -8px;
+  width: 2px; height: 7px; background: var(--flow-acc); opacity: 0.72;
+}
+.ov-flow-hd {
+  display: flex; align-items: center; gap: 5px; margin-bottom: 2px;
+  font-size: 11px; font-weight: 800; color: var(--flow-acc); letter-spacing: -0.2px;
+}
+.ov-flow-dot {
+  width: 16px; height: 16px; border-radius: 50%; flex: 0 0 16px;
+  background: var(--flow-acc); color: #ffffff;
+  font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+}
+body[data-skin="darkroom"] .ov-flow-dot,
+body[data-skin="cinema"] .ov-flow-dot,
+body[data-skin="darkpro"] .ov-flow-dot { color: #0f172a; }
+.ov-flow-wrap .flt-sub-btn.active,
+.ov-flow-wrap .flt-btn.active,
+.ov-flow-wrap .flt-mini.active,
+.ov-flow-wrap .ov-border-btn.active,
+.ov-flow-wrap .ov-add-btn { background: var(--flow-acc) !important; border-color: var(--flow-acc) !important; color: #ffffff !important; }
+body[data-skin="darkroom"] .ov-flow-wrap .flt-sub-btn.active,
+body[data-skin="cinema"] .ov-flow-wrap .flt-sub-btn.active,
+body[data-skin="darkpro"] .ov-flow-wrap .flt-sub-btn.active,
+body[data-skin="darkroom"] .ov-flow-wrap .flt-btn.active,
+body[data-skin="cinema"] .ov-flow-wrap .flt-btn.active,
+body[data-skin="darkpro"] .ov-flow-wrap .flt-btn.active,
+body[data-skin="darkroom"] .ov-flow-wrap .ov-border-btn.active,
+body[data-skin="cinema"] .ov-flow-wrap .ov-border-btn.active,
+body[data-skin="darkpro"] .ov-flow-wrap .ov-border-btn.active { color: #0f172a !important; }
+.ov-flow-wrap .flt-pane {
+  margin-top: 2px; padding: 6px 0 0 8px;
+  border-left: 2px dashed var(--flow-bd);
+}
+.ov-flow-wrap .ov-range { accent-color: var(--flow-acc); }
+
+/* 5. 05번 미리보기·저장하기: 다중 썸네일 그리드 + 선택 토글 + 지능형 여백 채우기 + 확대 모달 */
+.preview-box.pv-multi-box { align-items: flex-start; gap: 9px; margin-bottom: 4px; }
+.pv-left-col { flex: 0 0 132px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+@media (max-width: 360px) { .pv-left-col { flex: 0 0 116px; } }
+.pv-sel-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 0 1px; }
+.pv-sel-cnt { font-size: 10px; font-weight: 800; color: var(--s5-acc, var(--pb-acc-hi, var(--blue))); }
+.pv-mini-btn {
+  height: 20px; padding: 0 7px; border: 1px solid var(--s5-bd, var(--pb-bd));
+  border-radius: 99px; background: var(--pb-ctrl-bg, #fff);
+  color: var(--s5-acc, var(--pb-txt)); font-size: 9.5px; font-weight: 800; cursor: pointer;
+}
+.pv-left-col .pv-thumb-wrap { flex: none; width: 100%; height: 128px; padding: 3px; }
+.pv-left-col .pv-thumb-wrap.is-multi { height: auto; min-height: 112px; padding: 4px; display: block; }
+.pv-thumb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 100%; }
+.pv-th-item {
+  position: relative; aspect-ratio: 1 / 1; padding: 0; margin: 0;
+  border-radius: 6px; overflow: hidden; background: #0f172a;
+  border: 2px solid rgba(148,163,184,.45); cursor: pointer;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  transition: border-color .14s ease, opacity .14s ease, box-shadow .14s ease;
+}
+.pv-th-item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.pv-th-item:not(.selected) { opacity: 0.42; filter: grayscale(40%); }
+.pv-th-item.selected {
+  border-color: var(--s5-acc, var(--pb-acc, #1d4ed8));
+  box-shadow: 0 0 0 1px var(--s5-acc, var(--pb-acc, #1d4ed8)); opacity: 1;
+}
+.pv-th-item.viewing { box-shadow: 0 0 0 2px #facc15; }
+.pv-th-num {
+  position: absolute; top: 2px; left: 2px; min-width: 16px; height: 16px; padding: 0 3px;
+  border-radius: 4px; background: rgba(15,23,42,.84); color: #fde047;
+  font-size: 9.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+}
+.pv-th-chk {
+  position: absolute; top: 2px; right: 2px; width: 16px; height: 16px;
+  border-radius: 50%; border: 1.5px solid #fff;
+  background: rgba(15,23,42,.55); color: transparent;
+  font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+}
+.pv-th-item.selected .pv-th-chk { background: var(--s5-acc, var(--pb-acc, #1d4ed8)); color: #fff; }
+.pv-multi-box .pv-meta { position: sticky; top: 8px; align-self: flex-start; gap: 5px; }
+.meta-line.meta-total { padding-top: 4px; border-top: 1px dashed var(--s5-bd, var(--pb-bd)); }
+.meta-line.meta-total strong { color: var(--s5-acc, var(--pb-acc-hi, var(--blue))); font-weight: 900; }
+
+/* 우측 지능형 여백 채우기 정보 카드 */
+.pv-smart-fill {
+  margin-top: 5px; padding: 7px 8px; border-radius: 7px;
+  border: 1px solid var(--s5-bd, var(--pb-bd));
+  background: var(--pb-acc-soft, rgba(194,65,12,.06));
+  display: flex; flex-direction: column; gap: 4px;
+}
+.pv-smart-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10.5px; }
+.pv-smart-k { color: var(--sub); font-weight: 700; flex: 0 0 auto; }
+.pv-smart-v { color: var(--text); font-weight: 800; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-smart-track { width: 100%; height: 5px; border-radius: 99px; background: rgba(148,163,184,.28); overflow: hidden; }
+.pv-smart-bar { height: 100%; width: 0%; border-radius: 99px; background: var(--s5-acc, var(--pb-acc, #1d4ed8)); transition: width .22s ease; }
+.pv-smart-tip {
+  margin-top: 2px; padding-top: 4px; border-top: 1px dotted var(--s5-bd, var(--pb-bd));
+  font-size: 9.5px; font-weight: 700; color: var(--sub); text-align: center;
+}
+.card[data-step="5"] #sumCard5 { margin-top: 6px; margin-bottom: 2px; }
+.card[data-step="5"] .save-action-bar { margin-top: 6px; }
+
+/* 롱프레스 확대 확인 모달 */
+.pv-zoom-card { max-width: 360px; padding: 12px; text-align: center; }
+.pv-zoom-img-wrap {
+  width: 100%; max-height: 58vh; border-radius: 8px; overflow: hidden;
+  background: #0f172a; border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center; padding: 6px;
+}
+.pv-zoom-img { max-width: 100%; max-height: 54vh; object-fit: contain; display: block; border-radius: 4px; }
+.pv-zoom-meta { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: var(--sub); word-break: break-all; line-height: 1.4; }
+/* === PICBOX_V180_END === */
