@@ -1,0 +1,69 @@
+(function () {
+  const STORE_SKIN = 'picbox_skin', STORE_SEASON = 'picbox_season', SVG_NS = 'http://www.w3.org/2000/svg';
+  const THEMES = [
+    { id:'darkroom', num:1, name:'클래식 암실', sub:'필름 스트립', meta:'#131211', dots:['#181716','#33302e','#b83728'], shapes:[['rect',{x:2.5,y:5.5,width:19,height:13,rx:2}],['rect',{x:5,y:9.2,width:5.8,height:5.6,rx:0.6}],['rect',{x:13.2,y:9.2,width:5.8,height:5.6,rx:0.6}],['path',{d:'M5 7.3h.8M8.3 7.3h.8M11.6 7.3h.8M14.9 7.3h.8M18.2 7.3h.8M5 16.7h.8M8.3 16.7h.8M11.6 16.7h.8M14.9 16.7h.8M18.2 16.7h.8'}]] },
+    { id:'minimal',  num:2, name:'모던 미니멀', sub:'조리개 프레임', meta:'#ecece9', dots:['#f4f4f2','#d4d4d0','#222222'], shapes:[['rect',{x:4,y:4,width:16,height:16,rx:3}],['circle',{cx:12,cy:12,r:4}],['circle',{cx:12,cy:12,r:1,fill:'currentColor',stroke:'none'}],['circle',{cx:16.8,cy:7.2,r:1,fill:'currentColor',stroke:'none'}]] },
+    { id:'vintage',  num:3, name:'빈티지 필름', sub:'옛날 카메라', meta:'#e0d1b4', dots:['#ede3cf','#d3c3a4','#7d5228'], shapes:[['rect',{x:3,y:7.5,width:18,height:11.5,rx:2}],['path',{d:'M8.5 7.5V5.2h4v2.3M15.2 7.5V6h2.2v1.5'}],['circle',{cx:11.5,cy:13.2,r:3.6}],['circle',{cx:11.5,cy:13.2,r:1.5}],['circle',{cx:17.5,cy:10.5,r:0.9,fill:'currentColor',stroke:'none'}]] },
+    { id:'family',   num:4, name:'웜 패밀리', sub:'하트 있는 집', meta:'#f9dec2', dots:['#fdf1e4','#f9dec2','#d47635'], shapes:[['path',{d:'M3 11.5L12 4l9 7.5'}],['path',{d:'M5.5 9.8V19.5h13V9.8'}],['path',{d:'M12 17.5s-4-2.4-4-5c0-1.3 1-2.2 2.1-2.2.8 0 1.5.4 1.9 1.1.4-.7 1.1-1.1 1.9-1.1 1.1 0 2.1.9 2.1 2.2 0 2.6-4 5-4 5z'}]] },
+    { id:'pastel',   num:5, name:'파스텔 소프트', sub:'구름과 반짝임', meta:'#ffffff', dots:['#e0eeff','#dcfce7','#ede9fe'], shapes:[['path',{d:'M7.5 18.5h9.5a3.5 3.5 0 0 0 .6-6.9A4.8 4.8 0 0 0 8.5 10.8 3.2 3.2 0 0 0 7.5 18.5z'}],['path',{d:'M5.2 6.2v3M3.7 7.7h3M18.2 4.5v3.6M16.4 6.3h3.6'}]] },
+    { id:'season',   num:6, name:'네이처 · 계절', sub:'나뭇잎', meta:'#d4e6ca', dots:['#4c8c2b','#2a857d','#bd5e2a'], shapes:[['path',{d:'M6 18C6 11 11 6 19 5c-1 8-6 13-13 13z'}],['path',{d:'M4.5 19.5L15 9'}]] },
+    { id:'cinema',   num:7, name:'시네마틱', sub:'슬레이트 판', meta:'#0e181e', dots:['#122027','#2f7d86','#d67834'], shapes:[['rect',{x:4,y:6,width:16,height:13,rx:1.6}],['path',{d:'M4 10h16M7.5 6l2 4M12 6l2 4M16.5 6l1.5 3M7.5 13.5h9M7.5 16h5.5'}]] },
+    { id:'booth',    num:8, name:'포토부스', sub:'사진 스트립', meta:'#fce2ec', dots:['#fdf7e3','#dc5c8a','#60baf0'], shapes:[['rect',{x:7.5,y:2.5,width:9,height:19,rx:1.5}],['rect',{x:9.5,y:4.5,width:5,height:4,rx:0.5}],['rect',{x:9.5,y:10,width:5,height:4,rx:0.5}],['rect',{x:9.5,y:15.5,width:5,height:4,rx:0.5}],['path',{d:'M12 5.6v1.8M11.1 6.5h1.8M12 16.6v1.8M11.1 17.5h1.8'}],['circle',{cx:12,cy:12,r:1.1}]] },
+    { id:'gallery',  num:9, name:'갤러리', sub:'액자', meta:'#f0f0ed', dots:['#f5f5f3','#ffffff','#1c1c1c'], shapes:[['rect',{x:3.5,y:4,width:17,height:12.5,rx:1.2}],['rect',{x:6,y:6.3,width:12,height:8,rx:0.4}],['circle',{cx:8.8,cy:8.7,r:0.9}],['path',{d:'M6.4 13.8l3.1-3.2 2.3 2.1 2-2.2 3.8 3.3'}],['path',{d:'M9.5 19.5h5'}]] },
+    { id:'darkpro',  num:10, name:'다크 프로', sub:'조절 슬라이더', meta:'#0a0c10', dots:['#0e1117','#2ec4a6','#6c5ce7'], shapes:[['path',{d:'M4 7h4M12 7h8M4 12h10M18 12h2M4 17h6M14 17h6'}],['circle',{cx:10,cy:7,r:2}],['circle',{cx:16,cy:12,r:2}],['circle',{cx:12,cy:17,r:2}]] }
+  ];
+  const ALLOWED_SKINS = new Set(THEMES.map((t) => t.id));
+  const ALLOWED_SEASONS = new Set(['auto', 'spring', 'summer', 'autumn', 'winter']);
+  const SEASON_META = { spring: '#d4e6ca', summer: '#cde5e2', autumn: '#ead4c0', winter: '#d5e2f0' };
+  const SEASON_NAMES = { auto: '자동', spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+  const readS = (k, fb) => { try { return (window.localStorage && window.localStorage.getItem(k)) || fb; } catch (_) { return fb; } };
+  const writeS = (k, v) => { try { if (window.localStorage) window.localStorage.setItem(k, v); } catch (_) {} };
+  const detectSeason = () => { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); };
+  function buildSvg(shapes) {
+    const svg = document.createElementNS(SVG_NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < shapes.length; i++) { const [tag, attrs] = shapes[i], el = document.createElementNS(SVG_NS, tag); Object.keys(attrs).forEach((k) => el.setAttribute(k, String(attrs[k]))); svg.appendChild(el); }
+    return svg;
+  }
+  let curSkin = readS(STORE_SKIN, 'pastel'); if (!ALLOWED_SKINS.has(curSkin)) curSkin = 'pastel';
+  let curSeason = readS(STORE_SEASON, 'auto'); if (!ALLOWED_SEASONS.has(curSeason)) curSeason = 'auto';
+  const getThemeObj = (id) => THEMES.find((t) => t.id === id) || THEMES[4];
+  function applySkinToDom(silent) {
+    const body = document.body; if (!body) return;
+    const th = getThemeObj(curSkin); body.dataset.skin = th.id;
+    let rs = ''; if (th.id === 'season') { rs = curSeason === 'auto' ? detectSeason() : curSeason; body.dataset.season = rs; } else body.removeAttribute('data-season');
+    const mEl = document.getElementById('metaThemeColor'); if (mEl) mEl.setAttribute('content', th.id === 'season' ? (SEASON_META[rs] || th.meta) : th.meta);
+    const bIco = document.getElementById('skinBtnIcon'); if (bIco) { bIco.textContent = ''; bIco.appendChild(buildSvg(th.shapes)); }
+    const sRow = document.getElementById('skinSeasonRow'); if (sRow) { sRow.classList.toggle('hidden', th.id !== 'season'); sRow.querySelectorAll('.skin-sea-btn').forEach((b) => b.classList.toggle('active', b.dataset.season === curSeason)); }
+    const grid = document.getElementById('skinGrid'); if (grid) grid.querySelectorAll('.skin-opt-btn').forEach((b) => b.classList.toggle('active', b.dataset.skin === th.id));
+    if (!silent && window.AppGate && typeof window.AppGate.toast === 'function') window.AppGate.toast('사진관 테마: ' + th.name + (th.id === 'season' ? ' (' + (SEASON_NAMES[rs] || '') + ')' : ''));
+  }
+  function renderSkinGrid() {
+    const grid = document.getElementById('skinGrid'); if (!grid) return; grid.textContent = '';
+    THEMES.forEach((th) => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'skin-opt-btn' + (th.id === curSkin ? ' active' : ''); btn.dataset.skin = th.id;
+      const ico = document.createElement('span'); ico.className = 'skin-opt-ico'; ico.appendChild(buildSvg(th.shapes));
+      const info = document.createElement('span'); info.className = 'skin-opt-info';
+      const nm = document.createElement('span'); nm.className = 'skin-opt-name'; nm.textContent = th.num + '. ' + th.name;
+      const sub = document.createElement('span'); sub.className = 'skin-opt-sub'; sub.textContent = th.sub;
+      const dots = document.createElement('span'); dots.className = 'skin-opt-dots';
+      th.dots.forEach((hex) => { const d = document.createElement('i'); d.className = 'skin-dot'; d.style.backgroundColor = hex; dots.appendChild(d); });
+      info.append(nm, sub, dots); btn.append(ico, info); grid.appendChild(btn);
+    });
+  }
+  function openSkinModal() { if (window.AppGate && typeof window.AppGate.isUnlocked === 'function' && !window.AppGate.isUnlocked()) return; const m = document.getElementById('skinModal'); if (!m) return; renderSkinGrid(); applySkinToDom(true); m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
+  function closeSkinModal() { const m = document.getElementById('skinModal'); if (!m) return; m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); }
+  function setSkin(id) { if (!ALLOWED_SKINS.has(id)) return; curSkin = id; writeS(STORE_SKIN, curSkin); applySkinToDom(false); }
+  function setSeason(sea) { if (!ALLOWED_SEASONS.has(sea)) return; curSeason = sea; writeS(STORE_SEASON, curSeason); applySkinToDom(false); }
+  if (document.body) applySkinToDom(true);
+  document.addEventListener('DOMContentLoaded', () => {
+    renderSkinGrid(); applySkinToDom(true);
+    const b = document.getElementById('btnSkin'); if (b) b.addEventListener('click', openSkinModal);
+    const c = document.getElementById('btnCloseSkinModal'); if (c) c.addEventListener('click', closeSkinModal);
+    const m = document.getElementById('skinModal'); if (m) m.addEventListener('click', (e) => { if (e.target === m) closeSkinModal(); });
+    const g = document.getElementById('skinGrid'); if (g) g.addEventListener('click', (e) => { const x = e.target.closest('.skin-opt-btn'); if (x && x.dataset.skin) setSkin(x.dataset.skin); });
+    const sr = document.getElementById('skinSeasonRow'); if (sr) sr.addEventListener('click', (e) => { const x = e.target.closest('.skin-sea-btn'); if (x && x.dataset.season) setSeason(x.dataset.season); });
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSkinModal(); });
+  window.addEventListener('app:logout', closeSkinModal);
+  Object.defineProperty(window, 'AppSkin', { value: Object.freeze({ getSkin: () => curSkin, setSkin, setSeason, open: openSkinModal, close: closeSkinModal }), writable: false, configurable: false });
+})();

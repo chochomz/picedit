@@ -12,7 +12,7 @@
    * ========================================================================= */
   const SHARE_CONFIG = {
     KAKAO_JS_KEY: '',         // <-- 여기에 카카오 JavaScript API Key 입력
-    TITLE: 'Pic-edit',        // <-- 공유 제목 (필요 시 수정)
+    TITLE: 'PicBox',        // <-- 공유 제목 (필요 시 수정)
     DESCRIPTION: '',          // <-- 공유 문구 (빈칸: 원하시는 문구 입력)
     IMAGE_FILE: 'kconv_logo.png'
   };
@@ -21,7 +21,9 @@
   const _k = [0x37, 0xce, 0x51, 0xaa];
   const _p = [0x6a3f, 0x650f, 0xd4bc, 0xd182, 0xb792];
   let _ok = false, _deferredPrompt = null;
+  const _LOCK_KEY = 'picbox_gate_lock';
   let _failCount = 0, _lockUntil = 0;
+  try { _lockUntil = Number(sessionStorage.getItem(_LOCK_KEY)) || 0; } catch (_) {}
   let _kakaoReady = null;
 
   function _chk(s) {
@@ -219,7 +221,8 @@
       if (input.value.length === 4) {
         if (_chk(input.value)) {
           _ok = true;
-          _failCount = 0;
+          _failCount = 0; _lockUntil = 0;
+          try { sessionStorage.removeItem(_LOCK_KEY); } catch (_) {}
           ws.classList.remove('locked');
           ws.removeAttribute('inert');
           wrap.classList.add('unlocked');
@@ -230,6 +233,7 @@
           input.value = '';
           if (_failCount >= 5) {
             _lockUntil = Date.now() + 15000;
+            try { sessionStorage.setItem(_LOCK_KEY, String(_lockUntil)); } catch (_) {}
             _failCount = 0;
             showToast('코드 5회 오류 · 15초간 입력 잠금');
           } else {
@@ -284,7 +288,7 @@
       btnShare.addEventListener('click', async () => {
         const pageUrl = location.href.split('#')[0];
         const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE, location.href).href;
-        const shareTitle = SHARE_CONFIG.TITLE || 'Pic-edit';
+        const shareTitle = SHARE_CONFIG.TITLE || 'PicBox';
         const shareDesc = SHARE_CONFIG.DESCRIPTION || '';
 
         // 1순위: 개발자가 KAKAO_JS_KEY를 설정한 경우 카카오 공유 실행

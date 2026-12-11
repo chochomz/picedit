@@ -248,16 +248,13 @@ window.ImageConverter = (function () {
   }
 
   async function toRasterBlob(canvas, fmt, dpi, maxKb) {
-    if (fmt === 'png') return await injectPngDpi(await canvasToBlob(canvas, 'image/png'), dpi);
+    if (fmt === 'png') { const pngBlob = await canvasToBlob(canvas, 'image/png'); if (!pngBlob) throw new Error('BLOB_ENCODE_FAILED'); return await injectPngDpi(pngBlob, dpi); }
     const maxBytes = maxKb > 0 ? maxKb * 1024 : 0;
-    let blob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+    let blob = await canvasToBlob(canvas, 'image/jpeg', 0.92); if (!blob) throw new Error('BLOB_ENCODE_FAILED');
     if (maxBytes && blob.size > maxBytes) {
       let lo = 0.08, hi = 0.92, best = null;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2, b = await canvasToBlob(canvas, 'image/jpeg', mid);
-        if (b.size <= maxBytes) { best = b; lo = mid; } else hi = mid;
-      }
-      blob = best || (await canvasToBlob(canvas, 'image/jpeg', 0.08));
+      for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2, b = await canvasToBlob(canvas, 'image/jpeg', mid); if (b && b.size <= maxBytes) { best = b; lo = mid; } else hi = mid; }
+      blob = best || (await canvasToBlob(canvas, 'image/jpeg', 0.08)) || blob;
     }
     return await injectJpegDpi(blob, dpi);
   }

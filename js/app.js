@@ -1,5 +1,5 @@
 (function () {
-  window.__PICEDIT_VER = '1.4.0';
+  window.__PICEDIT_VER = '1.5.0'; window.__PICBOX_VER = '1.5.0';
 
   const FONT_GROUPS = [
     {
@@ -21,7 +21,7 @@
         { name: 'Playfair Display', fam: "'Playfair Display', serif", sample: 'Classic Editorial Style' },
         { name: 'Montserrat', fam: "'Montserrat', sans-serif", sample: 'BOLD GEOMETRIC TITLE' },
         { name: 'Pacifico', fam: "'Pacifico', cursive", sample: 'Sweet Memories Forever' },
-        { name: 'JetBrains Mono', fam: "'JetBrains Mono', monospace", sample: 'PIC-EDIT 2025.01' },
+        { name: 'JetBrains Mono', fam: "'JetBrains Mono', monospace", sample: 'PICBOX 2025.01' },
         { name: 'Dancing Script', fam: "'Dancing Script', cursive", sample: 'Handwritten Lovely Day' },
         { name: 'Oswald', fam: "'Oswald', sans-serif", sample: 'STRONG IMPACT HEADER' }
       ]
@@ -781,7 +781,7 @@
 
   function makeFileName(index, total, optsOverride) {
     const ph = state.photos[index] || state.photos[0], opts = optsOverride || getPhotoOpts(ph), p = getPreset(), dims = getTargetDims(ph, opts);
-    const clean = p.name.replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'picedit';
+    const clean = p.name.replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'picbox';
     return `${clean}_${dims.w}x${dims.h}_${opts.dpi}dpi${total > 1 ? `_${index + 1}` : ''}.${opts.fmt}`;
   }
 
@@ -1022,11 +1022,33 @@
     on('ovShapeFill', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.fill = !!e.target.checked; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fill: state.ovStyle.fill }, true); });
     on('ovStrokeSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 3; state.ovStyle.strokeWidth = v; if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${v}px`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ strokeWidth: v }, false); });
 
+    const bindPlainPaste = (edEl, onDone) => {
+      if (!edEl) return;
+      edEl.addEventListener('paste', (ev) => {
+        ev.preventDefault();
+        const plain = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
+        if (!plain) return;
+        const clean = plain.replace(/\r\n?/g, '\n');
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && edEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+          const rng = sel.getRangeAt(0); rng.deleteContents();
+          const frag = document.createDocumentFragment(); let lastN = null;
+          clean.split('\n').forEach((pt, idx) => {
+            if (idx > 0) { const br = document.createElement('br'); frag.appendChild(br); lastN = br; }
+            if (pt.length > 0) { const tn = document.createTextNode(pt); frag.appendChild(tn); lastN = tn; }
+          });
+          rng.insertNode(frag);
+          if (lastN) { const nr = document.createRange(); nr.setStartAfter(lastN); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); }
+        } else { edEl.appendChild(document.createTextNode(clean)); }
+        if (typeof onDone === 'function') onDone();
+      });
+    };
     const richEd = $('ovRichEditor');
     if (richEd) {
       richEd.addEventListener('compositionstart', () => { isComposing = true; });
       richEd.addEventListener('compositionend', () => { isComposing = false; const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.length) window.OverlayEditor.updateSelected({ runs }, false); } });
       richEd.addEventListener('input', () => { if (syncingOvUI || isComposing || !window.OverlayEditor) return; const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
+      bindPlainPaste(richEd, () => { const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
     }
 
     on('btnOvAddText', 'click', () => {
@@ -1043,6 +1065,7 @@
       inEd.addEventListener('compositionstart', () => { isComposing = true; });
       inEd.addEventListener('compositionend', () => { isComposing = false; commitInlineEditToItem(); });
       inEd.addEventListener('input', () => { if (!isComposing) commitInlineEditToItem(); });
+      bindPlainPaste(inEd, () => commitInlineEditToItem());
     }
     on('btnInlineDone', 'click', () => closeInlineEdit(true));
     on('btnInlineDec', 'click', () => { if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return; commitInlineEditToItem(); const box = window.OverlayEditor.scaleItem(state.inlineEditId, 0.9); if (box) positionInlineBox(box); });
@@ -1159,6 +1182,7 @@
       } catch (err) {
         toast(err && err.message === 'ULTRA_RES_BLOCKED' ? '초고해상도 차단으로 저장 취소' : '저장·공유 중 오류 발생');
       } finally {
+        if (state.lastResult) state.lastResult.files = null;
         enforceMobileLimits(true);
       }
     });
