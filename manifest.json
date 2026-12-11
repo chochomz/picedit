@@ -2,21 +2,21 @@
   "name": "PicBox 사진 변환기",
   "short_name": "PicBox",
   "description": "증명·여권·인물·사물·풍경 정밀 크롭 및 도형·문자 편집 변환기",
-  "start_url": "./index.html",
+  "start_url": "./index.html?open=app",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#1d4ed8",
+  "theme_color": "#d4e6ca",
   "icons": [
     {
-      "src": "./conv_logo.png",
+      "src": "./picbox_logo.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./conv_logo.png",
+      "src": "./picbox_logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
