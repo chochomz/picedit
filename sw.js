@@ -1,9 +1,9 @@
-const CACHE_NAME = 'photo-conv-v1.4.0';
+const CACHE_NAME = 'photo-conv-v1.5.0';
 const ASSETS = [
-  './', './index.html', './manifest.json', './icon.svg',
-  './conv_logo.png', './kconv_logo.png', './og_share.png',
-  './css/app.css',
-  './js/gate.js', './js/presets.js', './js/gif-encoder.js',
+  './', './index.html', './manifest.json',
+  './conv_logo.png', './kconv_logo.png',
+  './css/app.css', './css/skins.css',
+  './js/gate.js', './js/skin.js', './js/presets.js', './js/gif-encoder.js',
   './js/crop-snap.js', './js/overlay-editor.js',
   './js/converter.js', './js/app.js',
   './lib/jspdf.umd.min.js', './lib/fflate.min.js'

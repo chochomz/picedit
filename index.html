@@ -3,30 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Pic-edit" />
+  <meta name="apple-mobile-web-app-title" content="PicBox" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://t1.kakaocdn.net; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://*.kakao.com https://*.kakaocdn.net; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Pic-edit" />
-  <meta property="og:title" content="Pic-edit 사진 변환기" />
+  <meta property="og:site_name" content="PicBox" />
+  <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.4.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.5.0" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.4.0" />
-  <title>Pic-edit · 사진 변환기</title>
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kconv_logo.png?v=1.5.0" />
+  <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./conv_logo.png" />
   <link rel="shortcut icon" type="image/png" href="./conv_logo.png" />
   <link rel="apple-touch-icon" href="./conv_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./conv_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.4.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.5.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.5.0" />
 </head>
 <body data-skin="pastel">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -39,7 +40,7 @@
   <div id="installModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
     <div class="modal-card">
       <div class="modal-icon-box">
-        <img src="./conv_logo.png" alt="Pic-edit 아이콘" class="modal-icon-img" />
+        <img src="./conv_logo.png" alt="PicBox 아이콘" class="modal-icon-img" />
       </div>
       <h3 id="installModalTitle" class="modal-title">홈 화면에 아이콘 추가</h3>
       <p id="installModalDesc" class="modal-desc"></p>
@@ -57,8 +58,26 @@
     </div>
   </div>
 
+  <div id="skinModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="skinModalTitle">
+    <div class="modal-card skin-modal-card">
+      <div class="font-modal-head">
+        <h3 id="skinModalTitle" class="modal-title">사진관 테마 선택 (10선)</h3>
+        <button type="button" id="btnCloseSkinModal" class="mini-pill">닫기</button>
+      </div>
+      <div id="skinSeasonRow" class="skin-season-row hidden" role="group" aria-label="계절 테마 선택">
+        <span class="skin-season-lbl">계절</span>
+        <button type="button" class="skin-sea-btn active" data-season="auto">자동</button>
+        <button type="button" class="skin-sea-btn" data-season="spring">봄</button>
+        <button type="button" class="skin-sea-btn" data-season="summer">여름</button>
+        <button type="button" class="skin-sea-btn" data-season="autumn">가을</button>
+        <button type="button" class="skin-sea-btn" data-season="winter">겨울</button>
+      </div>
+      <div id="skinGrid" class="skin-grid"></div>
+    </div>
+  </div>
+
   <header class="top-bar" id="topBar">
-    <div class="brand-title">Pic-edit</div>
+    <div class="brand-title">PicBox</div>
     <div class="code-wrap" id="codeWrap">
       <input type="password" id="gateInput" class="code-input" inputmode="decimal" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="코드4자리" aria-label="접속코드" />
     </div>
@@ -79,6 +98,12 @@
         </span>
         <span class="q-icon-lbl">링크공유</span>
       </button>
+      <button type="button" id="btnSkin" class="quick-icon-btn skin-btn" aria-label="사진관 테마 선택">
+        <span id="skinBtnIcon" class="q-icon-wrap q-skin-wrap" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 18.5h9.5a3.5 3.5 0 0 0 .6-6.9A4.8 4.8 0 0 0 8.5 10.8 3.2 3.2 0 0 0 7.5 18.5z"/><path d="M5.2 6.2v3M3.7 7.7h3M18.2 4.5v3.6M16.4 6.3h3.6"/></svg>
+        </span>
+        <span id="skinBtnLbl" class="q-icon-lbl">테마</span>
+      </button>
       <button type="button" id="btnLogout" class="quick-icon-btn logout-btn">
         <span class="q-icon-wrap q-logout-wrap" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -95,8 +120,9 @@
       <div class="col-left">
         <section class="card acc-card" data-step="1">
           <div class="card-head acc-head" data-acc="1" role="button" tabindex="0" aria-expanded="false">
-            <span class="step-num">1</span>
+            <span class="step-num">01</span>
             <span class="card-title">용도·규격 선택</span>
+            <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tint-fill" x="2.5" y="5.5" width="19" height="13" rx="1.8"/><path d="M6.5 5.5v3M10.5 5.5v2.2M14.5 5.5v2.2M18 5.5v3"/><path class="m-ruler" d="M12 10.5v5.5M10.2 13.2h3.6"/></svg></span>
             <span class="acc-arrow" aria-hidden="true">▾</span>
             <span id="presetBadge" class="badge">413×531</span>
           </div>
@@ -229,8 +255,9 @@
 
         <section class="card acc-card" data-step="2">
           <div class="card-head acc-head" data-acc="2" role="button" tabindex="0" aria-expanded="false">
-            <span class="step-num">2</span>
+            <span class="step-num">02</span>
             <span class="card-title">사진선택/불러오기</span>
+            <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tint-fill" x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M5 7.3h.8M8.3 7.3h.8M11.6 7.3h.8M14.9 7.3h.8M18.2 7.3h.8M5 16.7h.8M8.3 16.7h.8M11.6 16.7h.8M14.9 16.7h.8M18.2 16.7h.8"/><g class="m-film"><rect x="5.2" y="9.4" width="5.5" height="5.2" rx="0.6"/><rect x="13.3" y="9.4" width="5.5" height="5.2" rx="0.6"/></g></svg></span>
             <span class="acc-arrow" aria-hidden="true">▾</span>
             <span id="photoCount" class="badge">0 / 30장</span>
           </div>
@@ -261,8 +288,9 @@
       <div class="col-right">
         <section class="card acc-card no-head-line" data-step="3">
           <div class="card-head acc-head" data-acc="3" role="button" tabindex="0" aria-expanded="false">
-            <span class="step-num">3</span>
+            <span class="step-num">03</span>
             <span class="card-title">정밀 조정하기</span>
+            <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7h17M3.5 12h17M3.5 17h17"/><circle class="tint-fill m-k1" cx="9" cy="7" r="2.1"/><circle class="tint-fill m-k2" cx="15.5" cy="12" r="2.1"/><circle class="tint-fill m-k3" cx="11" cy="17" r="2.1"/></svg></span>
             <span class="acc-arrow" aria-hidden="true">▾</span>
           </div>
           <div class="acc-body">
@@ -301,8 +329,9 @@
 
         <section class="card acc-card no-head-line" data-step="4">
           <div class="card-head acc-head" data-acc="4" role="button" tabindex="0" aria-expanded="false">
-            <span class="step-num">4</span>
+            <span class="step-num">04</span>
             <span class="card-title">사진 꾸미기</span>
+            <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h14" opacity="0.45"/><g class="m-pen"><path class="tint-fill" d="M15.8 3.6l3.8 3.8L9 18l-4.6 1 1-4.6L15.8 3.6z"/><path d="M13.5 5.9l3.8 3.8"/></g></svg></span>
             <span class="acc-arrow" aria-hidden="true">▾</span>
           </div>
           <div class="acc-body">
@@ -434,8 +463,9 @@
 
         <section class="card" data-step="5">
           <div class="card-head">
-            <span class="step-num">5</span>
+            <span class="step-num">05</span>
             <span class="card-title">미리보기·저장하기</span>
+            <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="m-frame"><rect class="tint-fill" x="3.5" y="3.8" width="17" height="12.5" rx="1.4"/><rect x="6" y="6.1" width="12" height="8" rx="0.4"/><circle class="m-sun" cx="8.8" cy="8.5" r="0.9"/><path d="M6.4 13.6l3.1-3.1 2.3 2 2-2.1 3.8 3.2"/></g><path d="M9.5 19.6h5"/></svg></span>
             <span id="statusText" class="status-txt">대기</span>
           </div>
           <div class="preview-box">
@@ -461,12 +491,13 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.4.0"></script>
-  <script src="./js/presets.js?v=1.4.0"></script>
-  <script src="./js/gif-encoder.js?v=1.4.0"></script>
-  <script src="./js/crop-snap.js?v=1.4.0"></script>
-  <script src="./js/overlay-editor.js?v=1.4.0"></script>
-  <script src="./js/converter.js?v=1.4.0"></script>
-  <script src="./js/app.js?v=1.4.0"></script>
+  <script src="./js/gate.js?v=1.5.0"></script>
+  <script src="./js/skin.js?v=1.5.0"></script>
+  <script src="./js/presets.js?v=1.5.0"></script>
+  <script src="./js/gif-encoder.js?v=1.5.0"></script>
+  <script src="./js/crop-snap.js?v=1.5.0"></script>
+  <script src="./js/overlay-editor.js?v=1.5.0"></script>
+  <script src="./js/converter.js?v=1.5.0"></script>
+  <script src="./js/app.js?v=1.5.0"></script>
 </body>
 </html>
