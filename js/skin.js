@@ -16,17 +16,47 @@
   const ALLOWED_SEASONS = new Set(['auto', 'spring', 'summer', 'autumn', 'winter']);
   const SEASON_META = { spring: '#d4e6ca', summer: '#cde5e2', autumn: '#ead4c0', winter: '#d5e2f0' };
   const SEASON_NAMES = { auto: '자동', spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
-  const readS = (k, fb) => { try { return (window.localStorage && window.localStorage.getItem(k)) || fb; } catch (_) { return fb; } };
-  const writeS = (k, v) => { try { if (window.localStorage) window.localStorage.setItem(k, v); } catch (_) {} };
+
+  function readCookie(name) {
+    try {
+      const parts = (document.cookie || '').split(';');
+      const pre = name + '=';
+      for (let i = 0; i < parts.length; i++) {
+        const s = parts[i].trim();
+        if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length));
+      }
+    } catch (_) {}
+    return '';
+  }
+  function writeCookie(name, val) {
+    try {
+      const sec = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = name + '=' + encodeURIComponent(val) + '; path=/; max-age=31536000; SameSite=Lax' + sec;
+    } catch (_) {}
+  }
+  function readPref(k, fb) {
+    const ck = readCookie(k);
+    if (ck) return ck;
+    try { const ls = window.localStorage && window.localStorage.getItem(k); if (ls) return ls; } catch (_) {}
+    return fb;
+  }
+  function writePref(k, v) {
+    writeCookie(k, v);
+    try { if (window.localStorage) window.localStorage.setItem(k, v); } catch (_) {}
+  }
+
   const detectSeason = () => { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); };
   function buildSvg(shapes) {
     const svg = document.createElementNS(SVG_NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < shapes.length; i++) { const [tag, attrs] = shapes[i], el = document.createElementNS(SVG_NS, tag); Object.keys(attrs).forEach((k) => el.setAttribute(k, String(attrs[k]))); svg.appendChild(el); }
     return svg;
   }
-  let curSkin = readS(STORE_SKIN, 'pastel'); if (!ALLOWED_SKINS.has(curSkin)) curSkin = 'pastel';
-  let curSeason = readS(STORE_SEASON, 'auto'); if (!ALLOWED_SEASONS.has(curSeason)) curSeason = 'auto';
-  const getThemeObj = (id) => THEMES.find((t) => t.id === id) || THEMES[4];
+
+  /* 쿠키가 없으면 6. 네이처·계절(현재 월 자동) 적용 */
+  let curSkin = readPref(STORE_SKIN, 'season'); if (!ALLOWED_SKINS.has(curSkin)) curSkin = 'season';
+  let curSeason = readPref(STORE_SEASON, 'auto'); if (!ALLOWED_SEASONS.has(curSeason)) curSeason = 'auto';
+  const getThemeObj = (id) => THEMES.find((t) => t.id === id) || THEMES[5];
+
   function applySkinToDom(silent) {
     const body = document.body; if (!body) return;
     const th = getThemeObj(curSkin); body.dataset.skin = th.id;
@@ -52,8 +82,8 @@
   }
   function openSkinModal() { if (window.AppGate && typeof window.AppGate.isUnlocked === 'function' && !window.AppGate.isUnlocked()) return; const m = document.getElementById('skinModal'); if (!m) return; renderSkinGrid(); applySkinToDom(true); m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
   function closeSkinModal() { const m = document.getElementById('skinModal'); if (!m) return; m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); }
-  function setSkin(id) { if (!ALLOWED_SKINS.has(id)) return; curSkin = id; writeS(STORE_SKIN, curSkin); applySkinToDom(false); }
-  function setSeason(sea) { if (!ALLOWED_SEASONS.has(sea)) return; curSeason = sea; writeS(STORE_SEASON, curSeason); applySkinToDom(false); }
+  function setSkin(id) { if (!ALLOWED_SKINS.has(id)) return; curSkin = id; writePref(STORE_SKIN, curSkin); applySkinToDom(false); }
+  function setSeason(sea) { if (!ALLOWED_SEASONS.has(sea)) return; curSeason = sea; writePref(STORE_SEASON, curSeason); applySkinToDom(false); }
   if (document.body) applySkinToDom(true);
   document.addEventListener('DOMContentLoaded', () => {
     renderSkinGrid(); applySkinToDom(true);

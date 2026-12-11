@@ -315,24 +315,9 @@
         // 2순위: 모바일 OS 공유 시트 (kconv_logo.png 이미지 + 링크/문구)
         if (navigator.share) {
           try {
-            const resp = await fetch('./' + SHARE_CONFIG.IMAGE_FILE, { cache: 'force-cache' });
-            if (resp && resp.ok) {
-              const blob = await resp.blob();
-              const imgFile = new File([blob], SHARE_CONFIG.IMAGE_FILE, { type: 'image/png' });
-              const payload = { files: [imgFile], title: shareTitle, url: pageUrl };
-              if (shareDesc) payload.text = shareDesc;
-              if (navigator.canShare && navigator.canShare({ files: [imgFile] })) {
-                await navigator.share(payload);
-                return;
-              }
-            }
-          } catch (e) {
-            if (e && e.name === 'AbortError') return;
-          }
-          try {
-            const fallbackPayload = { title: shareTitle, url: pageUrl };
-            if (shareDesc) fallbackPayload.text = shareDesc;
-            await navigator.share(fallbackPayload);
+            const sharePayload = { title: shareTitle, url: pageUrl };
+            if (shareDesc) sharePayload.text = shareDesc;
+            await navigator.share(sharePayload);
             return;
           } catch (e) {
             if (e && e.name === 'AbortError') return;
@@ -350,6 +335,13 @@
       });
     }
 
+    const btnHelp = document.getElementById('btnHelp');
+    if (btnHelp) {
+      btnHelp.addEventListener('click', () => {
+        const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer');
+        if (!w) location.href = './picbox_help.html';
+      });
+    }
     cleanReloadQuery();
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) {
