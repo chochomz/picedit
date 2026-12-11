@@ -306,6 +306,7 @@
       _ok = true; _failCount = 0; writeLockUntil(0);
       if (ws) { ws.classList.remove('locked'); ws.removeAttribute('inert'); }
       if (wrap) wrap.classList.add('unlocked');
+      document.body.classList.remove('login-kb-open');
       document.body.classList.add('unlocked');
       if (input) { input.blur(); input.disabled = true; if (!hasEmojiUI) { input.type = 'text'; input.value = 'OK'; } else { input.value = ''; } }
     }
@@ -342,7 +343,8 @@
       if (slotsWrap) slotsWrap.addEventListener('click', focusInput);
       const loginCard = document.getElementById('loginCard');
       if (loginCard) loginCard.addEventListener('click', focusInput);
-      input.addEventListener('focus', renderSlots);
+      input.addEventListener('focus', () => { if (!_ok && !_blocked) document.body.classList.add('login-kb-open'); renderSlots(); });
+      input.addEventListener('blur', () => { document.body.classList.remove('login-kb-open'); });
 
       input.addEventListener('keydown', (e) => {
         if (_ok || _blocked) return;
@@ -456,7 +458,19 @@
         u.searchParams.delete('_r');
         u.searchParams.set('open', 'pb');
         const pageUrl = u.toString();
-        const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE, location.href).href;
+        const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=1.7.4', location.href).href;
+        const imgDim = await new Promise((resolve) => {
+          const im = new Image();
+          const tm = setTimeout(() => resolve({ w: 800, h: 800 }), 1200);
+          im.onload = () => {
+            clearTimeout(tm);
+            const nw = im.naturalWidth || 800, nh = im.naturalHeight || 800;
+            const ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh)));
+            resolve({ w: 800, h: Math.round(800 / ratio) });
+          };
+          im.onerror = () => { clearTimeout(tm); resolve({ w: 800, h: 800 }); };
+          im.src = imgAbsUrl;
+        });
         const shareTitle = SHARE_CONFIG.TITLE || 'PicBox';
         const shareDesc = SHARE_CONFIG.DESCRIPTION || '';
         const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim();
@@ -466,7 +480,7 @@
             try {
               window.Kakao.Share.sendDefault({
                 objectType: 'feed',
-                content: { title: shareTitle, description: shareDesc, imageUrl: imgAbsUrl, link: { mobileWebUrl: pageUrl, webUrl: pageUrl } },
+                content: { title: shareTitle, description: shareDesc, imageUrl: imgAbsUrl, imageWidth: imgDim.w, imageHeight: imgDim.h, link: { mobileWebUrl: pageUrl, webUrl: pageUrl } },
                 buttons: [{ title: '바로 열기', link: { mobileWebUrl: pageUrl, webUrl: pageUrl } }]
               });
               return;
