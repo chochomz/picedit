@@ -1,21 +1,71 @@
-/* PicBox v1.5.0 · 사진관 테마 10선 + 길쭉둥근 번호캡슐 + 모션 틴트 아이콘 */
+/* =========================================================================
+ * PicBox v1.6.0 · 사진관 테마 10선 + 모션 틴트 아이콘 + 자동확대방지 + 필터UI
+ * 기존 css/app.css 100% 보존 · 외부 이미지 0KB · CSP 100% 준수
+ * ========================================================================= */
+
+/* === 0. 모바일 초기 화면 맞춤 & 입력창 터치 자동확대 완전 제거 (핀치확대 유지) === */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; max-width: 100vw; }
+@media (max-width: 879px), (pointer: coarse) {
+  .code-input, .num-in, .ov-rich-ed, .ov-inline-ed { font-size: 16px !important; }
+  .code-input { width: 102px; height: 34px; letter-spacing: 2px; }
+  .code-input::placeholder { font-size: 12px; letter-spacing: 0; }
+  .num-in { width: 54px; height: 28px; padding: 0 2px; }
+  .ov-rich-ed { line-height: 1.38; }
+}
+
+/* === 1. 공통 타이틀 프레임 (01~05 길쭉둥근 캡슐 + 움직이는 아이콘 + 5번 아코디언) === */
 .card[data-step] .card-head { position: relative; gap: 6px; }
-.card[data-step] .step-num { flex: 0 0 auto; min-width: 34px; height: 22px; padding: 0 8px; border-radius: 999px; letter-spacing: 0.6px; line-height: 1; font-family: var(--pb-num-font, "Montserrat", -apple-system, sans-serif); font-size: 12px; font-weight: 700; }
-.card[data-step] .card-title { font-family: var(--pb-title-font, inherit); letter-spacing: var(--pb-title-ls, -0.3px); }
-.card[data-step] .acc-arrow { left: auto; right: 10px; top: 50%; transform: translateY(-50%); font-size: 15px; opacity: 0.72; }
+.card[data-step] .step-num {
+  flex: 0 0 auto; min-width: 34px; height: 22px; padding: 0 8px;
+  border-radius: 999px; letter-spacing: 0.6px; line-height: 1;
+  font-family: var(--pb-num-font, "Montserrat", -apple-system, sans-serif);
+  font-size: 12px; font-weight: 700;
+}
+.card[data-step] .card-title {
+  font-family: var(--pb-title-font, inherit);
+  letter-spacing: var(--pb-title-ls, -0.3px);
+}
+.card[data-step] .acc-arrow {
+  left: auto; right: 10px; top: 50%;
+  transform: translateY(-50%); font-size: 15px; opacity: 0.72;
+}
 .card[data-step].acc-card.open .acc-arrow { transform: translateY(-50%) rotate(180deg); }
-.card[data-step].acc-card .badge { margin-right: 18px; }
-.step-ico { width: 18px; height: 18px; flex: 0 0 18px; display: inline-flex; align-items: center; justify-content: center; color: var(--pb-ico-tint, currentColor); opacity: var(--pb-ico-op, 0.52); pointer-events: none; }
-.step-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.card[data-step].acc-card .badge,
+.card[data-step="5"].acc-card .status-txt { margin-right: 18px; }
+.card[data-step="5"] .acc-arrow { color: var(--s5-acc, var(--pb-sub)); }
+
+/* 단계별 5종 움직이는 연한 틴트 아이콘 (문자보다 살짝 큰 18px) */
+.step-ico {
+  width: 18px; height: 18px; flex: 0 0 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--pb-ico-tint, currentColor);
+  opacity: var(--pb-ico-op, 0.52);
+  pointer-events: none;
+}
+.step-ico svg {
+  width: 100%; height: 100%; fill: none; stroke: currentColor;
+  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; overflow: visible;
+}
 .step-ico .tint-fill { fill: currentColor; fill-opacity: 0.11; }
 body[data-skin="pastel"] .card[data-step="1"] .step-ico { color: var(--s1-acc); opacity: 0.50; }
 body[data-skin="pastel"] .card[data-step="2"] .step-ico { color: var(--s2-acc); opacity: 0.50; }
 body[data-skin="pastel"] .card[data-step="3"] .step-ico { color: var(--s3-acc); opacity: 0.50; }
 body[data-skin="pastel"] .card[data-step="4"] .step-ico { color: var(--s4-acc); opacity: 0.50; }
 body[data-skin="pastel"] .card[data-step="5"] .step-ico { color: var(--s5-acc); opacity: 0.52; }
-.card[data-step="1"] .card-head::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 7px); opacity: 0.15; pointer-events: none; }
-.card[data-step="2"] .card-head::before { content: ""; position: absolute; left: 10px; right: 10px; top: 2px; height: 2px; background-image: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 9px); opacity: 0.15; pointer-events: none; }
+
+.card[data-step="1"] .card-head::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
+  background-image: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 7px);
+  opacity: 0.15; pointer-events: none;
+}
+.card[data-step="2"] .card-head::before {
+  content: ""; position: absolute; left: 10px; right: 10px; top: 2px; height: 2px;
+  background-image: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 9px);
+  opacity: 0.15; pointer-events: none;
+}
 .card[data-step="4"].open .card-head { border-bottom-style: double !important; border-bottom-width: 3px; }
+
 @keyframes pbRuler { 0%, 100% { transform: translateX(-1.8px); } 50% { transform: translateX(1.8px); } }
 @keyframes pbFilm  { 0%, 100% { transform: translateX(-1px); }   50% { transform: translateX(1px); } }
 @keyframes pbKnob1 { 0%, 100% { transform: translateX(0); }      50% { transform: translateX(2.8px); } }
@@ -33,16 +83,64 @@ body[data-skin="pastel"] .card[data-step="5"] .step-ico { color: var(--s5-acc); 
 .step-ico .m-frame { animation: pbFrame 4.0s ease-in-out infinite; }
 .step-ico .m-sun   { animation: pbSun   3.0s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .step-ico * { animation: none !important; } }
-.q-skin-wrap { color: var(--pb-acc, var(--blue)); }
-.q-skin-wrap svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.quick-icon-btn.skin-btn { border-color: var(--pb-acc-bd, var(--line)); }
+
+/* === 2. 상단 퀵바 (5버튼 한 줄 맞춤: 홈추가·링크공유·테마·도움말·logout) === */
+.quick-icon-bar { gap: 4px; flex-wrap: nowrap; }
+.q-skin-wrap, .q-help-wrap { color: var(--pb-acc-hi, var(--blue)); }
+.q-skin-wrap svg, .q-help-wrap svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.quick-icon-btn.skin-btn, .quick-icon-btn.help-btn { border-color: var(--pb-acc-bd, var(--line)); }
+
+/* === 3. 4번 사진 꾸미기 · 4탭 · 필터 UI · 팔레트 축소(왼쪽 흰색 원 잘림 0%) === */
+.ov-tab-bar.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.ov-common-bar { gap: 6px; }
+.ov-palette { padding: 3px 5px; gap: 3px; justify-content: space-between; overflow: visible; }
+.ov-swatch { width: 16px; height: 16px; flex: 0 0 16px; border-width: 1.5px; }
+.ov-swatch.active { transform: scale(1.14); }
+.ov-picker-wrap { width: 20px; height: 16px; flex: 0 0 20px; }
+.ov-picker-plus { font-size: 13px; }
+
+.flt-sub-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.flt-sub-btn {
+  height: 25px; padding: 0 4px; border: 1px solid var(--s4-bd, var(--line)); border-radius: 6px;
+  background: #fff; color: var(--sub); font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.flt-sub-btn.active { background: var(--s4-acc, #0f766e); border-color: var(--s4-acc, #0f766e); color: #fff; }
+.flt-pane { display: flex; flex-direction: column; gap: 6px; }
+.flt-grid { display: grid; gap: 4px; }
+.flt-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.flt-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.flt-btn {
+  height: 28px; padding: 0 3px; border: 1px solid var(--s4-bd, var(--line)); border-radius: 6px;
+  background: #fff; color: #334155; font-size: 11px; font-weight: 700; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.flt-btn.active { background: var(--s4-acc, #0f766e); border-color: var(--s4-acc, #0f766e); color: #fff; }
+.flt-dir-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.flt-mini {
+  flex: 1; height: 24px; padding: 0 4px; border: 1px solid var(--s4-bd, var(--line)); border-radius: 999px;
+  background: #fff; color: var(--sub); font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
+.flt-mini.active { background: var(--s4-acc, #0f766e); border-color: var(--s4-acc, #0f766e); color: #fff; }
+.flt-lbl-w { width: 38px; flex: 0 0 38px; }
+
+/* === 4. 사진관 테마 선택 모달 (#skinModal) === */
 .skin-modal-card { max-width: 368px; padding: 12px; text-align: left; max-height: 84vh; display: flex; flex-direction: column; }
-.skin-season-row { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; padding: 5px 6px; border-radius: 7px; background: #f1f5f9; border: 1px solid #e2e8f0; }
+.skin-season-row {
+  display: flex; align-items: center; gap: 4px; margin-bottom: 8px;
+  padding: 5px 6px; border-radius: 7px; background: #f1f5f9; border: 1px solid #e2e8f0;
+}
 .skin-season-lbl { font-size: 11px; font-weight: 800; color: #475569; margin-right: 2px; }
-.skin-sea-btn { flex: 1; height: 24px; padding: 0 4px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.skin-sea-btn {
+  flex: 1; height: 24px; padding: 0 4px; border: 1px solid #cbd5e1; border-radius: 999px;
+  background: #fff; color: #334155; font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
 .skin-sea-btn.active { background: #4c8c2b; border-color: #4c8c2b; color: #fff; }
 .skin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; overflow-y: auto; max-height: 60vh; padding: 1px; }
-.skin-opt-btn { display: flex; align-items: center; gap: 7px; padding: 8px; border: 1.5px solid #e2e8f0; border-radius: 9px; background: #fff; color: #1e293b; cursor: pointer; text-align: left; min-width: 0; transition: border-color .15s, background .15s; }
+.skin-opt-btn {
+  display: flex; align-items: center; gap: 7px; padding: 8px;
+  border: 1.5px solid #e2e8f0; border-radius: 9px; background: #fff; color: #1e293b;
+  cursor: pointer; text-align: left; min-width: 0; transition: border-color .15s, background .15s;
+}
 .skin-opt-btn.active { border-color: #18181b; background: #f8fafc; box-shadow: 0 0 0 1px #18181b; }
 .skin-opt-ico { width: 22px; height: 22px; flex: 0 0 22px; color: #27272a; opacity: 0.78; display: inline-flex; align-items: center; justify-content: center; }
 .skin-opt-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -51,7 +149,18 @@ body[data-skin="pastel"] .card[data-step="5"] .step-ico { color: var(--s5-acc); 
 .skin-opt-sub { font-size: 9.5px; font-weight: 600; color: #64748b; }
 .skin-opt-dots { display: inline-flex; gap: 3px; margin-top: 2px; }
 .skin-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); }
-body[data-skin]:not([data-skin="pastel"]) { background: var(--pb-bg); color: var(--pb-txt); --bg: var(--pb-bg); --card: var(--pb-card); --line: var(--pb-bd); --text: var(--pb-txt); --sub: var(--pb-sub); --blue: var(--pb-acc); --blue-lt: var(--pb-acc-soft); --s1-bg: var(--pb-card); --s1-head: var(--pb-head); --s1-bd: var(--pb-bd); --s1-acc: var(--pb-acc); --s2-bg: var(--pb-card); --s2-head: var(--pb-head); --s2-bd: var(--pb-bd); --s2-acc: var(--pb-acc); --s3-bg: var(--pb-card); --s3-head: var(--pb-head); --s3-bd: var(--pb-bd); --s3-acc: var(--pb-acc); --s4-bg: var(--pb-card); --s4-head: var(--pb-head); --s4-bd: var(--pb-bd); --s4-acc: var(--pb-acc); --s5-bg: var(--pb-card); --s5-head: var(--pb-head); --s5-bd: var(--pb-bd); --s5-acc: var(--pb-acc); }
+
+/* === 5. 사진관 스킨 공통 매핑 (pastel 외 9종 일괄 적용) === */
+body[data-skin]:not([data-skin="pastel"]) {
+  background: var(--pb-bg); color: var(--pb-txt);
+  --bg: var(--pb-bg); --card: var(--pb-card); --line: var(--pb-bd);
+  --text: var(--pb-txt); --sub: var(--pb-sub); --blue: var(--pb-acc); --blue-lt: var(--pb-acc-soft);
+  --s1-bg: var(--pb-card); --s1-head: var(--pb-head); --s1-bd: var(--pb-bd); --s1-acc: var(--pb-acc);
+  --s2-bg: var(--pb-card); --s2-head: var(--pb-head); --s2-bd: var(--pb-bd); --s2-acc: var(--pb-acc);
+  --s3-bg: var(--pb-card); --s3-head: var(--pb-head); --s3-bd: var(--pb-bd); --s3-acc: var(--pb-acc);
+  --s4-bg: var(--pb-card); --s4-head: var(--pb-head); --s4-bd: var(--pb-bd); --s4-acc: var(--pb-acc);
+  --s5-bg: var(--pb-card); --s5-head: var(--pb-head); --s5-bd: var(--pb-bd); --s5-acc: var(--pb-acc);
+}
 body[data-skin]:not([data-skin="pastel"]) .top-bar { background: var(--pb-head); border-bottom-color: var(--pb-bd); }
 body[data-skin]:not([data-skin="pastel"]) .brand-title { color: var(--pb-txt); }
 body[data-skin]:not([data-skin="pastel"]) .card[data-step] { background: var(--pb-card); border-color: var(--pb-bd); border-width: 1px; border-radius: var(--pb-rad, 8px); }
@@ -60,8 +169,32 @@ body[data-skin]:not([data-skin="pastel"]) .card[data-step] .step-num { backgroun
 body[data-skin]:not([data-skin="pastel"]) .card[data-step] .card-title { color: var(--pb-txt); }
 body[data-skin]:not([data-skin="pastel"]) .card[data-step] .badge, body[data-skin]:not([data-skin="pastel"]) .card[data-step] .acc-arrow, body[data-skin]:not([data-skin="pastel"]) .card[data-step] .status-txt { color: var(--pb-sub); }
 body[data-skin]:not([data-skin="pastel"]) .primary-btn { background: var(--pb-acc); color: var(--pb-acc-txt, #fff); }
-body[data-skin]:not([data-skin="pastel"]) .mode-chip, body[data-skin]:not([data-skin="pastel"]) .dd-trigger, body[data-skin]:not([data-skin="pastel"]) .dd-menu-grid .dd-opt-item, body[data-skin]:not([data-skin="pastel"]) .seg, body[data-skin]:not([data-skin="pastel"]) .preset-item, body[data-skin]:not([data-skin="pastel"]) .mini-pill, body[data-skin]:not([data-skin="pastel"]) .sl-step, body[data-skin]:not([data-skin="pastel"]) .cf-chip, body[data-skin]:not([data-skin="pastel"]) .ov-shape-btn, body[data-skin]:not([data-skin="pastel"]) .ov-border-btn, body[data-skin]:not([data-skin="pastel"]) .ov-font-btn, body[data-skin]:not([data-skin="pastel"]) .quick-icon-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
-body[data-skin]:not([data-skin="pastel"]) .mode-chip.active, body[data-skin]:not([data-skin="pastel"]) .dd-menu-grid .dd-opt-item.active, body[data-skin]:not([data-skin="pastel"]) .seg.active, body[data-skin]:not([data-skin="pastel"]) .cf-chip.active, body[data-skin]:not([data-skin="pastel"]) .ov-tab.active, body[data-skin]:not([data-skin="pastel"]) .ov-border-btn.active, body[data-skin]:not([data-skin="pastel"]) .ov-add-btn, body[data-skin]:not([data-skin="pastel"]) .apply-btn.all { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt, #fff); }
+body[data-skin]:not([data-skin="pastel"]) .mode-chip,
+body[data-skin]:not([data-skin="pastel"]) .dd-trigger,
+body[data-skin]:not([data-skin="pastel"]) .dd-menu-grid .dd-opt-item,
+body[data-skin]:not([data-skin="pastel"]) .seg,
+body[data-skin]:not([data-skin="pastel"]) .preset-item,
+body[data-skin]:not([data-skin="pastel"]) .mini-pill,
+body[data-skin]:not([data-skin="pastel"]) .sl-step,
+body[data-skin]:not([data-skin="pastel"]) .cf-chip,
+body[data-skin]:not([data-skin="pastel"]) .ov-shape-btn,
+body[data-skin]:not([data-skin="pastel"]) .ov-border-btn,
+body[data-skin]:not([data-skin="pastel"]) .ov-font-btn,
+body[data-skin]:not([data-skin="pastel"]) .flt-sub-btn,
+body[data-skin]:not([data-skin="pastel"]) .flt-btn,
+body[data-skin]:not([data-skin="pastel"]) .flt-mini,
+body[data-skin]:not([data-skin="pastel"]) .quick-icon-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin]:not([data-skin="pastel"]) .mode-chip.active,
+body[data-skin]:not([data-skin="pastel"]) .dd-menu-grid .dd-opt-item.active,
+body[data-skin]:not([data-skin="pastel"]) .seg.active,
+body[data-skin]:not([data-skin="pastel"]) .cf-chip.active,
+body[data-skin]:not([data-skin="pastel"]) .ov-tab.active,
+body[data-skin]:not([data-skin="pastel"]) .ov-border-btn.active,
+body[data-skin]:not([data-skin="pastel"]) .flt-sub-btn.active,
+body[data-skin]:not([data-skin="pastel"]) .flt-btn.active,
+body[data-skin]:not([data-skin="pastel"]) .flt-mini.active,
+body[data-skin]:not([data-skin="pastel"]) .ov-add-btn,
+body[data-skin]:not([data-skin="pastel"]) .apply-btn.all { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt, #fff); }
 body[data-skin]:not([data-skin="pastel"]) .mini-pill.on { background: var(--pb-acc-soft); border-color: var(--pb-acc); color: var(--pb-acc-hi, var(--pb-acc)); }
 body[data-skin]:not([data-skin="pastel"]) .preset-item.active { background: var(--pb-acc-soft); border-color: var(--pb-acc); }
 body[data-skin]:not([data-skin="pastel"]) .num-in, body[data-skin]:not([data-skin="pastel"]) .ov-rich-ed, body[data-skin]:not([data-skin="pastel"]) .code-input { background: var(--pb-input-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
@@ -71,16 +204,19 @@ body[data-skin]:not([data-skin="pastel"]) .card-summary { color: var(--pb-sum); 
 body[data-skin]:not([data-skin="pastel"]) .q-icon-lbl { color: var(--pb-txt); }
 body[data-skin]:not([data-skin="pastel"]) .ov-tab-bar { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); }
 body[data-skin]:not([data-skin="pastel"]) .crop-stage, body[data-skin]:not([data-skin="pastel"]) .ov-stage { border-color: var(--pb-bd); background-color: #16181d; }
+
+/* 다크 테마 3종 보정 */
 body[data-skin="darkroom"] .modal-card, body[data-skin="cinema"] .modal-card, body[data-skin="darkpro"] .modal-card { background: var(--pb-card); border-color: var(--pb-bd); color: var(--pb-txt); }
 body[data-skin="darkroom"] .modal-title, body[data-skin="cinema"] .modal-title, body[data-skin="darkpro"] .modal-title { color: var(--pb-txt); }
 body[data-skin="darkroom"] .modal-desc, body[data-skin="cinema"] .modal-desc, body[data-skin="darkpro"] .modal-desc { background: var(--pb-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
 body[data-skin="darkroom"] .font-opt-btn, body[data-skin="cinema"] .font-opt-btn, body[data-skin="darkpro"] .font-opt-btn, body[data-skin="darkroom"] .skin-opt-btn, body[data-skin="cinema"] .skin-opt-btn, body[data-skin="darkpro"] .skin-opt-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
-body[data-skin="darkroom"] .skin-opt-name, body[data-skin="cinema"] .skin-opt-name, body[data-skin="darkpro"] .skin-opt-name { color: var(--pb-txt); }
-body[data-skin="darkroom"] .skin-opt-ico, body[data-skin="cinema"] .skin-opt-ico, body[data-skin="darkpro"] .skin-opt-ico { color: var(--pb-txt); }
+body[data-skin="darkroom"] .skin-opt-name, body[data-skin="cinema"] .skin-opt-name, body[data-skin="darkpro"] .skin-opt-name, body[data-skin="darkroom"] .skin-opt-ico, body[data-skin="cinema"] .skin-opt-ico, body[data-skin="darkpro"] .skin-opt-ico { color: var(--pb-txt); }
 body[data-skin="darkroom"] .skin-opt-btn.active, body[data-skin="cinema"] .skin-opt-btn.active, body[data-skin="darkpro"] .skin-opt-btn.active { border-color: var(--pb-acc); box-shadow: 0 0 0 1px var(--pb-acc); background: var(--pb-acc-soft); }
 body[data-skin="darkroom"] .ov-swatch, body[data-skin="cinema"] .ov-swatch, body[data-skin="darkpro"] .ov-swatch { border-color: rgba(255,255,255,.45); box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
 body[data-skin="darkroom"] .slot-del, body[data-skin="cinema"] .slot-del, body[data-skin="darkpro"] .slot-del { background: rgba(220,38,38,.16); border-color: rgba(248,113,113,.45); color: #fca5a5; }
 body[data-skin="darkroom"] .q-icon-wrap, body[data-skin="cinema"] .q-icon-wrap, body[data-skin="darkpro"] .q-icon-wrap { background: var(--pb-bg); border-color: var(--pb-bd); }
+
+/* === 6. 사진관 10대 테마 배색 === */
 body[data-skin="darkroom"] { --pb-bg:#181716; --pb-card:#22201f; --pb-head:#131211; --pb-bd:#33302e; --pb-ctrl-bg:#1b1918; --pb-input-bg:#151413; --pb-pv-bg:#141312; --pb-acc:#b83728; --pb-acc-hi:#e06d5e; --pb-acc-txt:#f8f5f2; --pb-acc-soft:rgba(184,55,40,.18); --pb-acc-bd:rgba(184,55,40,.45); --pb-txt:#e6e3df; --pb-sub:#98928b; --pb-sum:rgba(230,227,223,.54); --pb-rad:7px; --pb-num-font:"Oswald",sans-serif; --pb-ico-tint:#d96f62; --pb-ico-op:0.58; --pb-pill-bg:rgba(184,55,40,.18); --pb-pill-txt:#e06d5e; --pb-pill-bd:rgba(184,55,40,.45); }
 body[data-skin="minimal"] { --pb-bg:#f4f4f2; --pb-card:#ffffff; --pb-head:#ecece9; --pb-bd:#e0e0dc; --pb-ctrl-bg:#f8f8f6; --pb-input-bg:#fafaf8; --pb-pv-bg:#f5f5f3; --pb-acc:#222222; --pb-acc-hi:#222222; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(34,34,34,.08); --pb-acc-bd:#cfcfcb; --pb-txt:#1f1f1f; --pb-sub:#767672; --pb-sum:rgba(82,82,78,.66); --pb-rad:6px; --pb-num-font:"Montserrat",sans-serif; --pb-ico-tint:#454542; --pb-ico-op:0.46; --pb-pill-bg:#222222; --pb-pill-txt:#ffffff; --pb-pill-bd:#222222; }
 body[data-skin="vintage"] { --pb-bg:#ede3cf; --pb-card:#f7f1e3; --pb-head:#e0d1b4; --pb-bd:#d3c3a4; --pb-ctrl-bg:#f2ead9; --pb-input-bg:#fbf7ee; --pb-pv-bg:#fbf7ee; --pb-acc:#7d5228; --pb-acc-hi:#7d5228; --pb-acc-txt:#faf5eb; --pb-acc-soft:rgba(125,82,40,.12); --pb-acc-bd:#c2ad88; --pb-txt:#3f2e1d; --pb-sub:#826d55; --pb-sum:rgba(98,77,55,.68); --pb-rad:6px; --pb-num-font:"Oswald",sans-serif; --pb-title-font:"Gowun Batang",serif; --pb-title-ls:0px; --pb-ico-tint:#8c5d30; --pb-ico-op:0.52; --pb-pill-bg:#7d5228; --pb-pill-txt:#faf5eb; --pb-pill-bd:#7d5228; }
@@ -97,4 +233,11 @@ body[data-skin="booth"] .pv-thumb-wrap { background: #27272a; border: 2px solid 
 body[data-skin="gallery"] { --pb-bg:#f5f5f3; --pb-card:#ffffff; --pb-head:#f0f0ed; --pb-bd:#dededb; --pb-ctrl-bg:#fafafa; --pb-input-bg:#ffffff; --pb-pv-bg:#ffffff; --pb-acc:#1c1c1c; --pb-acc-hi:#1c1c1c; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(28,28,28,.07); --pb-acc-bd:#c8c8c4; --pb-txt:#1c1c1c; --pb-sub:#757572; --pb-sum:rgba(95,95,92,.66); --pb-rad:3px; --pb-num-font:"Montserrat",sans-serif; --pb-title-font:"Noto Serif KR",serif; --pb-title-ls:0.2px; --pb-ico-tint:#3a3a38; --pb-ico-op:0.46; --pb-pill-bg:#ffffff; --pb-pill-txt:#1c1c1c; --pb-pill-bd:#1c1c1c; }
 body[data-skin="gallery"] .pv-thumb-wrap { border: 3px solid #1c1c1c; padding: 7px; background: #ffffff; border-radius: 1px; box-shadow: inset 0 0 0 1px #e5e5e2; }
 body[data-skin="darkpro"] { --pb-bg:#0e1117; --pb-card:#151a23; --pb-head:#0a0c10; --pb-bd:#232b38; --pb-ctrl-bg:#11151d; --pb-input-bg:#0d1017; --pb-pv-bg:#0c0f14; --pb-acc:#6c5ce7; --pb-acc-hi:#4ad8bc; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(46,196,166,.16); --pb-acc-bd:rgba(46,196,166,.42); --pb-txt:#e4e9f2; --pb-sub:#828da3; --pb-sum:rgba(228,233,242,.52); --pb-rad:7px; --pb-num-font:"JetBrains Mono",monospace; --pb-ico-tint:#4ad8bc; --pb-ico-op:0.60; --pb-pill-bg:rgba(46,196,166,.16); --pb-pill-txt:#4ad8bc; --pb-pill-bd:rgba(46,196,166,.42); }
-@media (max-width: 360px) { .card[data-step] .step-num { min-width: 30px; height: 20px; padding: 0 6px; font-size: 11px; } .step-ico { width: 16px; height: 16px; flex: 0 0 16px; } }
+
+@media (max-width: 360px) {
+  .card[data-step] .step-num { min-width: 30px; height: 20px; padding: 0 6px; font-size: 11px; }
+  .step-ico { width: 16px; height: 16px; flex: 0 0 16px; }
+  .ov-swatch { width: 14px; height: 14px; flex: 0 0 14px; }
+  .ov-picker-wrap { width: 18px; height: 14px; flex: 0 0 18px; }
+  .quick-icon-btn { padding: 0 4px; gap: 2px; }
+}
