@@ -375,3 +375,34 @@ body[data-skin="gallery"]  { --pb-sig: rgba(28, 28, 28, 0.35); }
 body[data-skin="darkpro"]  { --pb-sig: rgba(130, 185, 180, 0.42); }
 @media (max-height: 520px) { .login-stage { padding: 8px 16px 6vh; } }
 /* === PICBOX_V170_END === */
+
+/* === PICBOX_V174_START === */
+/* 1) 모바일·태블릿·노트북 전 기기 1열 중앙 통일 (단정한 최대폭 520px) */
+body.unlocked .workspace { max-width: 520px; padding: 18px 10px 22px; }
+body.unlocked .layout-grid { grid-template-columns: 1fr !important; gap: 7px !important; }
+body.unlocked .quick-icon-bar { max-width: 100%; }
+@media (min-width: 880px) {
+  body.unlocked .workspace { padding: 24px 12px 28px; }
+  body.unlocked .crop-stage { height: 340px; }
+  body.unlocked .ov-stage { height: 320px; }
+}
+
+/* 2) 로그인 터치 시 키보드 회피 자동 상승 (모바일/태블릿 겹침 0%) */
+.login-stage { transition: padding .22s ease; }
+.login-card, .login-credit { transition: width .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1); }
+body.login-kb-open .login-stage {
+  justify-content: flex-start;
+  padding-top: max(12px, 3vh);
+  padding-bottom: 46vh;
+}
+body.login-kb-open .login-card,
+body.login-kb-open .login-credit {
+  width: min(232px, 62vw, 37vh);
+  width: min(232px, 62vw, 37dvh);
+}
+@media (min-width: 880px) and (pointer: fine) {
+  body.login-kb-open .login-stage { justify-content: center; padding: 16px 16px 14vh; }
+  body.login-kb-open .login-card,
+  body.login-kb-open .login-credit { width: min(272px, 74vw, 44vh); width: min(272px, 74vw, 44dvh); }
+}
+/* === PICBOX_V174_END === */
