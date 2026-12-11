@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.6.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.7.0" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.6.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.7.0" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.6.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=1.6.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.7.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.7.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -76,12 +76,19 @@
     </div>
   </div>
 
-  <header class="top-bar" id="topBar">
-    <div class="brand-title">PicBox</div>
-    <div class="code-wrap" id="codeWrap">
-      <input type="password" id="gateInput" class="code-input" inputmode="decimal" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="코드4자리" aria-label="접속코드" />
+  <section id="loginStage" class="login-stage" aria-label="PicBox 로그인">
+    <div id="loginCard" class="login-card">
+      <img src="./picbox_login.png" alt="PicBox 로그인" class="login-img" draggable="false" />
+      <div id="loginSlots" class="login-slots" aria-label="접속코드 4자리 입력">
+        <span class="login-slot active" data-pos="0" aria-hidden="true"></span>
+        <span class="login-slot" data-pos="1" aria-hidden="true"></span>
+        <span class="login-slot" data-pos="2" aria-hidden="true"></span>
+        <span class="login-slot" data-pos="3" aria-hidden="true"></span>
+      </div>
+      <input type="text" id="gateInput" class="login-hidden-input" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="접속코드 4자리" />
     </div>
-  </header>
+    <div class="site-credit login-credit" aria-label="Credit">Designed by sooo</div>
+  </section>
   <div id="topToast" class="top-toast" aria-live="polite"></div>
 
   <main id="workspace" class="workspace locked" inert>
@@ -578,18 +585,19 @@
         </section>
       </div>
     </div>
+    <footer class="site-credit main-credit" aria-label="Credit">Designed by sooo</footer>
   </main>
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.6.0"></script>
-  <script src="./js/skin.js?v=1.6.0"></script>
-  <script src="./js/presets.js?v=1.6.0"></script>
-  <script src="./js/gif-encoder.js?v=1.6.0"></script>
-  <script src="./js/crop-snap.js?v=1.6.0"></script>
-  <script src="./js/filter-engine.js?v=1.6.0"></script>
-  <script src="./js/overlay-editor.js?v=1.6.0"></script>
-  <script src="./js/converter.js?v=1.6.0"></script>
-  <script src="./js/app.js?v=1.6.0"></script>
+  <script src="./js/gate.js?v=1.7.0"></script>
+  <script src="./js/skin.js?v=1.7.0"></script>
+  <script src="./js/presets.js?v=1.7.0"></script>
+  <script src="./js/gif-encoder.js?v=1.7.0"></script>
+  <script src="./js/crop-snap.js?v=1.7.0"></script>
+  <script src="./js/filter-engine.js?v=1.7.0"></script>
+  <script src="./js/overlay-editor.js?v=1.7.0"></script>
+  <script src="./js/converter.js?v=1.7.0"></script>
+  <script src="./js/app.js?v=1.7.0"></script>
 </body>
 </html>
