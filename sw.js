@@ -1,4 +1,4 @@
-const CACHE_NAME = 'picbox-v1.7.3';
+const CACHE_NAME = 'picbox-v1.7.4';
 const ASSETS = [
   './', './index.html', './manifest.json', './picbox_help.html',
   './picbox_logo.png', './kpicbox_logo.png', './picbox_login.png',
