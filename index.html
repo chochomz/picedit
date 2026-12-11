@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.7.4" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.0" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.7.4" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.0" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.7.4" />
-  <link rel="stylesheet" href="./css/skins.css?v=1.7.4" />
+  <link rel="stylesheet" href="./css/app.css?v=1.8.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.8.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -73,6 +73,19 @@
         <button type="button" class="skin-sea-btn" data-season="winter">겨울</button>
       </div>
       <div id="skinGrid" class="skin-grid"></div>
+    </div>
+  </div>
+
+  <div id="pvZoomModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pvZoomTitle">
+    <div class="modal-card pv-zoom-card">
+      <div class="font-modal-head">
+        <h3 id="pvZoomTitle" class="modal-title">미리보기 확인</h3>
+        <button type="button" id="btnClosePvZoom" class="mini-pill">닫기</button>
+      </div>
+      <div class="pv-zoom-img-wrap">
+        <img id="pvZoomImg" class="pv-zoom-img" alt="확대 미리보기" />
+      </div>
+      <div id="pvZoomMeta" class="pv-zoom-meta">-</div>
     </div>
   </div>
 
@@ -371,6 +384,7 @@
                   </div>
                 </div>
 
+                <div id="ovFlowWrap" class="ov-flow-wrap" data-active-tab="shape">
                 <div class="ov-tab-bar cols-4" id="ovTabBar" role="tablist" aria-label="꾸미기 도구 선택">
                   <button type="button" class="ov-tab active" data-ovtab="shape" role="tab" aria-selected="true">도형</button>
                   <button type="button" class="ov-tab" data-ovtab="text" role="tab" aria-selected="false">문자</button>
@@ -379,6 +393,7 @@
                 </div>
 
                 <div id="ovPanelShape" class="ov-panel">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>도형 선택 (16종)</span></div>
                   <div id="ovShapeGrid" class="ov-shape-grid cols-8" aria-label="표준 도형 16종">
                     <button type="button" class="ov-shape-btn" data-shape="line" title="직선"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>직선</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="arrow" title="화살표"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살</span></button>
@@ -400,6 +415,7 @@
                 </div>
 
                 <div id="ovPanelText" class="ov-panel hidden">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>문자 입력 · 글꼴 설정</span></div>
                   <div class="ov-text-row align-top">
                     <div id="ovRichEditor" class="ov-rich-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="시·문구 입력 (Enter 줄바꿈, 띄어쓰기·글꼴/색상 혼합 가능)"></div>
                     <button type="button" id="btnOvAddText" class="ov-add-btn">+ 추가</button>
@@ -420,6 +436,7 @@
                 </div>
 
                 <div id="ovPanelBorder" class="ov-panel hidden">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>테두리 · 4각 라운드 선택</span></div>
                   <div id="ovBorderGrid" class="ov-border-grid" aria-label="이미지 테두리 및 4각 라운드">
                     <button type="button" class="ov-border-btn active" data-border="none">없음</button>
                     <button type="button" class="ov-border-btn" data-border="solid">실선</button>
@@ -438,6 +455,7 @@
                 </div>
 
                 <div id="ovPanelFilter" class="ov-panel hidden">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>필터 분류 선택 (색감 · 질감 · 장식)</span></div>
                   <div id="fltSubBar" class="flt-sub-bar" role="tablist" aria-label="필터 하위 분류">
                     <button type="button" class="flt-sub-btn active" data-fltsub="tone">색감 8종</button>
                     <button type="button" class="flt-sub-btn" data-fltsub="tex">질감 중첩</button>
@@ -513,6 +531,7 @@
                 </div>
 
                 <div id="ovCommonBar" class="ov-common-bar">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">2</span><span id="ovCommonStepLbl">색상 · 채움 · 굵기 · 투명도</span></div>
                   <div id="ovColorPalette" class="ov-palette cols-11" aria-label="색상 선택">
                     <button type="button" class="ov-swatch" data-color="#ffffff" aria-label="흰색"></button>
                     <button type="button" class="ov-swatch" data-color="#111827" aria-label="검정"></button>
@@ -546,6 +565,7 @@
                     <span id="ovOpacityVal" class="ov-val">100%</span>
                   </div>
                 </div>
+                </div>
                 <div id="sumCard4" class="card-summary">도형 0개 · 문자 0개 · 테두리 없음 · 필터 원본</div>
               </div>
             </div>
@@ -563,22 +583,37 @@
           <div class="acc-body">
             <div class="acc-body-inner">
               <div class="acc-pad">
-                <div class="preview-box">
-                  <div class="pv-thumb-wrap">
-                    <img id="previewImg" class="pv-thumb hidden" alt="미리보기" />
-                    <span id="previewNone" class="pv-none">-</span>
+                <div class="preview-box pv-multi-box">
+                  <div class="pv-left-col">
+                    <div id="pvSelHead" class="pv-sel-head hidden">
+                      <span id="pvSelCount" class="pv-sel-cnt">0/0 선택</span>
+                      <button type="button" id="btnPvToggleAll" class="pv-mini-btn">전체해제</button>
+                    </div>
+                    <div id="pvThumbWrap" class="pv-thumb-wrap">
+                      <img id="previewImg" class="pv-thumb hidden" alt="미리보기" />
+                      <div id="pvThumbGrid" class="pv-thumb-grid hidden" aria-label="미리보기 썸네일 목록"></div>
+                      <span id="previewNone" class="pv-none">-</span>
+                    </div>
                   </div>
                   <div class="pv-meta">
                     <div class="meta-line"><span>크기</span><strong id="metaDim">-</strong></div>
                     <div class="meta-line"><span>규격</span><strong id="metaSpec">-</strong></div>
                     <div class="meta-line"><span>용량</span><strong id="metaSize">-</strong></div>
                     <div class="meta-line meta-file"><span>파일</span><strong id="metaName">-</strong></div>
+                    <div id="metaTotalRow" class="meta-line meta-total hidden"><span>합계</span><strong id="metaTotal">-</strong></div>
+                    <div id="pvSmartFill" class="pv-smart-fill hidden" aria-label="지능형 작업 요약">
+                      <div class="pv-smart-row"><span class="pv-smart-k">선택현황</span><strong id="pvSmartSel" class="pv-smart-v">0 / 0장</strong></div>
+                      <div class="pv-smart-track"><div id="pvSmartBar" class="pv-smart-bar"></div></div>
+                      <div class="pv-smart-row"><span class="pv-smart-k">저장방식</span><strong id="pvSmartOut" class="pv-smart-v">-</strong></div>
+                      <div class="pv-smart-row"><span class="pv-smart-k">편집적용</span><strong id="pvSmartEdit" class="pv-smart-v">원본</strong></div>
+                      <div class="pv-smart-tip">짧게: 선택/해제 · 길게: 확대</div>
+                    </div>
                   </div>
                 </div>
+                <div id="sumCard5" class="card-summary">미리보기 대기 중</div>
                 <div class="save-action-bar">
                   <button type="button" id="btnQuickSave" class="primary-btn quick-save" disabled>저장 및 공유하기</button>
                 </div>
-                <div id="sumCard5" class="card-summary">미리보기 대기 중</div>
               </div>
             </div>
           </div>
@@ -590,14 +625,14 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.7.4"></script>
-  <script src="./js/skin.js?v=1.7.4"></script>
-  <script src="./js/presets.js?v=1.7.4"></script>
-  <script src="./js/gif-encoder.js?v=1.7.4"></script>
-  <script src="./js/crop-snap.js?v=1.7.4"></script>
-  <script src="./js/filter-engine.js?v=1.7.4"></script>
-  <script src="./js/overlay-editor.js?v=1.7.4"></script>
-  <script src="./js/converter.js?v=1.7.4"></script>
-  <script src="./js/app.js?v=1.7.4"></script>
+  <script src="./js/gate.js?v=1.8.0"></script>
+  <script src="./js/skin.js?v=1.8.0"></script>
+  <script src="./js/presets.js?v=1.8.0"></script>
+  <script src="./js/gif-encoder.js?v=1.8.0"></script>
+  <script src="./js/crop-snap.js?v=1.8.0"></script>
+  <script src="./js/filter-engine.js?v=1.8.0"></script>
+  <script src="./js/overlay-editor.js?v=1.8.0"></script>
+  <script src="./js/converter.js?v=1.8.0"></script>
+  <script src="./js/app.js?v=1.8.0"></script>
 </body>
 </html>
