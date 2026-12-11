@@ -11,10 +11,10 @@
    * 4) IMAGE_FILE   : 공유 시 첨부/표시할 루트 PNG 이미지 파일명
    * ========================================================================= */
   const SHARE_CONFIG = {
-    KAKAO_JS_KEY: '',         // <-- 여기에 카카오 JavaScript API Key 입력
+    KAKAO_JS_KEY: '2d7d28c22961a71699db81f0685d2013',         // <-- 여기에 카카오 JavaScript API Key 입력
     TITLE: 'PicBox',        // <-- 공유 제목 (필요 시 수정)
     DESCRIPTION: '',          // <-- 공유 문구 (빈칸: 원하시는 문구 입력)
-    IMAGE_FILE: 'kconv_logo.png'
+    IMAGE_FILE: 'PicBox_logo.png'
   };
 
   const _m8 = 0x6d, _m16 = 0x55aa;
