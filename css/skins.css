@@ -241,3 +241,134 @@ body[data-skin="darkpro"] { --pb-bg:#0e1117; --pb-card:#151a23; --pb-head:#0a0c1
   .ov-picker-wrap { width: 18px; height: 14px; flex: 0 0 18px; }
   .quick-icon-btn { padding: 0 4px; gap: 2px; }
 }
+
+/* === PICBOX_V170_START === */
+/* =========================================================================
+ * PicBox v1.7.1 · 로그인 카드 4칸 이모지 · 중앙확장 메인 · 2단 5기능바 · 테마 서명
+ * ========================================================================= */
+
+/* 1. 보안 차단 오버레이 & DevTools 감지 (CSP 100% 준수) */
+.sec-block-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--pb-bg, #0f172a);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.sec-block-card {
+  max-width: 320px; width: 100%; padding: 22px 18px; border-radius: 14px;
+  background: var(--pb-card, #ffffff); border: 1.5px solid var(--pb-bd, #cbd5e1);
+  text-align: center; box-shadow: 0 12px 32px rgba(15,23,42,.18);
+}
+.sec-block-title { margin: 0 0 8px; font-size: 16px; font-weight: 800; color: var(--pb-txt, #0f172a); }
+.sec-block-desc { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--pb-sub, #475569); white-space: pre-line; }
+body.access-blocked .login-stage,
+body.access-blocked .workspace,
+body.devtools-blocked .login-stage,
+body.devtools-blocked .workspace { display: none !important; }
+body.devtools-blocked::after {
+  content: "보안 정책상 개발자 도구 사용이 제한됩니다.";
+  position: fixed; inset: 0; z-index: 9998;
+  background: var(--pb-bg, #0f172a); color: var(--pb-txt, #f8fafc);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; text-align: center; padding: 24px;
+}
+
+/* 2. 로그인 화면 (picbox_login.png 중앙 약간 상단 + 4칸 흰박스 정밀 오버레이) */
+.workspace.locked { display: none !important; }
+body.unlocked .login-stage { display: none !important; }
+.login-stage {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 16px 16px 14vh;
+}
+.login-card {
+  position: relative; width: min(272px, 74vw); overflow: hidden; border-radius: 26px;
+  user-select: none; -webkit-user-select: none; cursor: pointer;
+  filter: drop-shadow(0 14px 28px rgba(15,23,42,.16));
+}
+.login-img { width: 100%; height: auto; display: block; pointer-events: none; }
+.login-slots {
+  position: absolute; left: 9.4%; width: 81.2%; top: 70.4%; height: 15.6%;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5.5%;
+  z-index: 3; pointer-events: none;
+}
+.login-slot {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  border-radius: 11px; font-size: clamp(22px, 7vw, 30px); line-height: 1;
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+.login-slot.active { box-shadow: inset 0 0 0 2px rgba(234, 88, 12, 0.58); animation: pbSlotPulse 1.5s ease-in-out infinite; }
+.login-slot.active::after {
+  content: ""; width: 2px; height: 42%; border-radius: 2px;
+  background: rgba(234, 88, 12, 0.78); animation: pbCaret 1s steps(1) infinite;
+}
+.login-slot.ok { box-shadow: none; animation: pbEmojiPop .28s cubic-bezier(.22, 1.4, .36, 1); }
+.login-slot.ok::after, .login-slot.err::after { display: none; }
+.login-slot.err { box-shadow: inset 0 0 0 2px rgba(220, 38, 38, 0.58); animation: pbEmojiShake .38s ease; }
+.login-hidden-input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 5; opacity: 0; border: 0; padding: 0; margin: 0; outline: none;
+  background: transparent; color: transparent; caret-color: transparent;
+  font-size: 16px !important; -webkit-appearance: none; appearance: none;
+}
+.login-credit { width: min(272px, 74vw); margin-top: 8px; padding: 2px 6px 0 0; }
+@keyframes pbSlotPulse { 0%, 100% { box-shadow: inset 0 0 0 2px rgba(234,88,12,.34); } 50% { box-shadow: inset 0 0 0 2px rgba(234,88,12,.78); } }
+@keyframes pbCaret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes pbEmojiPop  { 0% { transform: scale(.45); opacity: .2; } 70% { transform: scale(1.16); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pbEmojiShake { 0%, 100% { transform: translateX(0); } 22% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 78% { transform: translateX(-3px); } }
+
+/* 3. 로그인 후 메인 화면: 안전 중앙배치 -> 풀다운 시 위아래 자연 확장 */
+body.unlocked {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column;
+}
+body.unlocked .workspace {
+  width: 100%; max-width: 1120px;
+  margin: auto;
+  padding: 18px 8px 22px;
+}
+body.unlocked .layout-grid, body.unlocked .col-left, body.unlocked .col-right { gap: 7px; }
+
+/* 4. 상단 5기능바: 2단 카드형 칩 (5열 균등 · 넉넉한 상하 여백) */
+body.unlocked .quick-icon-bar {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  max-width: 440px; margin: 0 auto 14px; padding: 0 2px;
+}
+body.unlocked .quick-icon-btn {
+  flex-direction: column; justify-content: center; align-items: center;
+  gap: 4px; height: 50px; padding: 5px 2px; border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(15,23,42,.06);
+  transition: transform .12s ease, box-shadow .15s ease;
+}
+body.unlocked .quick-icon-btn:active { transform: scale(.96); }
+body.unlocked .q-icon-wrap { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 6px; padding: 2px; }
+body.unlocked .q-icon-wrap svg { width: 14px; height: 14px; }
+body.unlocked .q-icon-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: -0.3px; }
+@media (max-width: 360px) {
+  body.unlocked .quick-icon-bar { gap: 4px; margin-bottom: 12px; }
+  body.unlocked .quick-icon-btn { height: 46px; padding: 4px 1px; }
+  body.unlocked .q-icon-wrap { width: 20px; height: 20px; flex: 0 0 20px; }
+  body.unlocked .q-icon-lbl { font-size: 9.5px; }
+}
+
+/* 5. 우측 하단 고급 연한 필기체 서명 (Designed by sooo · 10대 테마 + 계절4종) */
+.site-credit {
+  width: 100%; text-align: right; padding: 10px 6px 2px;
+  font-family: "Dancing Script", cursive;
+  font-size: 14px; font-weight: 400; letter-spacing: 0.45px; line-height: 1.2;
+  color: var(--pb-sig, rgba(100, 116, 139, 0.45));
+  user-select: none; -webkit-user-select: none; pointer-events: none;
+}
+body[data-skin="darkroom"] { --pb-sig: rgba(224, 185, 175, 0.44); }
+body[data-skin="minimal"]  { --pb-sig: rgba(31, 31, 31, 0.36); }
+body[data-skin="vintage"]  { --pb-sig: rgba(125, 82, 40, 0.45); }
+body[data-skin="family"]   { --pb-sig: rgba(168, 96, 46, 0.43); }
+body[data-skin="pastel"]   { --pb-sig: rgba(100, 116, 139, 0.45); }
+body[data-skin="season"]   { --pb-sig: rgba(64, 112, 42, 0.43); }
+body[data-skin="season"][data-season="summer"] { --pb-sig: rgba(36, 112, 105, 0.43); }
+body[data-skin="season"][data-season="autumn"] { --pb-sig: rgba(160, 82, 40, 0.43); }
+body[data-skin="season"][data-season="winter"] { --pb-sig: rgba(62, 104, 152, 0.43); }
+body[data-skin="cinema"]   { --pb-sig: rgba(148, 198, 208, 0.42); }
+body[data-skin="booth"]    { --pb-sig: rgba(196, 82, 124, 0.44); }
+body[data-skin="gallery"]  { --pb-sig: rgba(28, 28, 28, 0.35); }
+body[data-skin="darkpro"]  { --pb-sig: rgba(130, 185, 180, 0.42); }
+/* === PICBOX_V170_END === */
