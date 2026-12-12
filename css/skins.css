@@ -623,3 +623,111 @@ body[data-skin="darkpro"] .ov-flow-wrap .ov-border-btn.active { color: #0f172a !
 .pv-zoom-img { max-width: 100%; max-height: 54vh; object-fit: contain; display: block; border-radius: 4px; }
 .pv-zoom-meta { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: var(--sub); word-break: break-all; line-height: 1.4; }
 /* === PICBOX_V180_END === */
+
+/* === PICBOX_V181_START === */
+/* =========================================================================
+ * PicBox v1.8.1 · 02 다중체크/적용배지 · 03/04 바탕안내문구 & 전환바 · 05 작업배지
+ * ========================================================================= */
+
+/* 1. 03·04 빈 바탕 안내문구 (모바일 1열 줄바꿈 최적화) */
+.crop-empty {
+  white-space: pre-line;
+  word-break: keep-all;
+  line-height: 1.58;
+  padding: 16px 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.88);
+  text-align: center;
+  letter-spacing: -0.2px;
+}
+
+/* 2. 02번 사진슬롯 다중 체크(✓) + 적용됨/작업됨 배지 */
+.slot-btn.filled.checked {
+  border: 2px solid #2563eb;
+  box-shadow: 0 0 0 1.5px rgba(37, 99, 235, 0.35);
+}
+.slot-btn.filled.applied-item::after {
+  content: "";
+  position: absolute; left: 2px; bottom: 2px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #22c55e; border: 1px solid #fff;
+  pointer-events: none;
+}
+.slot-btn.filled.worked-item::after {
+  background: #facc15;
+}
+.slot-chk {
+  position: absolute; top: 2px; right: 2px;
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(15, 23, 42, 0.55);
+  color: transparent; font-size: 9.5px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1; pointer-events: none; z-index: 3;
+}
+.slot-btn.filled.checked .slot-chk {
+  background: var(--s2-acc, var(--pb-acc, #047857));
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.slot-work-pill {
+  position: absolute; left: 2px; top: 2px;
+  padding: 0 3px; height: 13px; border-radius: 3px;
+  background: rgba(15, 23, 42, 0.82); color: #fde047;
+  font-size: 8px; font-weight: 900; line-height: 13px;
+  pointer-events: none; z-index: 3;
+}
+
+/* 3. 03·04 상단 적용목록 빠른 전환바 */
+.edit-nav-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 5px; margin-bottom: 5px; padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--pb-acc-bd, var(--line));
+  background: var(--pb-acc-soft, rgba(29, 78, 216, 0.08));
+}
+.enav-btn {
+  width: 28px; height: 24px; flex: 0 0 28px;
+  border: 1px solid var(--pb-bd, var(--line));
+  border-radius: 6px;
+  background: var(--pb-ctrl-bg, #ffffff);
+  color: var(--pb-txt, var(--text));
+  font-size: 11px; font-weight: 900; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0;
+}
+.enav-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+.enav-info {
+  flex: 1; min-width: 0; text-align: center;
+  font-size: 11.5px; font-weight: 800;
+  color: var(--pb-txt, var(--text));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.enav-tag {
+  flex: 0 0 auto; padding: 2px 7px; border-radius: 99px;
+  background: var(--pb-ctrl-bg, #ffffff);
+  border: 1px solid var(--pb-bd, var(--line));
+  color: var(--pb-sub, var(--sub));
+  font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+.enav-tag.worked {
+  background: var(--pb-acc, #1d4ed8);
+  border-color: var(--pb-acc, #1d4ed8);
+  color: var(--pb-acc-txt, #ffffff);
+}
+
+/* 4. 05번 미리보기 그리드 작업 유형 배지 & 빈 안내 */
+.pv-th-work {
+  position: absolute; left: 2px; bottom: 2px;
+  padding: 1px 4px; border-radius: 3px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #38bdf8; font-size: 8.5px; font-weight: 900;
+  line-height: 1.1; pointer-events: none;
+}
+.pv-none {
+  white-space: pre-line; text-align: center;
+  font-size: 11px; line-height: 1.4; padding: 6px;
+  color: var(--sub); font-weight: 700;
+}
+/* === PICBOX_V181_END === */
