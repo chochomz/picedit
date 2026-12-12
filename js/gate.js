@@ -266,6 +266,24 @@
   document.addEventListener('DOMContentLoaded', () => {
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
+    /* PICBOX_KAKAO_PRELOAD_V182_START */
+    let _shareImgDim = { w: 800, h: 420 };
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=1.8.2', location.href).href;
+    function preloadShareAssets() {
+      const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim();
+      if (kKey) loadKakaoSdk(kKey).catch(() => {});
+      try {
+        const im = new Image();
+        im.onload = () => {
+          const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420;
+          const ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh)));
+          _shareImgDim = { w: 800, h: Math.round(800 / ratio) };
+        };
+        im.src = _shareImgAbsUrl;
+      } catch (_) {}
+    }
+    preloadShareAssets();
+    /* PICBOX_KAKAO_PRELOAD_V182_END */
 
     const input = document.getElementById('gateInput');
     const wrap = document.getElementById('codeWrap');
@@ -451,42 +469,50 @@
     const modalEl = document.getElementById('installModal');
     if (modalEl) modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeInstallModal(); });
 
-    const btnShare = document.getElementById('btnLinkShare');
+        const btnShare = document.getElementById('btnLinkShare');
     if (btnShare) {
       btnShare.addEventListener('click', async () => {
         const u = new URL(location.href.split('#')[0]);
         u.searchParams.delete('_r');
         u.searchParams.set('open', 'pb');
         const pageUrl = u.toString();
-        const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=1.8.1', location.href).href;
-        const imgDim = await new Promise((resolve) => {
-          const im = new Image();
-          const tm = setTimeout(() => resolve({ w: 800, h: 800 }), 1200);
-          im.onload = () => {
-            clearTimeout(tm);
-            const nw = im.naturalWidth || 800, nh = im.naturalHeight || 800;
-            const ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh)));
-            resolve({ w: 800, h: Math.round(800 / ratio) });
-          };
-          im.onerror = () => { clearTimeout(tm); resolve({ w: 800, h: 800 }); };
-          im.src = imgAbsUrl;
-        });
+        const imgAbsUrl = _shareImgAbsUrl;
         const shareTitle = SHARE_CONFIG.TITLE || 'PicBox';
         const shareDesc = SHARE_CONFIG.DESCRIPTION || '';
         const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim();
+
+        const sendKakaoSync = () => {
+          if (!(window.Kakao && window.Kakao.isInitialized && window.Kakao.isInitialized() && window.Kakao.Share)) return false;
+          try {
+            window.Kakao.Share.sendDefault({
+              objectType: 'feed',
+              installTalk: false,
+              content: {
+                title: shareTitle,
+                description: shareDesc,
+                imageUrl: imgAbsUrl,
+                imageWidth: _shareImgDim.w,
+                imageHeight: _shareImgDim.h,
+                link: { mobileWebUrl: pageUrl, webUrl: pageUrl }
+              },
+              buttons: [{ title: '바로 열기', link: { mobileWebUrl: pageUrl, webUrl: pageUrl } }]
+            });
+            return true;
+          } catch (_) {
+            return false;
+          }
+        };
+
+        /* 1) 사전 로드 완료 시 await 없이 0ms 동기 즉시 실행 (브라우저 클릭권한 유지) */
+        if (kKey && sendKakaoSync()) return;
+
+        /* 2) 미처 로드 전 클릭된 경우 SDK 로드 후 재시도 */
         if (kKey) {
           const ok = await loadKakaoSdk(kKey);
-          if (ok && window.Kakao && window.Kakao.Share) {
-            try {
-              window.Kakao.Share.sendDefault({
-                objectType: 'feed',
-                content: { title: shareTitle, description: shareDesc, imageUrl: imgAbsUrl, imageWidth: imgDim.w, imageHeight: imgDim.h, link: { mobileWebUrl: pageUrl, webUrl: pageUrl } },
-                buttons: [{ title: '바로 열기', link: { mobileWebUrl: pageUrl, webUrl: pageUrl } }]
-              });
-              return;
-            } catch (_) {}
-          }
+          if (ok && sendKakaoSync()) return;
         }
+
+        /* 3) OS 기본 공유 / 클립보드 안전 폴백 */
         if (navigator.share) {
           try {
             const sharePayload = { title: shareTitle, url: pageUrl };
@@ -496,7 +522,7 @@
           } catch (e) { if (e && e.name === 'AbortError') return; }
         }
         const copyText = shareDesc ? `${shareDesc}\n${pageUrl}` : pageUrl;
-        try { await navigator.clipboard.writeText(copyText); showToast('링크 복사 완료 (공유 이미지: kpicbox_logo.png)'); }
+        try { await navigator.clipboard.writeText(copyText); showToast('링크 복사 완료 (공유 이미지: ' + SHARE_CONFIG.IMAGE_FILE + ')'); }
         catch { showToast(pageUrl); }
       });
     }
