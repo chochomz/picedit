@@ -458,7 +458,7 @@
         u.searchParams.delete('_r');
         u.searchParams.set('open', 'pb');
         const pageUrl = u.toString();
-        const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=1.7.4', location.href).href;
+        const imgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=1.8.1', location.href).href;
         const imgDim = await new Promise((resolve) => {
           const im = new Image();
           const tm = setTimeout(() => resolve({ w: 800, h: 800 }), 1200);
