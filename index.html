@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.1" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.1" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.8.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=1.8.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.8.1" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.8.1" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -330,8 +330,15 @@
                   <button type="button" id="btnResetCrop" class="mini-pill">초기화</button>
                   <button type="button" id="btnSmartLine" class="mini-pill on">지능형선</button>
                 </div>
+                                <div id="cropNavBar" class="edit-nav-bar hidden" aria-label="03 적용 사진 전환">
+                  <button type="button" id="btnCropPrev" class="enav-btn" aria-label="이전 적용 사진">◀</button>
+                  <span id="cropNavInfo" class="enav-info">적용 0/0</span>
+                  <span id="cropNavTag" class="enav-tag">미작업</span>
+                  <button type="button" id="btnCropNext" class="enav-btn" aria-label="다음 적용 사진">▶</button>
+                </div>
                 <div id="cropStage" class="crop-stage">
-                  <div id="cropEmpty" class="crop-empty">사진 선택 후 표시</div>
+                  <div id="cropEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
+사진을 불러온 뒤 [선택적용]을 눌러주세요</div>
                   <img id="cropImage" class="hidden" alt="" />
                 </div>
                 <div class="slider-row adj-row">
@@ -371,8 +378,15 @@
                   <button type="button" id="btnOvClear" class="mini-pill" disabled>전체삭제</button>
                 </div>
 
+                                <div id="ovNavBar" class="edit-nav-bar hidden" aria-label="04 적용 사진 전환">
+                  <button type="button" id="btnOvPrev" class="enav-btn" aria-label="이전 적용 사진">◀</button>
+                  <span id="ovNavInfo" class="enav-info">적용 0/0</span>
+                  <span id="ovNavTag" class="enav-tag">미작업</span>
+                  <button type="button" id="btnOvNext" class="enav-btn" aria-label="다음 적용 사진">▶</button>
+                </div>
                 <div id="ovStage" class="ov-stage">
-                  <div id="ovEmpty" class="crop-empty">사진 선택 후 도형·문자·테두리·필터 표시</div>
+                  <div id="ovEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
+사진을 불러온 뒤 [선택적용]을 눌러주세요</div>
                   <div id="ovInlineWrap" class="ov-inline-wrap hidden">
                     <div class="ov-inline-tools">
                       <button type="button" id="btnInlineDec" class="ov-in-btn" title="축소">A-</button>
@@ -592,7 +606,8 @@
                     <div id="pvThumbWrap" class="pv-thumb-wrap">
                       <img id="previewImg" class="pv-thumb hidden" alt="미리보기" />
                       <div id="pvThumbGrid" class="pv-thumb-grid hidden" aria-label="미리보기 썸네일 목록"></div>
-                      <span id="previewNone" class="pv-none">-</span>
+                      <span id="previewNone" class="pv-none">03·04 작업 후
+표시됩니다</span>
                     </div>
                   </div>
                   <div class="pv-meta">
@@ -625,14 +640,14 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.8.0"></script>
-  <script src="./js/skin.js?v=1.8.0"></script>
-  <script src="./js/presets.js?v=1.8.0"></script>
-  <script src="./js/gif-encoder.js?v=1.8.0"></script>
-  <script src="./js/crop-snap.js?v=1.8.0"></script>
-  <script src="./js/filter-engine.js?v=1.8.0"></script>
-  <script src="./js/overlay-editor.js?v=1.8.0"></script>
-  <script src="./js/converter.js?v=1.8.0"></script>
-  <script src="./js/app.js?v=1.8.0"></script>
+  <script src="./js/gate.js?v=1.8.1"></script>
+  <script src="./js/skin.js?v=1.8.1"></script>
+  <script src="./js/presets.js?v=1.8.1"></script>
+  <script src="./js/gif-encoder.js?v=1.8.1"></script>
+  <script src="./js/crop-snap.js?v=1.8.1"></script>
+  <script src="./js/filter-engine.js?v=1.8.1"></script>
+  <script src="./js/overlay-editor.js?v=1.8.1"></script>
+  <script src="./js/converter.js?v=1.8.1"></script>
+  <script src="./js/app.js?v=1.8.1"></script>
 </body>
 </html>

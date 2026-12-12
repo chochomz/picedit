@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>PicBox 사용설명서 (기능별 전체 가이드)</title>
-  <link rel="icon" type="image/png" href="./conv_logo.png" />
+  <link rel="icon" type="image/png" href="./picbox_logo.png" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     *::-webkit-scrollbar { display: none; }
@@ -296,7 +297,7 @@
   <div class="wrap">
     <header class="head">
       <div class="brand">
-        <img src="./conv_logo.png" alt="PicBox" />
+        <img src="./picbox_logo.png" alt="PicBox" />
         <h1>PicBox 사용설명서</h1>
       </div>
       <div class="head-actions">
@@ -433,7 +434,7 @@
           <div class="sec-block">
             <div class="sec-head"><span class="sec-tag">옵션 적용</span><span class="sec-name">선택적용 vs 일괄적용 · 삭제</span></div>
             <ul class="list">
-              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">선택적용(N번)</span>: 1번 카드에서 바꾼 포맷·화질·용량 설정을 현재 선택된 사진 1장에만 적용합니다. (사진마다 다른 포맷/용량 지정 가능)</span></li>
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">선택적용(N장)</span>: 02번에서 썸네일을 터치해 다중 체크(✓)한 사진들을 03 정밀조정·04 사진꾸미기 작업 대상으로 전송합니다. 여러 장 선택 시 03·04 상단 <span class="key-badge">◀ ▶</span> 버튼으로 바로 이동하며 편집할 수 있습니다.</span></li>
               <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">일괄적용(N장)</span>: 1번 카드의 현재 설정을 불러온 모든 사진에 한꺼번에 적용합니다.</span></li>
               <li><span class="dot">3</span><span class="li-txt">적용하지 않은 변경 사항이 있으면 버튼 테두리가 강조되어 하단 요약 줄에 <span class="key-badge">▶ 대기</span> 상태로 안내됩니다.</span></li>
               <li><span class="dot">4</span><span class="li-txt"><span class="key-badge">삭제</span>: 현재 선택된 사진을 목록에서 제거하고 메모리도 즉시 정리합니다.</span></li>
@@ -609,6 +610,7 @@
           <div class="sec-block">
             <div class="sec-head"><span class="sec-tag">미리보기</span><span class="sec-name">크기 · 규격 · 용량 · 파일명 확인</span></div>
             <ul class="list">
+              <li><span class="dot">0</span><span class="li-txt"><b>작업분만 자동 저장</b>: 03 정밀조정 또는 04 사진꾸미기에서 실제 작업한 사진만 자동 표시·저장됩니다. (03 미작업 + 04만 꾸민 경우 원본 비율 유지) 여러 장일 때는 짧은 터치로 선택/해제, 길게 누르면 확대 확인됩니다.</span></li>
               <li><span class="dot">1</span><span class="li-txt">5번 카드를 펼치거나 3·4번을 수정하면 <b>최종 픽셀(px), 포맷/DPI/제한용량, 계산된 KB, 자동 파일명</b>이 실시간 표시됩니다.</span></li>
             </ul>
           </div>
