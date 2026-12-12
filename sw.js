@@ -1,7 +1,7 @@
 const CACHE_NAME = 'picbox-v1.8.1';
 const ASSETS = [
   './', './index.html', './manifest.json', './picbox_help.html',
-  './picbox_logo.png', './kpicbox_logo.png', './picbox_login.png',
+  './picbox_logo.png', './kpicbox_logo.png', './klpicbox_logo.png', './picbox_login.png',
   './css/app.css', './css/skins.css',
   './js/gate.js', './js/skin.js', './js/presets.js', './js/gif-encoder.js',
   './js/crop-snap.js', './js/filter-engine.js', './js/overlay-editor.js',
