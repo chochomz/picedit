@@ -13,7 +13,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PicBox" />
   <meta property="og:title" content="PicBox 사진 변환기" />
-  <meta property="og:description" content="" />
+  <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
   <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=1.8.2" />
   <meta property="og:image:type" content="image/png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.8.4" />
-  <link rel="stylesheet" href="./css/skins.css?v=1.8.4" />
+  <link rel="stylesheet" href="./css/app.css?v=1.9.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.9.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -101,6 +101,28 @@
     </div>
   </div>
 
+  <div id="saveOptModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="saveOptTitle">
+    <div class="modal-card save-opt-card">
+      <h3 id="saveOptTitle" class="modal-title">저장 · 공유 방식 선택</h3>
+      <p id="saveOptSub" class="save-opt-sub">선택된 사진의 저장 또는 공유 방식을 골라주세요</p>
+      <div class="save-opt-list">
+        <button type="button" id="btnSaveModeFile" class="save-opt-btn pri">
+          <span class="save-opt-ico" aria-hidden="true">📦</span>
+          <span class="save-opt-txt"><strong>파일저장</strong><span id="saveModeFileDesc">단일 파일 또는 ZIP/PDF 묶음으로 저장</span></span>
+        </button>
+        <button type="button" id="btnSaveModeEach" class="save-opt-btn">
+          <span class="save-opt-ico" aria-hidden="true">🖼️</span>
+          <span class="save-opt-txt"><strong>이미지 저장 (각각 저장)</strong><span>편집된 사진을 1장씩 개별 이미지로 저장</span></span>
+        </button>
+        <button type="button" id="btnSaveModeKakao" class="save-opt-btn kakao">
+          <span class="save-opt-ico" aria-hidden="true">💬</span>
+          <span class="save-opt-txt"><strong>카톡공유</strong><span>편집된 사진을 카카오톡 등 공유시트로 전송</span></span>
+        </button>
+      </div>
+      <button type="button" id="btnCloseSaveOpt" class="mail-btn-cancel" style="width:100%;">닫기</button>
+    </div>
+  </div>
+
   <section id="loginStage" class="login-stage" aria-label="PicBox 로그인">
     <div id="loginCard" class="login-card">
       <img src="./picbox_login.png" alt="PicBox 로그인" class="login-img" draggable="false" />
@@ -118,8 +140,9 @@
 
   <main id="workspace" class="workspace locked" inert>
     <div class="main-verse" aria-label="성경 말씀">
-      <p class="verse-text">하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라 <span class="verse-ref">(요한복음 3:16)</span></p>
+      <p id="mainVerseText" class="verse-text">하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라 <span class="verse-ref">(요한복음 3:16)</span></p>
     </div>
+    <div class="main-verse-sep" aria-hidden="true"></div>
     <div class="quick-icon-bar" aria-label="빠른 기능">
       <button type="button" id="btnInstall" class="quick-icon-btn">
         <span class="q-icon-wrap">
@@ -153,7 +176,7 @@
             <line x1="21" y1="12" x2="9" y2="12"></line>
           </svg>
         </span>
-        <span class="q-icon-lbl">logout</span>
+        <span class="q-icon-lbl">나가기</span>
       </button>
     </div>
 
@@ -404,6 +427,8 @@
 사진을 불러온 뒤 [선택적용]을 눌러주세요</div>
                   <div id="ovInlineWrap" class="ov-inline-wrap hidden">
                     <div class="ov-inline-tools">
+                      <button type="button" id="btnInlineScope" class="ov-in-btn" title="적용 범위(선택/현재줄)">선택</button>
+                      <button type="button" id="btnInlineFont" class="ov-in-btn" title="글꼴 변경">글꼴▾</button>
                       <button type="button" id="btnInlineDec" class="ov-in-btn" title="축소">A-</button>
                       <button type="button" id="btnInlineInc" class="ov-in-btn" title="확대">A+</button>
                       <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
@@ -422,11 +447,13 @@
                 </div>
 
                 <div id="ovPanelShape" class="ov-panel">
-                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>도형 선택 (16종)</span></div>
-                  <div id="ovShapeGrid" class="ov-shape-grid cols-8" aria-label="표준 도형 16종">
+                  <div class="ov-flow-hd"><span class="ov-flow-dot">1</span><span>도형 선택 (24종 · 비대칭은 좌하단 ↻로 방향전환)</span></div>
+                  <div id="ovShapeGrid" class="ov-shape-grid cols-6" aria-label="표준 도형 24종">
                     <button type="button" class="ov-shape-btn" data-shape="line" title="직선"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>직선</span></button>
-                    <button type="button" class="ov-shape-btn" data-shape="arrow" title="화살표"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="arrow" title="기본화살표"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="18" y2="6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><polyline points="11 5 19 5 19 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>화살</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="dblArrow" title="양방향화살표"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2.2"/><polyline points="9 8 4 12 9 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><polyline points="15 8 20 12 15 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>양화살</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="blockArrow" title="면화살표"><svg viewBox="0 0 24 24"><polygon points="3 9 13 9 13 5 21 12 13 19 13 15 3 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>면화살</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="curveArrow" title="곡선화살표"><svg viewBox="0 0 24 24"><path d="M4 18 Q10 5 19 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><polyline points="15 6 20 10 15 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>곡화살</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="rect" title="사각형"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>사각</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="roundRect" title="둥근사각"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>둥근</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="circle" title="원형"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>원형</span></button>
@@ -436,10 +463,16 @@
                     <button type="button" class="ov-shape-btn" data-shape="hexagon" title="육각형"><svg viewBox="0 0 24 24"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg><span>육각</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="star" title="별"><svg viewBox="0 0 24 24"><polygon points="12 3 14.9 9 21.5 9.9 16.7 14.5 17.9 21 12 17.8 6.1 21 7.3 14.5 2.5 9.9 9.1 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>별</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="heart" title="하트"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.8-9-9.5C1.8 7 4.4 4 7.6 4c1.9 0 3.5 1 4.4 2.5C12.9 5 14.5 4 16.4 4 19.6 4 22.2 7 21 10.5 19.5 15.2 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>하트</span></button>
-                    <button type="button" class="ov-shape-btn" data-shape="bubble" title="말풍선"><svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>말풍</span></button>
-                    <button type="button" class="ov-shape-btn" data-shape="cloud" title="구름"><svg viewBox="0 0 24 24"><path d="M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.6 3.8 3.8 0 0 0 6.5 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>구름</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="ribbon" title="배지리본"><svg viewBox="0 0 24 24"><polygon points="4 6 20 6 18 12 20 18 4 18 6 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>리본</span></button>
                     <button type="button" class="ov-shape-btn" data-shape="cross" title="십자"><svg viewBox="0 0 24 24"><path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>십자</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="bubble" title="둥근말풍선"><svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4 4v-4H7a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>둥근말풍</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="bubbleOval" title="타원말풍선"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 6.5S17 17 12 17c-1.2 0-2.3-.2-3.3-.5L5 20l1-4.5C4.1 14.3 3 12.5 3 10.5 3 7 7 4 12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>타원말풍</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="bubbleRect" title="직각말풍선"><svg viewBox="0 0 24 24"><path d="M3 4h18v12h-9l-4 4v-4H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>직각말풍</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="bubbleShout" title="외침말풍선"><svg viewBox="0 0 24 24"><polygon points="12 2 14.5 6.5 19.5 4.5 18 9.5 22 12 17.5 14.5 19 19 14 17 10 21 9 16 4 17 6 12 2 9.5 7 8 6 3.5 10.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>외침말풍</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cloud" title="뭉게구름"><svg viewBox="0 0 24 24"><path d="M6.5 18h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.6 3.8 3.8 0 0 0 6.5 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>구름</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cloudFluffy" title="솜사탕구름"><svg viewBox="0 0 24 24"><path d="M7 17.5c-2.5 0-4-1.5-4-3.5s1.4-3.3 3.2-3.5C6.5 7.5 9.2 6 12 7.5c2.8-1.5 5.5 0 5.8 3 1.8.2 3.2 1.5 3.2 3.5s-1.5 3.5-4 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>솜구름</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cloudThought" title="생각구름"><svg viewBox="0 0 24 24"><path d="M7 15h10a3.4 3.4 0 0 0 .6-6.7A4.6 4.6 0 0 0 8.5 7 3.2 3.2 0 0 0 7 15z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8" cy="18.2" r="1.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5.5" cy="20.6" r="0.9" fill="currentColor"/></svg><span>생각구름</span></button>
+                    <button type="button" class="ov-shape-btn" data-shape="cloudBurst" title="강조구름"><svg viewBox="0 0 24 24"><path d="M12 3.5c1.6 0 2.6 1.4 3.8 1.9 1.3.5 3-.2 3.8 1.1.8 1.3-.1 2.9.4 4.2.5 1.3 2 2 2 3.5s-1.5 2.2-2 3.5c-.5 1.3.4 2.9-.4 4.2-.8 1.3-2.5.6-3.8 1.1-1.2.5-2.2 1.9-3.8 1.9s-2.6-1.4-3.8-1.9c-1.3-.5-3 .2-3.8-1.1-.8-1.3.1-2.9-.4-4.2-.5-1.3-2-2-2-3.5s1.5-2.2 2-3.5c.5-1.3-.4-2.9.4-4.2.8-1.3 2.5-.6 3.8-1.1C9.4 4.9 10.4 3.5 12 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg><span>강조구름</span></button>
                   </div>
                 </div>
 
@@ -539,12 +572,12 @@
                   <div id="fltPaneDecor" class="flt-pane hidden">
                     <div id="fltDecorGrid" class="flt-grid cols-5" aria-label="장식 및 Page Curl 효과">
                       <button type="button" class="flt-btn active" data-decor="none">없음</button>
-                      <button type="button" class="flt-btn" data-decor="pageCurl">PageCurl</button>
-                      <button type="button" class="flt-btn" data-decor="polaroid">폴라로이드</button>
+                      <button type="button" class="flt-btn" data-decor="pageCurl">구부림</button>
+                      <button type="button" class="flt-btn" data-decor="polaroid">즉석사진</button>
                       <button type="button" class="flt-btn" data-decor="filmFrame">필름컷</button>
                       <button type="button" class="flt-btn" data-decor="tornEdge">찢김효과</button>
                     </div>
-                    <div id="fltCurlRow" class="flt-dir-row hidden" aria-label="Page Curl 귀퉁이 선택">
+                    <div id="fltCurlRow" class="flt-dir-row hidden" aria-label="구부림 귀퉁이 선택">
                       <span class="ov-lbl">귀퉁이</span>
                       <button type="button" class="flt-mini" data-curl="tl">좌상</button>
                       <button type="button" class="flt-mini" data-curl="tr">우상</button>
@@ -592,6 +625,17 @@
                     <span class="ov-lbl">투명</span>
                     <input type="range" id="ovOpacitySlider" class="ov-range" min="20" max="100" step="5" value="100" />
                     <span id="ovOpacityVal" class="ov-val">100%</span>
+                  </div>
+                  <div id="ovMaskRow" class="ov-mask-row">
+                    <button type="button" id="btnOvMaskToggle" class="ov-mask-tag" style="border:0;cursor:pointer;">가리기</button>
+                    <label class="adj-switch ov-mask-sw" for="ovMaskModeChk" aria-label="모자이크 또는 흐림 전환">
+                      <input type="checkbox" id="ovMaskModeChk" class="ratio-chk" />
+                      <span class="ratio-lbl lbl-lock">모자이크</span>
+                      <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                      <span class="ratio-lbl lbl-free">흐림</span>
+                    </label>
+                    <input type="range" id="ovMaskSlider" class="ov-range" min="0" max="100" step="5" value="0" />
+                    <span id="ovMaskVal" class="ov-val">OFF</span>
                   </div>
                 </div>
                 </div>
@@ -655,14 +699,14 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.8.4"></script>
-  <script src="./js/skin.js?v=1.8.4"></script>
-  <script src="./js/presets.js?v=1.8.4"></script>
-  <script src="./js/gif-encoder.js?v=1.8.4"></script>
-  <script src="./js/crop-snap.js?v=1.8.4"></script>
-  <script src="./js/filter-engine.js?v=1.8.4"></script>
-  <script src="./js/overlay-editor.js?v=1.8.4"></script>
-  <script src="./js/converter.js?v=1.8.4"></script>
-  <script src="./js/app.js?v=1.8.4"></script>
+  <script src="./js/gate.js?v=1.9.0"></script>
+  <script src="./js/skin.js?v=1.9.0"></script>
+  <script src="./js/presets.js?v=1.9.0"></script>
+  <script src="./js/gif-encoder.js?v=1.9.0"></script>
+  <script src="./js/crop-snap.js?v=1.9.0"></script>
+  <script src="./js/filter-engine.js?v=1.9.0"></script>
+  <script src="./js/overlay-editor.js?v=1.9.0"></script>
+  <script src="./js/converter.js?v=1.9.0"></script>
+  <script src="./js/app.js?v=1.9.0"></script>
 </body>
 </html>
