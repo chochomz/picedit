@@ -350,7 +350,7 @@ body.unlocked .q-icon-lbl { font-size: 10.5px; font-weight: 800; letter-spacing:
   body.unlocked .q-icon-lbl { font-size: 9.5px; }
 }
 
-/* 5. 우측 하단 고급 연한 필기체 서명 (Designed by Christianus sooo · 10대 테마 + 계절4종) */
+/* 5. 우측 하단 고급 연한 필기체 서명 (Designed by sooo · 10대 테마 + 계절4종) */
 .site-credit {
   width: 100%; text-align: center; padding: 0;
   font-family: "Dancing Script", cursive;
@@ -731,3 +731,185 @@ body[data-skin="darkpro"] .ov-flow-wrap .ov-border-btn.active { color: #0f172a !
   color: var(--sub); font-weight: 700;
 }
 /* === PICBOX_V181_END === */
+
+/* === PICBOX_V184_START === */
+/* =========================================================================
+ * PicBox v1.8.4 · 상단 말씀(테마문자·80%폭·서명+1단계농도·1.5배여백)
+ *                · 무테두리 초소형 ✉️ + 테마 연동 메일창 · 03/04 안내문구+😊
+ * ========================================================================= */
+
+.main-verse {
+  width: 80%;
+  margin: 6px auto 16px;
+  padding: 0;
+  text-align: center;
+  user-select: none; -webkit-user-select: none;
+  pointer-events: none;
+}
+body.unlocked .quick-icon-bar {
+  margin-bottom: 21px;
+}
+@media (max-width: 360px) {
+  .main-verse { width: 80%; margin: 5px auto 15px; }
+  body.unlocked .quick-icon-bar { margin-bottom: 18px; }
+}
+.verse-text {
+  margin: 0;
+  font-family: var(--pb-title-font, inherit);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.52;
+  letter-spacing: -0.25px;
+  word-break: keep-all;
+  color: var(--pb-verse-txt, rgba(100, 116, 139, 0.64));
+}
+.verse-ref {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: -0.15px;
+  white-space: nowrap;
+  color: var(--pb-verse-ref, rgba(100, 116, 139, 0.72));
+}
+@media (max-width: 360px) {
+  .verse-text { font-size: 10.4px; line-height: 1.48; }
+  .verse-ref  { font-size: 9.5px; }
+}
+
+body[data-skin="pastel"]   { --pb-verse-txt: rgba(100, 116, 139, 0.64); --pb-verse-ref: rgba(29, 78, 216, 0.62); }
+body[data-skin="darkroom"] { --pb-verse-txt: rgba(224, 185, 175, 0.62); --pb-verse-ref: rgba(224, 109, 94, 0.72); }
+body[data-skin="minimal"]  { --pb-verse-txt: rgba(31, 31, 31, 0.54);    --pb-verse-ref: rgba(31, 31, 31, 0.64); }
+body[data-skin="vintage"]  { --pb-verse-txt: rgba(125, 82, 40, 0.64);   --pb-verse-ref: rgba(125, 82, 40, 0.74); }
+body[data-skin="family"]   { --pb-verse-txt: rgba(168, 96, 46, 0.62);   --pb-verse-ref: rgba(184, 94, 34, 0.72); }
+body[data-skin="season"]   { --pb-verse-txt: rgba(64, 112, 42, 0.62);   --pb-verse-ref: rgba(59, 114, 32, 0.72); }
+body[data-skin="season"][data-season="summer"] { --pb-verse-txt: rgba(36, 112, 105, 0.62); --pb-verse-ref: rgba(31, 107, 100, 0.72); }
+body[data-skin="season"][data-season="autumn"] { --pb-verse-txt: rgba(160, 82, 40, 0.62);  --pb-verse-ref: rgba(156, 73, 29, 0.72); }
+body[data-skin="season"][data-season="winter"] { --pb-verse-txt: rgba(62, 104, 152, 0.62); --pb-verse-ref: rgba(50, 92, 138, 0.72); }
+body[data-skin="cinema"]   { --pb-verse-txt: rgba(148, 198, 208, 0.60); --pb-verse-ref: rgba(127, 208, 216, 0.72); }
+body[data-skin="booth"]    { --pb-verse-txt: rgba(196, 82, 124, 0.62);  --pb-verse-ref: rgba(194, 68, 114, 0.72); }
+body[data-skin="gallery"]  { --pb-verse-txt: rgba(28, 28, 28, 0.54);    --pb-verse-ref: rgba(28, 28, 28, 0.64); }
+body[data-skin="darkpro"]  { --pb-verse-txt: rgba(130, 185, 180, 0.60); --pb-verse-ref: rgba(74, 216, 188, 0.72); }
+
+.site-credit.main-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+.site-credit.main-credit span {
+  pointer-events: none;
+}
+.credit-mail-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 4px 5px;
+  margin: -4px -3px -4px 0;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 10.5px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.74;
+  transition: transform .15s ease, opacity .15s ease;
+}
+.credit-mail-btn:hover { opacity: 1; transform: scale(1.12); }
+.credit-mail-btn:active { transform: scale(0.92); }
+
+.mail-modal-card {
+  max-width: 316px;
+  padding: 18px 16px 15px;
+  border-radius: var(--pb-rad, 14px);
+  background: var(--pb-card, #ffffff);
+  border: 1.5px solid var(--pb-bd, #cbd5e1);
+  color: var(--pb-txt, #111827);
+}
+body[data-skin="pastel"] .mail-modal-card {
+  background: #ffffff;
+  border-color: #9ec5fe;
+  border-radius: 14px;
+  color: #111827;
+}
+.mail-modal-ico {
+  margin: 0 auto 6px;
+  font-size: 19px;
+  line-height: 1;
+  border: 0;
+  background: transparent;
+}
+.mail-modal-card .modal-title {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--pb-txt, #111827);
+}
+.mail-modal-desc {
+  margin: 0 0 14px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: var(--pb-ctrl-bg, #f8fafc);
+  border: 1px solid var(--pb-bd, #e2e8f0);
+  color: var(--pb-txt, #334155);
+  font-size: 12.5px;
+  line-height: 1.58;
+  text-align: center;
+  word-break: keep-all;
+  white-space: normal;
+}
+body[data-skin="pastel"] .mail-modal-desc {
+  background: #f2f7ff;
+  border-color: #dbeafe;
+  color: #1e293b;
+}
+.mail-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mail-btn-cancel {
+  flex: 1;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #f8fafc);
+  color: var(--pb-sub, #475569);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mail-btn-send {
+  flex: 1.35;
+  height: 36px;
+  max-width: none;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: var(--pb-acc, #1d4ed8);
+  color: var(--pb-acc-txt, #ffffff);
+}
+
+.crop-empty {
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.58);
+  line-height: 1.54;
+  letter-spacing: -0.25px;
+}
+.crop-empty::before {
+  content: "😊";
+  font-size: 19px;
+  line-height: 1;
+  opacity: 0.76;
+}
+/* === PICBOX_V184_END === */
