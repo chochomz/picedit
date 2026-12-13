@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '1.8.3';
+  window.__PICBOX_VER = '1.8.4';
 
   const FONT_GROUPS = [
     {

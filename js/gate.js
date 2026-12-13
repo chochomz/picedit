@@ -527,13 +527,21 @@
       });
     }
 
-    /* PICBOX_MAIL_V183_START */
+    /* PICBOX_MAIL_V184_START */
     const mailModal = document.getElementById('mailModal');
     const btnCreditMail = document.getElementById('btnCreditMail');
     const btnCloseMailModal = document.getElementById('btnCloseMailModal');
     const btnSendMail = document.getElementById('btnSendMail');
-    function openMailModal() {
+    function getMailAddr() {
+      return ['yhpdaddy', 'gmail.com'].join('@');
+    }
+    function openMailModal(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
       if (!_ok || _blocked || !mailModal) return;
+      if (btnSendMail) {
+        const subj = encodeURIComponent('[PicBox] 문의 및 기능 제안');
+        btnSendMail.setAttribute('href', 'mailto:' + getMailAddr() + '?subject=' + subj);
+      }
       mailModal.classList.remove('hidden');
       mailModal.setAttribute('aria-hidden', 'false');
     }
@@ -541,28 +549,21 @@
       if (!mailModal) return;
       mailModal.classList.add('hidden');
       mailModal.setAttribute('aria-hidden', 'true');
+      if (btnSendMail) btnSendMail.setAttribute('href', '#');
     }
     if (btnCreditMail) btnCreditMail.addEventListener('click', openMailModal);
     if (btnCloseMailModal) btnCloseMailModal.addEventListener('click', closeMailModal);
     if (mailModal) mailModal.addEventListener('click', (e) => { if (e.target === mailModal) closeMailModal(); });
     if (btnSendMail) {
-      btnSendMail.addEventListener('click', () => {
-        if (!_ok || _blocked) return;
-        const addr = ['yhpdaddy', 'gmail.com'].join('@');
-        const subj = encodeURIComponent('[PicBox] 문의 및 기능 제안');
-        closeMailModal();
-        const a = document.createElement('a');
-        a.href = 'mailto:' + addr + '?subject=' + subj;
-        a.className = 'hidden';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        showToast('메일 앱을 실행합니다 (' + addr + ')');
+      btnSendMail.addEventListener('click', (e) => {
+        if (!_ok || _blocked) { e.preventDefault(); return; }
+        showToast('메일 앱을 실행합니다 (' + getMailAddr() + ')');
+        setTimeout(closeMailModal, 180);
       });
     }
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMailModal(); });
     window.addEventListener('app:logout', closeMailModal);
-    /* PICBOX_MAIL_V183_END */
+    /* PICBOX_MAIL_V184_END */
 
     const btnHelp = document.getElementById('btnHelp');
     if (btnHelp) {
