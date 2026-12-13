@@ -2,7 +2,7 @@
   const SHARE_CONFIG = {
     KAKAO_JS_KEY: "2d7d28c22961a71699db81f0685d2013",
     TITLE: "PicBox",
-    DESCRIPTION: "사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!",
+    DESCRIPTION: "사진편집, 이제 쉽고 편리하게!  찍고, 꾸미고 저장하는 재미!",
     IMAGE_FILE: 'kpicbox_logo.png'
   };
 
