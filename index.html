@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=1.8.2" />
-  <link rel="stylesheet" href="./css/skins.css?v=1.8.2" />
+  <link rel="stylesheet" href="./css/app.css?v=1.8.3" />
+  <link rel="stylesheet" href="./css/skins.css?v=1.8.3" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -89,6 +89,18 @@
     </div>
   </div>
 
+  <div id="mailModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mailModalTitle">
+    <div class="modal-card mail-modal-card">
+      <div class="mail-modal-ico" aria-hidden="true">✉️</div>
+      <h3 id="mailModalTitle" class="modal-title">의견 · 문의 보내기</h3>
+      <p id="mailModalDesc" class="modal-desc mail-modal-desc">자유롭게 사용해 보시고 불편한 점이나 기능의 수정 제안 사항이 있으시면 메일을 보내주세요. ^^</p>
+      <div class="mail-modal-actions">
+        <button type="button" id="btnCloseMailModal" class="mail-btn-cancel">닫기</button>
+        <button type="button" id="btnSendMail" class="primary-btn mail-btn-send">보냅니다</button>
+      </div>
+    </div>
+  </div>
+
   <section id="loginStage" class="login-stage" aria-label="PicBox 로그인">
     <div id="loginCard" class="login-card">
       <img src="./picbox_login.png" alt="PicBox 로그인" class="login-img" draggable="false" />
@@ -100,11 +112,14 @@
       </div>
       <input type="text" id="gateInput" class="login-hidden-input" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="접속코드 4자리" />
     </div>
-    <div class="site-credit login-credit" aria-label="Credit">Designed by Christianus sooo</div>
+    <div class="site-credit login-credit" aria-label="Credit">Designed by sooo</div>
   </section>
   <div id="topToast" class="top-toast" aria-live="polite"></div>
 
   <main id="workspace" class="workspace locked" inert>
+    <div class="main-verse" aria-label="성경 말씀">
+      <p class="verse-text">하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라 <span class="verse-ref">(요한복음 3:16)</span></p>
+    </div>
     <div class="quick-icon-bar" aria-label="빠른 기능">
       <button type="button" id="btnInstall" class="quick-icon-btn">
         <span class="q-icon-wrap">
@@ -635,19 +650,19 @@
         </section>
       </div>
     </div>
-    <footer class="site-credit main-credit" aria-label="Credit">Designed by Christianus sooo</footer>
+    <footer class="site-credit main-credit" aria-label="Credit"><span>Designed by sooo</span><button type="button" id="btnCreditMail" class="credit-mail-btn" aria-label="개발자에게 메일 보내기" title="메일 보내기">✉️</button></footer>
   </main>
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=1.8.2"></script>
-  <script src="./js/skin.js?v=1.8.2"></script>
-  <script src="./js/presets.js?v=1.8.2"></script>
-  <script src="./js/gif-encoder.js?v=1.8.2"></script>
-  <script src="./js/crop-snap.js?v=1.8.2"></script>
-  <script src="./js/filter-engine.js?v=1.8.2"></script>
-  <script src="./js/overlay-editor.js?v=1.8.2"></script>
-  <script src="./js/converter.js?v=1.8.2"></script>
-  <script src="./js/app.js?v=1.8.2"></script>
+  <script src="./js/gate.js?v=1.8.3"></script>
+  <script src="./js/skin.js?v=1.8.3"></script>
+  <script src="./js/presets.js?v=1.8.3"></script>
+  <script src="./js/gif-encoder.js?v=1.8.3"></script>
+  <script src="./js/crop-snap.js?v=1.8.3"></script>
+  <script src="./js/filter-engine.js?v=1.8.3"></script>
+  <script src="./js/overlay-editor.js?v=1.8.3"></script>
+  <script src="./js/converter.js?v=1.8.3"></script>
+  <script src="./js/app.js?v=1.8.3"></script>
 </body>
 </html>
