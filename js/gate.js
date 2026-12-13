@@ -2,7 +2,7 @@
   const SHARE_CONFIG = {
     KAKAO_JS_KEY: "2d7d28c22961a71699db81f0685d2013",
     TITLE: "PicBox",
-    DESCRIPTION: "사진편집, 이제 쉽고 편리하게!  찍고, 꾸미고 저장하는 재미!",
+    DESCRIPTION: "사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!",
     IMAGE_FILE: 'kpicbox_logo.png'
   };
 
@@ -108,7 +108,12 @@
     const hasReferrer = !!(document.referrer && document.referrer.trim().length > 0);
     let hasSession = false;
     try { hasSession = sessionStorage.getItem(ENTRY_KEY) === '1'; } catch (_) {}
-    const allowedEntry = isLocal || isStandalone || hasReferrer || hasSession || qOpen === 'app' || qOpen === 'pb' || qReload;
+    let hasReloadTok = false;
+    try {
+      const rt = sessionStorage.getItem('picbox_reload_tok') || '';
+      if (qReload && rt && rt === (new URL(location.href).searchParams.get('_r') || '')) { hasReloadTok = true; sessionStorage.removeItem('picbox_reload_tok'); }
+    } catch (_) {}
+    const allowedEntry = isLocal || isStandalone || hasReferrer || hasSession || qOpen === 'app' || qOpen === 'pb' || hasReloadTok;
     if (!allowedEntry) {
       showBlockScreen('직접 주소 접근 차단', '브라우저 주소창 직접 입력은 제한됩니다.\n카카오톡 공유 링크 또는 홈 화면 아이콘으로 접속해 주세요.');
       return false;
@@ -159,7 +164,7 @@
     try { if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'HARD_CLEAR_CACHE' }); } catch (_) {}
     try { if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } } catch (_) {}
     try { if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.unregister().catch(() => {}))); } } catch (_) {}
-    try { const u = new URL(location.href); u.searchParams.set('_r', String(Date.now())); location.replace(u.toString()); } catch (_) { location.reload(); }
+    try { const tok = String(Date.now()); try { sessionStorage.setItem('picbox_reload_tok', tok); } catch (_) {} const u = new URL(location.href); u.searchParams.set('_r', tok); location.replace(u.toString()); } catch (_) { location.reload(); }
   }
 
   function loadKakaoSdk(apiKey) {

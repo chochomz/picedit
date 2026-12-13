@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '1.8.4';
+  window.__PICBOX_VER = '1.9.0';
 
   const FONT_GROUPS = [
     {
@@ -39,11 +39,11 @@
     mode: 'id', presetId: 'passport', fmt: 'jpg', dpi: 300, maxKb: 0,
     pdfMode: 'fit', gifMode: 'single', swapped: false, userDimsDirty: false,
     adjMode: 'zoom', curZoom: 1, curRot: 0, maxPhotos: 30, dimBlocked: false, overCount: false,
-    photos: [], activeIdx: -1, editIdx: -1, pvViewIdx: -1, lastResult: null, openAcc: null, inlineEditId: null,
+    photos: [], activeIdx: -1, editIdx: -1, pvViewIdx: -1, lastResult: null, openAcc: null, inlineEditId: null, inlineScope: 'sel',
     ovStyle: {
       tab: 'shape', fltSub: 'tone', color: '#ef4444', strokeWidth: 3, fill: false,
       fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: true,
-      bgStyle: 'stroke', opacity: 100, borderStyle: 'none', borderWidth: 6
+      bgStyle: 'stroke', opacity: 100, borderStyle: 'none', borderWidth: 6, maskMode: 'mosaic', maskAmt: 0
     }
   };
 
@@ -263,7 +263,7 @@
     sp.dataset.sr = String(st.sizeRatio || (state.ovStyle.fontSize / 200));
     sp.style.fontFamily = sp.dataset.font; sp.style.color = sp.dataset.color;
     sp.style.fontWeight = st.bold ? '700' : '400';
-    sp.style.fontSize = (previewScale ? Math.max(9, Math.min(34, Math.round((st.sizeRatio || 0.1) * previewScale))) : Math.max(11, Math.min(20, Math.round((st.sizeRatio || 0.1) * 140)))) + 'px';
+    sp.style.fontSize = (previewScale ? Math.max(13, Math.min(20, Math.round(13 + ((st.sizeRatio || 0.1) - 0.03) * 42))) : Math.max(12, Math.min(18, Math.round((st.sizeRatio || 0.1) * 135)))) + 'px'; sp.style.lineHeight = '1.34';
     sp.textContent = text; return sp;
   }
 
@@ -309,6 +309,92 @@
       body.append(h, grid);
     });
   }
+    function captureRichRange(ed) {
+    if (!ed) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      savedRichRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+  function expandRangeToCurrentLine(ed) {
+    if (!ed) return false;
+    const sel = window.getSelection();
+    if (!sel) return false;
+    if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer)) {
+      try { sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange()); } catch (_) {}
+    }
+    if (sel.rangeCount === 0 || !ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      const rAll = document.createRange(); rAll.selectNodeContents(ed); sel.removeAllRanges(); sel.addRange(rAll);
+      savedRichRange = rAll.cloneRange(); return true;
+    }
+    const nodes = Array.from(ed.childNodes);
+    if (!nodes.length) return false;
+    let cur = sel.getRangeAt(0).startContainer;
+    while (cur && cur.parentNode !== ed) cur = cur.parentNode;
+    let idx = nodes.indexOf(cur);
+    if (idx < 0) idx = Math.max(0, Math.min(nodes.length - 1, sel.getRangeAt(0).startOffset));
+    let s = idx, e = idx;
+    while (s > 0 && !(nodes[s - 1].nodeType === 1 && nodes[s - 1].tagName === 'BR')) s--;
+    while (e < nodes.length - 1 && !(nodes[e + 1].nodeType === 1 && nodes[e + 1].tagName === 'BR')) e++;
+    const nr = document.createRange();
+    nr.setStartBefore(nodes[s]); nr.setEndAfter(nodes[e]);
+    sel.removeAllRanges(); sel.addRange(nr);
+    savedRichRange = nr.cloneRange();
+    return true;
+  }
+  function adjustInlineSelectionSize(mult) {
+    const ed = $('ovInlineEditor'); if (!ed || !state.inlineEditId) return false;
+    if (state.inlineScope === 'line') expandRangeToCurrentLine(ed);
+    else if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer)) {
+      const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange.cloneRange()); }
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.getRangeAt(0).collapsed || !ed.contains(sel.getRangeAt(0).commonAncestorContainer)) return false;
+    const baseSz = Math.max(5, Math.min(50, Math.round(state.ovStyle.fontSize * mult)));
+    state.ovStyle.fontSize = baseSz;
+    if ($('ovFontSizeSlider')) $('ovFontSizeSlider').value = String(baseSz);
+    if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(baseSz);
+    applyStyleToRichSelection(ed, { fontSize: baseSz }, 240);
+    captureRichRange(ed);
+    commitInlineEditToItem();
+    return true;
+  }
+
+  /* 1-1) 상단 말씀 데이터 로드 + 안개 페이드/랜덤 전환 타이머 */
+  let logosTimer = null, logosList = [], logosIdx = 0;
+  function renderVerseDom(item) {
+    const el = $('mainVerseText'); if (!el || !item) return;
+    el.textContent = '';
+    el.appendChild(document.createTextNode(item.text + (item.ref ? ' ' : '')));
+    if (item.ref) {
+      const sp = document.createElement('span'); sp.className = 'verse-ref'; sp.textContent = '(' + item.ref + ')';
+      el.appendChild(sp);
+    }
+  }
+  async function initLogosDisplay() {
+    clearInterval(logosTimer);
+    let cfg = null;
+    try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) cfg = await r.json(); } catch (_) {}
+    try { const c = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); if (c && Array.isArray(c.items) && c.items.length) cfg = c; } catch (_) {}
+    if (!cfg || !Array.isArray(cfg.items) || !cfg.items.length) return;
+    logosList = cfg.items.filter((x) => x && x.text && String(x.text).trim());
+    if (!logosList.length) return;
+    logosIdx = 0; renderVerseDom(logosList[0]);
+    const ms = Math.max(1, Math.min(1440, Number(cfg.intervalMin) || 5)) * 60000;
+    if (logosList.length > 1) {
+      logosTimer = setInterval(() => {
+        const el = $('mainVerseText'); if (!el || logosList.length < 2) return;
+        el.classList.add('mist-out');
+        setTimeout(() => {
+          let next = logosIdx; while (next === logosIdx) next = Math.floor(Math.random() * logosList.length);
+          logosIdx = next; renderVerseDom(logosList[logosIdx]);
+          el.classList.remove('mist-out'); el.classList.add('mist-in');
+          requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('mist-in')));
+        }, 1360);
+      }, ms);
+    }
+  }
+
   function openFontModal() {
     if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection();
     savedRichRange = (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).cloneRange() : null;
@@ -334,7 +420,7 @@
   function commitInlineEditToItem() {
     if (!state.inlineEditId || !window.OverlayEditor) return; const ed = $('ovInlineEditor'), it = window.OverlayEditor.getSelected(); if (!ed || !it || it.id !== state.inlineEditId) return;
     const runs = extractRunsFromRichEl(ed, { fontFamily: it.kind === 'text' ? (it.fontFamily || state.ovStyle.fontFamily) : (it.textFontFamily || state.ovStyle.fontFamily), color: it.kind === 'text' ? (it.color || '#ffffff') : (it.textColor || '#ffffff'), bold: it.kind === 'text' ? !!it.bold : (it.textBold !== undefined ? !!it.textBold : true), sizeRatio: it.kind === 'text' ? (it.fontRatio || 0.10) : (it.textSizeRatio || 0.08) });
-    if (it.kind === 'text') { window.OverlayEditor.updateItem(it.id, { runs }, false); renderRunsToRichEl($('ovRichEditor'), runs, '', 0); } else window.OverlayEditor.updateItem(it.id, { innerRuns: runs }, false);
+    if (it.kind === 'text') window.OverlayEditor.updateItem(it.id, { runs }, false); else window.OverlayEditor.updateItem(it.id, { innerRuns: runs }, false);
   }
   function closeInlineEdit(commit) { if (commit) commitInlineEditToItem(); state.inlineEditId = null; if (window.OverlayEditor) window.OverlayEditor.setEditingId(null); if ($('ovInlineWrap')) $('ovInlineWrap').classList.add('hidden'); }
 
@@ -349,9 +435,10 @@
     if ($('ovCommonBar')) $('ovCommonBar').classList.toggle('hidden', state.ovStyle.tab === 'filter');
     if ($('ovShapeCtrlRow')) $('ovShapeCtrlRow').classList.toggle('hidden', state.ovStyle.tab !== 'shape');
     if ($('ovOpWrap')) $('ovOpWrap').classList.toggle('hidden', state.ovStyle.tab === 'border' || state.ovStyle.tab === 'filter');
+    syncMaskRowVisibility();
     if ($('ovFlowWrap')) $('ovFlowWrap').dataset.activeTab = state.ovStyle.tab;
     if ($('ovCommonStepLbl')) {
-      const map = { shape: '색상 · 채움 · 굵기 · 투명도', text: '문자 색상 · 투명도', border: '테두리 색상 선택', filter: '' };
+      const map = { shape: '색상 · 채움 · 굵기 · 투명도 · 가리기', text: '문자 색상 · 투명도', border: '테두리 색상 선택', filter: '' };
       $('ovCommonStepLbl').textContent = map[state.ovStyle.tab] || '스타일 설정';
     }
   }
@@ -398,6 +485,19 @@
     if ($('fltDecorAmt')) $('fltDecorAmt').value = String(f.decorAmt); if ($('fltDecorAmtVal')) $('fltDecorAmtVal').textContent = f.decorAmt + '%';
   }
 
+    function syncMaskRowVisibility() {
+    const row = $('ovMaskRow'); if (!row) return;
+    const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
+    const isClosed = !sel || (window.OverlayEditor && window.OverlayEditor.isClosedShape(sel));
+    row.classList.toggle('hidden', state.ovStyle.tab !== 'shape' || !isClosed);
+    const amt = (sel && sel.kind === 'shape' && sel.maskAmt != null) ? Number(sel.maskAmt) : state.ovStyle.maskAmt;
+    const mode = (sel && sel.kind === 'shape' && sel.maskMode) ? sel.maskMode : state.ovStyle.maskMode;
+    state.ovStyle.maskAmt = amt; state.ovStyle.maskMode = mode;
+    if ($('ovMaskModeChk')) $('ovMaskModeChk').checked = (mode === 'blur');
+    if ($('ovMaskSlider')) $('ovMaskSlider').value = String(amt);
+    if ($('ovMaskVal')) $('ovMaskVal').textContent = amt > 0 ? (amt + '%') : 'OFF';
+  }
+
   function syncOverlayButtons() {
     const ph = getEditPhoto();
     const list = (ph && Array.isArray(ph.overlays)) ? ph.overlays : [];
@@ -410,7 +510,7 @@
     if ($('btnOvRedo')) $('btnOvRedo').disabled = !(window.OverlayEditor && window.OverlayEditor.canRedo && window.OverlayEditor.canRedo());
     if ($('btnOvDel')) $('btnOvDel').disabled = !sel;
     if ($('btnOvClear')) $('btnOvClear').disabled = !hasAny;
-    if ($('btnOvAddText')) $('btnOvAddText').textContent = (sel && sel.kind === 'text') ? '새로추가' : '+ 추가';
+    if ($('btnOvAddText')) $('btnOvAddText').textContent = '+ 추가'; syncMaskRowVisibility();
   }
 
   function syncOverlayControlsFromItem(sel) {
@@ -433,7 +533,7 @@
       if ($('ovFontSizeSlider')) $('ovFontSizeSlider').value = String(state.ovStyle.fontSize);
       if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(state.ovStyle.fontSize);
       syncOvBoldBtnUI(state.ovStyle.bold); syncOvBgBtnUI(state.ovStyle.bgStyle);
-      if (document.activeElement !== $('ovRichEditor')) renderRunsToRichEl($('ovRichEditor'), sel.runs, sel.text || '', 0);
+      /* v1.9.0: 기존 문자 선택 시 하단 입력창 리셋 상태 유지 (편집은 메인창 T) */
     }
     syncingOvUI = false;
   }
@@ -1122,7 +1222,7 @@
     try {
       syncInputsFromPreset(true); enforceMobileLimits(true); renderPresets(); renderCropFrameBar(); renderSlots();
       syncAdjUI(); syncOvBoldBtnUI(state.ovStyle.bold); syncOvBgBtnUI(state.ovStyle.bgStyle); syncFilterUI(defFilter());
-      syncEditorEmptyMessages(); renderEditorNavBars(); renderPreviewGrid(); renderPreviewMetaAndSmart(-1); updateCardSummaries();
+      syncEditorEmptyMessages(); renderEditorNavBars(); renderPreviewGrid(); renderPreviewMetaAndSmart(-1); updateCardSummaries(); initLogosDisplay(); window.addEventListener('storage', (ev) => { if (ev.key === 'picbox_logos_cache') initLogosDisplay(); });
       if (window.CropSnapEngine && window.CropSnapEngine.setOnFrameSelect) window.CropSnapEngine.setOnFrameSelect((id) => switchPresetInPlace(id));
       if (window.OverlayEditor && $('ovStage')) {
         window.OverlayEditor.init($('ovStage'), {
@@ -1304,10 +1404,36 @@
       if (item) toast(window.OverlayEditor.isClosedShape(item) ? '도형 추가 · 좌상단 T로 내부 문자 편집' : '도형 추가 · 드래그로 이동·크기·회전');
     });
     on('ovShapeFill', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.fill = !!e.target.checked; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fill: state.ovStyle.fill }, true); });
+    on('btnOvMaskToggle', 'click', () => {
+      if (!ensureEditReady()) return;
+      const next = state.ovStyle.maskAmt > 0 ? 0 : 45;
+      state.ovStyle.maskAmt = next;
+      if ($('ovMaskSlider')) $('ovMaskSlider').value = String(next);
+      if ($('ovMaskVal')) $('ovMaskVal').textContent = next > 0 ? (next + '%') : 'OFF';
+      window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: next }, true);
+      toast(next > 0 ? ('가리기 ON (' + (state.ovStyle.maskMode === 'blur' ? '흐림 ' : '모자이크 ') + next + '%)') : '가리기 OFF');
+    });
+    on('ovMaskModeChk', 'change', (e) => {
+      if (!isUnlocked() || syncingOvUI) return;
+      state.ovStyle.maskMode = e.target.checked ? 'blur' : 'mosaic';
+      const amt = state.ovStyle.maskAmt > 0 ? state.ovStyle.maskAmt : 45;
+      state.ovStyle.maskAmt = amt;
+      if ($('ovMaskSlider')) $('ovMaskSlider').value = String(amt);
+      if ($('ovMaskVal')) $('ovMaskVal').textContent = amt + '%';
+      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: amt }, true);
+    });
+    on('ovMaskSlider', 'input', (e) => {
+      if (!isUnlocked() || syncingOvUI) return;
+      const v = Number(e.target.value) || 0;
+      state.ovStyle.maskAmt = v;
+      if ($('ovMaskVal')) $('ovMaskVal').textContent = v > 0 ? (v + '%') : 'OFF';
+      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: v }, false);
+    });
     on('ovStrokeSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 3; state.ovStyle.strokeWidth = v; if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${v}px`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ strokeWidth: v }, false); });
 
     const bindPlainPaste = (edEl, onDone) => {
       if (!edEl) return;
+      edEl.addEventListener('drop', (ev) => { ev.preventDefault(); const pt = (ev.dataTransfer && ev.dataTransfer.getData('text/plain')) || ''; if (pt) { edEl.appendChild(document.createTextNode(pt.replace(/\r\n?/g, '\n'))); if (typeof onDone === 'function') onDone(); } });
       edEl.addEventListener('paste', (ev) => {
         ev.preventDefault(); const plain = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || ''; if (!plain) return;
         const clean = plain.replace(/\r\n?/g, '\n'); const sel = window.getSelection();
@@ -1330,7 +1456,7 @@
       if (!ensureEditReady()) return;
       closeInlineEdit(true); const runs = extractRunsFromRichEl($('ovRichEditor'));
       if (!runs.map((r) => r.text).join('').trim()) { toast('넣을 문자를 입력해 주세요'); if ($('ovRichEditor')) $('ovRichEditor').focus(); return; }
-      if (window.OverlayEditor.addText(runs, state.ovStyle)) { toast('문자 추가 · 좌상단 T로 이미지 위 직접 편집'); if ($('ovRichEditor')) $('ovRichEditor').blur(); }
+      if (window.OverlayEditor.addText(runs, state.ovStyle)) { toast('문자 추가 완료 · 메인창 [T]로 자유 편집'); if ($('ovRichEditor')) { $('ovRichEditor').textContent = ''; $('ovRichEditor').blur(); } }
     });
     const inEd = $('ovInlineEditor');
     if (inEd) {
@@ -1340,13 +1466,33 @@
       bindPlainPaste(inEd, () => commitInlineEditToItem());
     }
     on('btnInlineDone', 'click', () => closeInlineEdit(true));
-    on('btnInlineDec', 'click', () => { if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return; commitInlineEditToItem(); const box = window.OverlayEditor.scaleItem(state.inlineEditId, 0.9); if (box) positionInlineBox(box); });
-    on('btnInlineInc', 'click', () => { if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return; commitInlineEditToItem(); const box = window.OverlayEditor.scaleItem(state.inlineEditId, 1.12); if (box) positionInlineBox(box); });
+    document.addEventListener('selectionchange', () => { const t = getActiveRichTarget(); if (t) captureRichRange(t); });
+    on('btnInlineScope', 'click', () => {
+      state.inlineScope = state.inlineScope === 'line' ? 'sel' : 'line';
+      const b = $('btnInlineScope'); if (b) { b.textContent = state.inlineScope === 'line' ? '현재줄' : '선택'; b.classList.toggle('on', state.inlineScope === 'line'); }
+      if (state.inlineScope === 'line') expandRangeToCurrentLine($('ovInlineEditor'));
+      toast(state.inlineScope === 'line' ? '현재 줄 전체 스타일 적용 모드' : '선택 글자 구간 스타일 적용 모드');
+    });
+    on('btnInlineFont', 'click', () => {
+      if (state.inlineScope === 'line') expandRangeToCurrentLine($('ovInlineEditor'));
+      else captureRichRange($('ovInlineEditor'));
+      openFontModal();
+    });
+    on('btnInlineDec', 'click', () => {
+      if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return;
+      if (adjustInlineSelectionSize(0.9)) return;
+      commitInlineEditToItem(); const box = window.OverlayEditor.scaleItem(state.inlineEditId, 0.9); if (box) positionInlineBox(box);
+    });
+    on('btnInlineInc', 'click', () => {
+      if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return;
+      if (adjustInlineSelectionSize(1.12)) return;
+      commitInlineEditToItem(); const box = window.OverlayEditor.scaleItem(state.inlineEditId, 1.12); if (box) positionInlineBox(box);
+    });
     const inResize = $('ovInlineResize');
     if (inResize) {
       let rsDrag = null;
       inResize.addEventListener('pointerdown', (e) => { if (!isUnlocked() || !state.inlineEditId || !window.OverlayEditor) return; e.preventDefault(); e.stopPropagation(); try { inResize.setPointerCapture(e.pointerId); } catch (_) {} commitInlineEditToItem(); rsDrag = { pid: e.pointerId, lastX: e.clientX, lastY: e.clientY }; }, { passive: false });
-      inResize.addEventListener('pointermove', (e) => { if (!rsDrag || e.pointerId !== rsDrag.pid || !state.inlineEditId || !window.OverlayEditor) return; e.preventDefault(); const delta = ((e.clientX - rsDrag.lastX) + (e.clientY - rsDrag.lastY)) * 0.5; if (Math.abs(delta) < 3) return; rsDrag.lastX = e.clientX; rsDrag.lastY = e.clientY; const box = window.OverlayEditor.scaleItem(state.inlineEditId, Math.max(0.88, Math.min(1.14, 1 + delta * 0.008))); if (box) positionInlineBox(box); }, { passive: false });
+      inResize.addEventListener('pointermove', (e) => { if (!rsDrag || e.pointerId !== rsDrag.pid || !state.inlineEditId || !window.OverlayEditor) return; e.preventDefault(); const delta = ((e.clientX - rsDrag.lastX) + (e.clientY - rsDrag.lastY)) * 0.5; if (Math.abs(delta) < 1.2) return; rsDrag.lastX = e.clientX; rsDrag.lastY = e.clientY; const box = window.OverlayEditor.scaleItem(state.inlineEditId, Math.max(0.92, Math.min(1.09, 1 + delta * 0.0065))); if (box) positionInlineBox(box); }, { passive: false });
       const endRs = (e) => { if (rsDrag && e.pointerId === rsDrag.pid) rsDrag = null; };
       inResize.addEventListener('pointerup', endRs); inResize.addEventListener('pointercancel', endRs);
     }
@@ -1357,6 +1503,7 @@
       const btn = e.target.closest('.font-opt-btn'); if (!btn || !isUnlocked()) return;
       const fam = btn.dataset.fam; state.ovStyle.fontFamily = fam; if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(fam); closeFontModal();
       const targetEl = getActiveRichTarget();
+      if (state.inlineEditId && state.inlineScope === 'line') expandRangeToCurrentLine(targetEl);
       if (targetEl && savedRichRange) {
         const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange); }
         applyStyleToRichSelection(targetEl, { fontFamily: fam }, state.inlineEditId ? 240 : 0);
@@ -1413,6 +1560,7 @@
     const applyColorChange = (col, recordUndo) => {
       syncOvColorUI(col); if (state.ovStyle.tab === 'border' && window.OverlayEditor && getEditPhoto()) { window.OverlayEditor.setBorder({ color: col }, recordUndo); return; }
       const targetEl = getActiveRichTarget();
+      if (state.inlineEditId) { if (state.inlineScope === 'line') expandRangeToCurrentLine(targetEl); else if (savedRichRange && targetEl && targetEl.contains(savedRichRange.commonAncestorContainer)) { const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange.cloneRange()); } } }
       if (targetEl && (document.activeElement === targetEl || state.inlineEditId)) {
         applyStyleToRichSelection(targetEl, { color: col }, state.inlineEditId ? 240 : 0);
         if (state.inlineEditId) commitInlineEditToItem(); else if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, recordUndo); }
@@ -1486,25 +1634,119 @@
       ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => singlePvEl.addEventListener(ev, () => clearTimeout(sLp)));
     }
 
-    on('btnQuickSave', 'click', async () => {
-      if (!isUnlocked() || !getWorkedIndices().length) { toast('03 또는 04에서 작업한 사진이 없습니다'); return; }
-      if (state.dimBlocked) { toast('모바일 초고해상도 차단 상태 (4096px / 8.3MP 이하 필요)'); return; }
-      if (state.overCount) { toast(`모바일 한도 초과 · ${state.photos.length - state.maxPhotos}장 삭제 후 저장하세요`); return; }
+    function closeSaveOptModal() {
+      const m = $('saveOptModal'); if (!m) return;
+      m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true');
+    }
+    function openSaveOptModal() {
+      const selCnt = getSelectedIndices().length;
+      if ($('saveOptTitle')) $('saveOptTitle').textContent = '저장 · 공유 방식 선택 (' + selCnt + '장)';
+      if ($('saveOptSub')) $('saveOptSub').textContent = selCnt > 1 ? ('편집된 ' + selCnt + '장의 저장 또는 공유 방식을 선택하세요') : '편집된 1장의 저장 또는 공유 방식을 선택하세요';
+      if ($('saveModeFileDesc')) $('saveModeFileDesc').textContent = selCnt > 1 ? 'ZIP 또는 통합 PDF/GIF 1개 파일로 저장' : '지정한 포맷 단일 파일로 저장';
+      const m = $('saveOptModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
+    }
+
+    async function buildIndividualImageFiles() {
+      saveCurrentCropData();
+      const selIndices = getSelectedIndices();
+      const total = selIndices.length, out = [];
+      for (let i = 0; i < total; i++) {
+        const idx = selIndices[i], ph = state.photos[idx], opts = getPhotoOpts(ph);
+        if ($('statusText')) $('statusText').textContent = '개별 이미지 변환 (' + (i + 1) + '/' + total + ')…';
+        await nextTick();
+        const c = await renderOnePhotoCanvas(idx); if (!c) continue;
+        try {
+          const imgFmt = (opts.fmt === 'png' || opts.fmt === 'gif') ? opts.fmt : 'jpg';
+          const blob = imgFmt === 'gif'
+            ? window.ImageConverter.toGifBlob([c], 0)
+            : await window.ImageConverter.toRasterBlob(c, imgFmt, opts.dpi, opts.maxKb);
+          const fn = makeFileName(idx, total, Object.assign({}, opts, { fmt: imgFmt }));
+          out.push({ name: fn, blob });
+        } finally { c.width = 0; c.height = 0; }
+      }
+      return out;
+    }
+
+    async function runSaveAction(mode) {
+      closeSaveOptModal();
       if ($('btnQuickSave')) $('btnQuickSave').disabled = true;
       try {
-        const files = await buildFinalFiles(); if (!files || !files.length) return;
-        const isMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent);
-        if (files.length === 1) {
-          if (isMobile && await runOsShare(files)) { if ($('statusText')) $('statusText').textContent = '저장·공유 완료'; return; }
-          await saveViaPickerOrDownload(files[0].blob, files[0].name); if ($('statusText')) $('statusText').textContent = '저장 완료';
-        } else {
-          if ($('statusText')) $('statusText').textContent = `ZIP 압축 중 (${files.length}장)…`; await nextTick();
-          const zip = await window.ImageConverter.toZipBlob(files), zipName = `사진변환_${files.length}장.zip`;
-          if (isMobile && await runOsShare([{ name: zipName, blob: zip }])) { if ($('statusText')) $('statusText').textContent = '일괄 공유 완료'; return; }
-          await saveViaPickerOrDownload(zip, zipName); if ($('statusText')) $('statusText').textContent = '일괄 저장 완료';
+        if (mode === 'file') {
+          const files = await buildFinalFiles(); if (!files || !files.length) return;
+          if (files.length === 1) {
+            await saveViaPickerOrDownload(files[0].blob, files[0].name);
+            if ($('statusText')) $('statusText').textContent = '파일 저장 완료';
+          } else {
+            if ($('statusText')) $('statusText').textContent = 'ZIP 압축 중 (' + files.length + '장)…'; await nextTick();
+            const zip = await window.ImageConverter.toZipBlob(files);
+            await saveViaPickerOrDownload(zip, '사진변환_' + files.length + '장.zip');
+            if ($('statusText')) $('statusText').textContent = '통합 파일 저장 완료';
+          }
+        } else if (mode === 'each') {
+          const files = await buildIndividualImageFiles(); if (!files || !files.length) return;
+          if (files.length === 1) {
+            await saveViaPickerOrDownload(files[0].blob, files[0].name);
+            if ($('statusText')) $('statusText').textContent = '이미지 저장 완료';
+          } else {
+            const isMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent);
+            if (!isMobile && window.showDirectoryPicker) {
+              try {
+                const dh = await window.showDirectoryPicker({ mode: 'readwrite' });
+                for (let i = 0; i < files.length; i++) {
+                  if ($('statusText')) $('statusText').textContent = '폴더 저장 중 (' + (i + 1) + '/' + files.length + ')…';
+                  const fh = await dh.getFileHandle(files[i].name, { create: true });
+                  const wr = await fh.createWritable(); await wr.write(files[i].blob); await wr.close();
+                }
+                if ($('statusText')) $('statusText').textContent = '개별 이미지 ' + files.length + '장 저장 완료';
+                toast('선택 폴더에 ' + files.length + '장 각각 저장 완료');
+                return;
+              } catch (e) { if (e && e.name === 'AbortError') return; }
+            }
+            for (let i = 0; i < files.length; i++) {
+              if ($('statusText')) $('statusText').textContent = '개별 저장 중 (' + (i + 1) + '/' + files.length + ')…';
+              triggerDownload(files[i].blob, files[i].name);
+              await new Promise((r) => setTimeout(r, 280));
+            }
+            if ($('statusText')) $('statusText').textContent = '개별 이미지 ' + files.length + '장 저장 완료';
+            toast('이미지 ' + files.length + '장 각각 저장 완료');
+          }
+        } else if (mode === 'kakao') {
+          const files = await buildIndividualImageFiles(); if (!files || !files.length) return;
+          const shared = await runOsShare(files);
+          if (shared) {
+            if ($('statusText')) $('statusText').textContent = '카톡/공유 전송 완료';
+          } else {
+            toast('PC에서는 저장된 이미지를 카톡 대화창으로 드래그해 전송하세요');
+            if (files.length === 1) await saveViaPickerOrDownload(files[0].blob, files[0].name);
+            else {
+              const zip = await window.ImageConverter.toZipBlob(files);
+              await saveViaPickerOrDownload(zip, '카톡전송용_' + files.length + '장.zip');
+            }
+            if ($('statusText')) $('statusText').textContent = '공유용 파일 저장 완료';
+          }
         }
-      } catch (err) { toast(err && err.message === 'ULTRA_RES_BLOCKED' ? '초고해상도 차단으로 저장 취소' : '저장·공유 중 오류 발생'); }
-      finally { if (state.lastResult) state.lastResult.files = null; enforceMobileLimits(true); }
+      } catch (err) {
+        toast(err && err.message === 'ULTRA_RES_BLOCKED' ? '초고해상도 차단으로 저장 취소' : '저장·공유 중 오류 발생');
+      } finally {
+        if (state.lastResult) state.lastResult.files = null;
+        enforceMobileLimits(true);
+      }
+    }
+
+    on('btnSaveModeFile', 'click', () => runSaveAction('file'));
+    on('btnSaveModeEach', 'click', () => runSaveAction('each'));
+    on('btnSaveModeKakao', 'click', () => runSaveAction('kakao'));
+    on('btnCloseSaveOpt', 'click', closeSaveOptModal);
+    on('saveOptModal', 'click', (e) => { if (e.target === $('saveOptModal')) closeSaveOptModal(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSaveOptModal(); });
+    window.addEventListener('app:logout', closeSaveOptModal);
+
+    on('btnQuickSave', 'click', () => {
+      if (!isUnlocked() || !getWorkedIndices().length) { toast('03 또는 04에서 작업한 사진이 없습니다'); return; }
+      if (state.dimBlocked) { toast('모바일 초고해상도 차단 상태 (4096px / 8.3MP 이하 필요)'); return; }
+      if (state.overCount) { toast('모바일 한도 초과 · ' + (state.photos.length - state.maxPhotos) + '장 삭제 후 저장하세요'); return; }
+      if (!getSelectedIndices().length) { toast('저장할 사진을 1장 이상 선택해 주세요'); return; }
+      openSaveOptModal();
     });
   });
 })();
