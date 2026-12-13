@@ -1,6 +1,6 @@
 {
   "version": "1.9.0",
-  "intervalMin": 1,
+  "intervalMin": 0.5,
   "items": [
     {
       "id": 1,
