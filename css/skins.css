@@ -1166,3 +1166,223 @@ body[data-skin="pastel"] .save-opt-card {
   color: var(--pb-sub, #64748b);
 }
 /* === PICBOX_V190_END === */
+
+/* === PICBOX_V200_START === */
+/* =========================================================================
+ * PicBox v2.0.0 · 04 사진꾸미기 8대 도구 (2x4 카드버튼 · 썸네일 · 수평눈금자)
+ *                · 원터치 타이틀 오버레이 · CSP 인라인 스타일 제거 클래스
+ * ========================================================================= */
+
+.save-opt-close { width: 100%; }
+.ov-mask-btn { border: 0; cursor: pointer; }
+
+/* 1. 04번 8대 도구 2줄 x 4칸 카드 버튼 (이미지 레퍼런스 동일 감성 + 10대 테마 연동) */
+.ps-studio-host { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.ps-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  padding: 2px 0;
+}
+.ps-tool-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; min-height: 62px; padding: 8px 4px 7px;
+  border-radius: 13px;
+  border: 1.5px solid var(--pb-bd, #e2e8f0);
+  background: var(--pb-ctrl-bg, #f3f4f6);
+  color: var(--pb-txt, #111827);
+  cursor: pointer;
+  transition: transform .12s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+  min-width: 0; overflow: hidden;
+}
+.ps-tool-btn:active { transform: scale(.95); }
+.ps-tool-ico {
+  width: 23px; height: 23px; flex: 0 0 23px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: currentColor;
+}
+.ps-tool-ico svg {
+  width: 100%; height: 100%; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.ps-tool-lbl {
+  font-size: 12px; font-weight: 800; letter-spacing: -0.35px; line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.ps-tool-btn.active {
+  border-color: var(--pb-acc, #0f766e);
+  background: var(--pb-acc-soft, rgba(15, 118, 110, 0.13));
+  color: var(--pb-acc-hi, var(--pb-acc, #0f766e));
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
+}
+body[data-skin="pastel"] .ps-tool-btn { background: #f3f5f8; border-color: #d7e2ec; color: #1e293b; }
+body[data-skin="pastel"] .ps-tool-btn.active { background: #dff7f3; border-color: #0f766e; color: #0f5c54; }
+body[data-skin="darkroom"] .ps-tool-btn,
+body[data-skin="cinema"] .ps-tool-btn,
+body[data-skin="darkpro"] .ps-tool-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin="darkroom"] .ps-tool-btn.active,
+body[data-skin="cinema"] .ps-tool-btn.active,
+body[data-skin="darkpro"] .ps-tool-btn.active { background: var(--pb-acc-soft); border-color: var(--pb-acc-hi); color: var(--pb-acc-hi); }
+
+@media (max-width: 360px) {
+  .ps-tool-grid { gap: 5px; }
+  .ps-tool-btn { min-height: 56px; padding: 6px 2px; border-radius: 11px; gap: 4px; }
+  .ps-tool-ico { width: 20px; height: 20px; flex: 0 0 20px; }
+  .ps-tool-lbl { font-size: 11px; }
+}
+
+/* 2. 선택 도구 세부 컨트롤 패널 */
+.ps-tool-panel {
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 9px 9px 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--pb-acc-bd, var(--s4-bd, #cbd5e1));
+  border-left: 3.5px solid var(--pb-acc, var(--s4-acc, #0f766e));
+  background: var(--pb-acc-soft, rgba(15, 118, 110, 0.05));
+}
+.ps-sub-tabs { display: grid; gap: 4px; }
+.ps-sub-tabs.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.ps-sub-tabs.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.ps-sub-tabs.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.ps-sub-tabs.cols-6 { grid-template-columns: repeat(6, 1fr); }
+.ps-sub-tab {
+  height: 27px; padding: 0 2px; border-radius: 7px;
+  border: 1px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #fff); color: var(--pb-sub, #64748b);
+  font-size: 10.5px; font-weight: 800; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ps-sub-tab.active {
+  background: var(--pb-acc, #0f766e); border-color: var(--pb-acc, #0f766e);
+  color: var(--pb-acc-txt, #fff);
+}
+
+.ps-row-bar { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 1px; }
+.ps-row-bar.wrap { flex-wrap: wrap; overflow-x: visible; }
+.ps-btn-grid { display: grid; gap: 4px; }
+.ps-btn-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.ps-btn-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.ps-btn-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+
+.ps-chip {
+  flex: 0 0 auto; height: 28px; padding: 0 8px; border-radius: 7px;
+  border: 1px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #fff); color: var(--pb-txt, #1e293b);
+  font-size: 11px; font-weight: 700; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ps-btn-grid .ps-chip { width: 100%; padding: 0 4px; }
+.ps-chip.active, .ps-chip.pri {
+  background: var(--pb-acc, #0f766e); border-color: var(--pb-acc, #0f766e);
+  color: var(--pb-acc-txt, #fff);
+}
+.ps-mini-lbl { font-size: 10.5px; font-weight: 800; color: var(--pb-sub, #64748b); flex: 0 0 auto; margin-right: 2px; }
+.ps-mini-tip { font-size: 10.5px; font-weight: 600; color: var(--pb-sub, #64748b); line-height: 1.35; white-space: normal; word-break: keep-all; }
+.ps-empty-tip { padding: 10px 8px; text-align: center; font-size: 11px; color: var(--pb-sub, #64748b); white-space: normal; }
+
+/* 3. 내 사진 실시간 미리보기 썸네일 한 줄 스트립 */
+.ps-thumb-strip {
+  display: flex; flex-wrap: nowrap; gap: 6px;
+  overflow-x: auto; padding: 2px 1px 4px;
+}
+.ps-th-card {
+  flex: 0 0 58px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 3px; border-radius: 8px;
+  border: 1.5px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #fff); color: var(--pb-txt, #1e293b);
+  cursor: pointer;
+}
+.ps-th-card.active {
+  border-color: var(--pb-acc, #0f766e);
+  background: var(--pb-acc-soft, rgba(15, 118, 110, 0.14));
+  box-shadow: 0 0 0 1px var(--pb-acc, #0f766e);
+}
+.ps-th-pic { width: 48px; height: 48px; border-radius: 5px; overflow: hidden; background: #0f172a; }
+.ps-th-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-th-lbl { font-size: 9.5px; font-weight: 800; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 4. 슬라이더, 색상 필, 저장 목록, 이모지 행 */
+.ps-sl-list { display: flex; flex-direction: column; gap: 5px; max-height: 185px; overflow-y: auto; padding-right: 2px; }
+.ps-sl-row { display: flex; align-items: center; gap: 6px; }
+.ps-sl-lbl { width: 52px; flex: 0 0 52px; font-size: 11px; font-weight: 700; color: var(--pb-sub, #475569); overflow: hidden; text-overflow: ellipsis; }
+.ps-sl-in { flex: 1; min-width: 60px; margin: 0; accent-color: var(--pb-acc, #0f766e); height: 20px; }
+.ps-sl-val { width: 36px; flex: 0 0 36px; text-align: right; font-size: 10.5px; font-weight: 800; color: var(--pb-txt, #1e293b); font-variant-numeric: tabular-nums; }
+
+.ps-sub-box { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--pb-bd, #cbd5e1); }
+.ps-color-pill {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+  border-radius: 7px; border: 1px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #fff); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.ps-color-pill input[type="color"] { width: 20px; height: 18px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.ps-text-in {
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid var(--pb-bd, #cbd5e1); background: var(--pb-input-bg, #fff);
+  color: var(--pb-txt, #111827); font-size: 12px; outline: none;
+}
+
+.ps-saved-list { display: flex; flex-direction: column; gap: 4px; max-height: 130px; overflow-y: auto; }
+.ps-saved-item { display: flex; align-items: center; gap: 5px; }
+.ps-saved-name {
+  flex: 1; height: 28px; padding: 0 9px; text-align: left; border-radius: 6px;
+  border: 1px solid var(--pb-bd, #cbd5e1); background: var(--pb-ctrl-bg, #fff);
+  color: var(--pb-txt, #1e293b); font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.ps-saved-del {
+  height: 28px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid #fca5a5; background: #fef2f2; color: #dc2626;
+  font-size: 10.5px; font-weight: 800; cursor: pointer;
+}
+
+.ps-emoji-row { display: flex; align-items: center; gap: 3px; overflow-x: auto; }
+.ps-emoji-btn {
+  flex: 1 0 30px; height: 30px; padding: 0; border-radius: 6px;
+  border: 1px solid var(--pb-bd, #e2e8f0); background: var(--pb-ctrl-bg, #fff);
+  font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* 5. 인터랙티브 수평 눈금자 (-45° ~ +45°) */
+.ps-ruler-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 2px; }
+.ps-ruler-val { font-size: 12px; font-weight: 900; color: var(--pb-acc-hi, var(--pb-acc, #0f766e)); font-variant-numeric: tabular-nums; }
+.ps-ruler-track {
+  position: relative; width: 100%; height: 34px; border-radius: 8px;
+  border: 1px solid var(--pb-bd, #cbd5e1); background: var(--pb-input-bg, #f8fafc);
+  overflow: hidden; touch-action: none; cursor: ew-resize;
+  display: flex; align-items: center; justify-content: center;
+}
+.ps-ruler-ticks {
+  display: flex; align-items: center; gap: 8.6px; pointer-events: none;
+  will-change: transform;
+}
+.ps-rtick { width: 1.5px; height: 10px; border-radius: 2px; background: var(--pb-sub, #94a3b8); opacity: 0.6; }
+.ps-rtick.major { height: 17px; opacity: 0.9; background: var(--pb-txt, #334155); }
+.ps-rtick.zero { width: 2.2px; height: 22px; opacity: 1; background: var(--pb-acc, #0f766e); }
+.ps-ruler-needle {
+  position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2.2px;
+  transform: translateX(-50%); background: #ef4444; border-radius: 99px; pointer-events: none;
+}
+
+/* 6. 원터치 타이틀 반투명 오버레이 (#ovQuickTitleBar) */
+.ps-qt-overlay {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 18;
+  padding: 8px; border-radius: 11px;
+  background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff; display: flex; flex-direction: column; gap: 6px;
+}
+.ps-qt-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: #fef08a; }
+.ps-qt-close { width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 900; cursor: pointer; }
+.ps-qt-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.ps-qt-tab {
+  height: 23px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(255,255,255,.10); color: #e2e8f0; font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.ps-qt-tab.active { background: #38bdf8; border-color: #38bdf8; color: #0f172a; }
+.ps-qt-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ps-qt-item {
+  height: 30px; padding: 0 5px; border-radius: 7px;
+  border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.14);
+  color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* === PICBOX_V200_END === */
