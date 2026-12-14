@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '1.9.0';
+  window.__PICBOX_VER = '2.0.0';
 
   const FONT_GROUPS = [
     {
@@ -33,7 +33,7 @@
     dashed: '점선', round: '4각라운드', whiteFrame: '화이트액자', classicFrame: '클래식액자'
   };
 
-  const defFilter = () => (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', decorAmt: 35 });
+  const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', decorAmt: 35 }));
 
   const state = {
     mode: 'id', presetId: 'passport', fmt: 'jpg', dpi: 300, maxKb: 0,
@@ -80,8 +80,8 @@
   function computeEdited04(ph) {
     if (!ph) return false;
     const hasOv = Array.isArray(ph.overlays) && ph.overlays.length > 0;
-    const hasBd = !!(ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none');
-    const hasFlt = !!(window.FilterEngine && window.FilterEngine.hasActive(ph.filterCfg));
+    const hasBd = window.ProEffects ? window.ProEffects.hasBorderActive(ph.frameBorder) : !!(ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none');
+    const hasFlt = !!(window.ProFilters && window.ProFilters.hasActive(ph.filterCfg)) || !!(window.ProEffects && (window.ProEffects.hasGeoActive(ph.filterCfg && ph.filterCfg.geo) || window.ProEffects.hasFxActive(ph.filterCfg))) || !!(window.FilterEngine && window.FilterEngine.hasActive(ph.filterCfg));
     return hasOv || hasBd || hasFlt;
   }
 
@@ -220,7 +220,8 @@
     return '#' + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')).join('');
   }
   function getFontLabelByFam(fam) {
-    for (let g = 0; g < FONT_GROUPS.length; g++) { const f = FONT_GROUPS[g].items.find((x) => x.fam === fam); if (f) return f.name; }
+    const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : FONT_GROUPS;
+    for (let g = 0; g < grps.length; g++) { const f = grps[g].items.find((x) => x.fam === fam); if (f) return f.name; }
     return '본고딕 (Noto Sans)';
   }
 
@@ -297,7 +298,7 @@
 
   function renderFontModal() {
     const body = $('fontModalBody'); if (!body) return; body.textContent = '';
-    FONT_GROUPS.forEach((grp) => {
+    ((window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : FONT_GROUPS).forEach((grp) => {
       const h = document.createElement('div'); h.className = 'font-group-lbl'; h.textContent = grp.label;
       const grid = document.createElement('div'); grid.className = 'font-grid';
       grp.items.forEach((f) => {
@@ -366,8 +367,9 @@
     const el = $('mainVerseText'); if (!el || !item) return;
     el.textContent = '';
     el.appendChild(document.createTextNode(item.text + (item.ref ? ' ' : '')));
-    if (item.ref) {
-      const sp = document.createElement('span'); sp.className = 'verse-ref'; sp.textContent = '(' + item.ref + ')';
+    const refClean = String(item.ref || '').trim().replace(/^\(+|\)+$/g, '');
+    if (refClean) {
+      const sp = document.createElement('span'); sp.className = 'verse-ref'; sp.textContent = '(' + refClean + ')';
       el.appendChild(sp);
     }
   }
@@ -501,8 +503,8 @@
   function syncOverlayButtons() {
     const ph = getEditPhoto();
     const list = (ph && Array.isArray(ph.overlays)) ? ph.overlays : [];
-    const hasBorder = ph && ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none';
-    const hasFlt = ph && window.FilterEngine && window.FilterEngine.hasActive(ph.filterCfg);
+    const hasBorder = ph && (window.ProEffects ? window.ProEffects.hasBorderActive(ph.frameBorder) : (ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none'));
+    const hasFlt = ph && computeEdited04(ph);
     const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
     const hasAny = list.length > 0 || hasBorder || hasFlt;
     if ($('btnOvCompare')) { $('btnOvCompare').disabled = !ph || !hasAny; $('btnOvCompare').classList.toggle('on', !!(window.OverlayEditor && window.OverlayEditor.getCompareOrig && window.OverlayEditor.getCompareOrig())); }
@@ -653,8 +655,9 @@
       if (!editPh) { $('sumCard4').textContent = '02번에서 사진 선택 후 [선택적용]을 눌러주세요'; }
       else {
         const ovs = Array.isArray(editPh.overlays) ? editPh.overlays : [];
-        const fltTxt = window.FilterEngine ? window.FilterEngine.summarize(editPh.filterCfg) : '필터 원본';
-        $('sumCard4').textContent = `#${state.editIdx + 1}번 · 도형 ${ovs.filter((x) => x.kind === 'shape').length} · 문자 ${ovs.filter((x) => x.kind === 'text').length} · 테두리 ${BORDER_NAMES[(editPh.frameBorder && editPh.frameBorder.style) || 'none'] || '없음'} · ${fltTxt}`;
+        const fltTxt = window.ProFilters ? window.ProFilters.summarize(editPh.filterCfg) : (window.FilterEngine ? window.FilterEngine.summarize(editPh.filterCfg) : '원본');
+        const fxTxt = window.ProEffects ? window.ProEffects.summarize(editPh.filterCfg, editPh.frameBorder) : '없음';
+        $('sumCard4').textContent = `#${state.editIdx + 1}번 · 필터/보정(${fltTxt}) · 효과/테두리(${fxTxt}) · 개체 ${ovs.length}개`;
       }
     }
     if ($('sumCard5')) {
@@ -881,6 +884,7 @@
       }
     }
     /* 03 이미지 로딩 전이라도 04 baseCanvas와 미리보기를 즉시 안전 갱신 */
+    if (window.ProStudio) { window.ProStudio.invalidateThumbs(); window.ProStudio.refresh(); }
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => updateLivePreview(false), 60);
   }
@@ -1080,7 +1084,7 @@
         c.width = 0; c.height = 0;
         if (myBatch !== pvBatchSeq || !state.photos[i] || state.photos[i] !== ph) continue;
         if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} }
-        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = dims.w; ph.pvH = dims.h;
+        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = c.width || dims.w; ph.pvH = c.height || dims.h;
         if (workedIds.length === 1 && $('previewImg')) $('previewImg').src = ph.pvUrl;
         else {
           const imgNode = $('pvThumbGrid') ? $('pvThumbGrid').querySelector(`.pv-th-item[data-idx="${i}"] img`) : null;
@@ -1128,7 +1132,7 @@
         const blob = await window.ImageConverter.toRasterBlob(canvas, isPng ? 'png' : 'jpg', opts.dpi, opts.maxKb);
         if (mySeq !== previewSeq) return;
         if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} }
-        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = dims.w; ph.pvH = dims.h;
+        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = canvas.width || dims.w; ph.pvH = canvas.height || dims.h;
       }
       if (mySeq !== previewSeq) return;
       const workedIds = getWorkedIndices();
@@ -1153,6 +1157,7 @@
     saveCurrentCropData();
     const selIndices = getSelectedIndices();
     if (!selIndices.length) { toast('03 또는 04에서 작업한 사진을 1장 이상 선택해 주세요'); return []; }
+    if (window.ProStudio && window.ProStudio.ensureFontsReady) { const allOv = []; selIndices.forEach((si) => { if (state.photos[si] && Array.isArray(state.photos[si].overlays)) allOv.push(...state.photos[si].overlays); }); await window.ProStudio.ensureFontsReady(allOv); }
     const total = selIndices.length, out = [];
     const metas = selIndices.map((origIdx) => { const ph = state.photos[origIdx], opts = getPhotoOpts(ph); return { ph, opts, dims: getEffectiveDims(ph, opts), idx: origIdx }; });
     const allPdfSame = metas.length > 0 && metas.every((x) => x.opts.fmt === 'pdf' && x.opts.pdfMode === metas[0].opts.pdfMode && x.opts.dpi === metas[0].opts.dpi);
@@ -1237,8 +1242,63 @@
             if (emitPreview) { clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(true), 120); }
           },
           onSelect(sel) { if (state.inlineEditId && (!sel || sel.id !== state.inlineEditId)) closeInlineEdit(true); syncOverlayControlsFromItem(sel); },
-          onInlineEdit(item, box) { openInlineEdit(item, box); }
+          onInlineEdit(item, box) { openInlineEdit(item, box); },
+          onQuickTitleTap() { if (window.ProStudio) window.ProStudio.showQuickTitleBar(); }
         });
+        /* PICBOX_PROSTUDIO_V200 */
+        if (window.ProStudio) {
+          const syncLegacySubPanels = (tool) => {
+            const stCat = window.ProStudio.getStickerCat ? window.ProStudio.getStickerCat() : 'shape';
+            const showShape = (tool === 'sticker' && stCat === 'shape');
+            const showText = (tool === 'text');
+            const showCommon = showShape || showText || (tool === 'sticker' && stCat === 'webbook');
+            if ($('ovPanelShape')) $('ovPanelShape').classList.toggle('hidden', !showShape);
+            if ($('ovPanelText')) $('ovPanelText').classList.toggle('hidden', !showText);
+            if ($('ovPanelBorder')) $('ovPanelBorder').classList.add('hidden');
+            if ($('ovPanelFilter')) $('ovPanelFilter').classList.add('hidden');
+            if ($('ovCommonBar')) $('ovCommonBar').classList.toggle('hidden', !showCommon);
+            if ($('ovShapeCtrlRow')) $('ovShapeCtrlRow').classList.toggle('hidden', !showShape);
+            if ($('ovOpWrap')) $('ovOpWrap').classList.toggle('hidden', !showCommon);
+            state.ovStyle.tab = showText ? 'text' : (showShape ? 'shape' : 'filter');
+            syncMaskRowVisibility();
+          };
+          window.ProStudio.init({
+            ensureReady: () => {
+              if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; }
+              return !!(isUnlocked() && window.OverlayEditor);
+            },
+            toast,
+            getPhotoId: () => { const p = getEditPhoto(); return p ? p.id : ''; },
+            getBaseCanvas: () => (window.OverlayEditor.getDisplayBaseCanvas ? window.OverlayEditor.getDisplayBaseCanvas() : null),
+            getRawBaseCanvas: () => (window.OverlayEditor.getRawBaseCanvas ? window.OverlayEditor.getRawBaseCanvas() : null),
+            getFilter: () => window.OverlayEditor.getFilter(),
+            setFilter: (p, u) => window.OverlayEditor.setFilter(p, u),
+            getBorder: () => window.OverlayEditor.getBorder(),
+            setBorder: (p, u) => window.OverlayEditor.setBorder(p, u),
+            setDoubleExpUrl: (url) => { if (window.OverlayEditor.setDoubleExpUrl) window.OverlayEditor.setDoubleExpUrl(url); },
+            setHoldCompare: (on) => { window.OverlayEditor.setCompareOrig(!!on); syncOverlayButtons(); },
+            onToolChange: (tool, modeObj) => {
+              if (window.OverlayEditor.setCanvasMode) window.OverlayEditor.setCanvasMode(modeObj);
+              syncLegacySubPanels(tool);
+            },
+            onStickerCatChange: () => syncLegacySubPanels('sticker'),
+            addShape: (sh) => { closeInlineEdit(true); window.OverlayEditor.addShape(sh, state.ovStyle); },
+            addEmojiSticker: (em) => { closeInlineEdit(true); window.OverlayEditor.addEmoji(em, state.ovStyle); },
+            addPhotoSticker: (u, clip) => { closeInlineEdit(true); window.OverlayEditor.addPhotoSticker(u, clip, state.ovStyle); },
+            addRichTitle: (t) => {
+              closeInlineEdit(true);
+              const it = window.OverlayEditor.addText(t.text, { fontFamily: t.fontFamily, color: t.color, bold: t.bold, bgStyle: t.bgStyle, shadow: t.shadow, fontSize: t.fontSize, opacity: 100 });
+              if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); }
+            },
+            getSelected: () => window.OverlayEditor.getSelected(),
+            updateSelected: (p, u) => window.OverlayEditor.updateSelected(p, u),
+            duplicateSelected: () => { if (window.OverlayEditor.duplicateSelected()) toast('개체 복제 완료'); },
+            reorderSelected: (d) => { window.OverlayEditor.reorderSelected(d); },
+            getCurrentTextInput: () => ($('ovRichEditor') ? $('ovRichEditor').textContent : ''),
+            applyColor: (col, u) => { syncOvColorUI(col); window.OverlayEditor.updateSelected({ color: col }, u); }
+          });
+          syncLegacySubPanels(window.ProStudio.getTool());
+        }
       }
     } catch (err) { toast('초기화 오류: ' + (err && err.message)); }
 
@@ -1502,6 +1562,7 @@
     on('fontModalBody', 'click', (e) => {
       const btn = e.target.closest('.font-opt-btn'); if (!btn || !isUnlocked()) return;
       const fam = btn.dataset.fam; state.ovStyle.fontFamily = fam; if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(fam); closeFontModal();
+      if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(fam);
       const targetEl = getActiveRichTarget();
       if (state.inlineEditId && state.inlineScope === 'line') expandRangeToCurrentLine(targetEl);
       if (targetEl && savedRichRange) {
@@ -1573,8 +1634,8 @@
     on('ovOpacitySlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 100; state.ovStyle.opacity = v; if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${v}%`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ opacity: v }, false); });
 
     on('btnOvCompare', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(true); const onCmp = window.OverlayEditor.setCompareOrig(!window.OverlayEditor.getCompareOrig()); syncOverlayButtons(); toast(onCmp ? '원본 사진 비교 중 (다시 누르면 편집 복귀)' : '편집 결과로 복귀'); });
-    on('btnOvUndo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.undo(); } });
-    on('btnOvRedo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.redo(); } });
+    on('btnOvUndo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.undo(); if (window.ProStudio) window.ProStudio.refresh(); } });
+    on('btnOvRedo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.redo(); if (window.ProStudio) window.ProStudio.refresh(); } });
     on('btnOvDel', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.deleteSelected(); } });
     on('btnOvClear', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(false); window.OverlayEditor.clearAll(); toast('도형·문자·테두리·필터 전체 초기화'); });
 
@@ -1649,6 +1710,7 @@
     async function buildIndividualImageFiles() {
       saveCurrentCropData();
       const selIndices = getSelectedIndices();
+      if (window.ProStudio && window.ProStudio.ensureFontsReady) { const allOv = []; selIndices.forEach((si) => { if (state.photos[si] && Array.isArray(state.photos[si].overlays)) allOv.push(...state.photos[si].overlays); }); await window.ProStudio.ensureFontsReady(allOv); }
       const total = selIndices.length, out = [];
       for (let i = 0; i < total; i++) {
         const idx = selIndices[i], ph = state.photos[idx], opts = getPhotoOpts(ph);
