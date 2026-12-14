@@ -1,11 +1,12 @@
-const CACHE_NAME = 'picbox-v1.8.4';
+const CACHE_NAME = 'picbox-v2.0.0';
 const ASSETS = [
-  './', './index.html', './manifest.json', './picbox_help.html',
+  './', './index.html', './manifest.json', './picbox_help.html', './data/logos_data.json',
   './picbox_logo.png', './kpicbox_logo.png', './klpicbox_logo.png', './picbox_login.png',
   './css/app.css', './css/skins.css',
   './js/gate.js', './js/skin.js', './js/presets.js', './js/gif-encoder.js',
-  './js/crop-snap.js', './js/filter-engine.js', './js/overlay-editor.js',
-  './js/converter.js', './js/app.js',
+  './js/crop-snap.js', './js/filter-engine.js',
+  './js/pro-filters.js', './js/pro-effects.js', './js/pro-studio.js',
+  './js/overlay-editor.js', './js/converter.js', './js/app.js',
   './lib/jspdf.umd.min.js', './lib/fflate.min.js'
 ];
 self.addEventListener('install', (e) => {
@@ -19,7 +20,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((ks) =>
-      Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(ks.filter((k) => k !== CACHE_NAME && k !== 'picbox-fonts-v2').map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -30,7 +31,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   const p = url.pathname;
   const isCore = e.request.mode === 'navigate' ||
-    p.endsWith('/') || p.endsWith('.html') ||
+    p.endsWith('/') || p.endsWith('.html') || p.endsWith('.json') ||
     ((p.endsWith('.css') || p.endsWith('.js')) && !p.includes('/lib/'));
   if (isCore) {
     e.respondWith(
@@ -58,7 +59,6 @@ self.addEventListener('fetch', (e) => {
     )
   );
 });
-
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'HARD_CLEAR_CACHE') {
     e.waitUntil(
