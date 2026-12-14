@@ -30,12 +30,24 @@ window.OverlayEditor = (function () {
   const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought']);
   const ASYM_SHAPES = new Set(['arrow', 'blockArrow', 'curveArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
 
+  /* PICBOX_OV_V210 */
+  const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'pin', 'clip']);
+  const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
   const isClosedShape = (it) => !!(it && it.kind === 'shape' && !OPEN_SHAPES.has(it.shape || 'rect'));
+  const isTextableShape = (it) => !!(it && it.kind === 'shape' && !NON_TEXT_SHAPES.has(it.shape || 'rect'));
   const isAsymShape = (it) => !!(it && it.kind === 'shape' && ASYM_SHAPES.has(it.shape || 'rect'));
   const cloneRuns = (runs) => (Array.isArray(runs) ? runs.map((r) => Object.assign({}, r)) : []);
   const cloneItems = (list) => (list || []).map((it) => { const c = Object.assign({}, it); if (it.runs) c.runs = cloneRuns(it.runs); if (it.innerRuns) c.innerRuns = cloneRuns(it.innerRuns); return c; });
   const cloneBorder = (b) => Object.assign(defBorder(), b || {});
-  const cloneFilter = (f) => (window.ProFilters ? window.ProFilters.cloneConfig(f) : Object.assign(defFilter(), f || {}));
+  const cloneFilter = (f) => {
+    const base = window.ProFilters ? window.ProFilters.cloneConfig(f) : Object.assign(defFilter(), f || {});
+    if (f) {
+      if (f.curlMode !== undefined) base.curlMode = f.curlMode;
+      if (f.curlAngle !== undefined) base.curlAngle = Number(f.curlAngle) || 0;
+      if (f.curlLift !== undefined) base.curlLift = Number(f.curlLift);
+    }
+    return base;
+  };
   const snapshotState = () => ({ items: cloneItems(items), border: cloneBorder(frameBorder), filter: cloneFilter(filterCfg) });
 
   function pushUndo() { undoStack.push(snapshotState()); if (undoStack.length > 25) undoStack.shift(); redoStack = []; }
@@ -380,7 +392,8 @@ window.OverlayEditor = (function () {
       let textBox = { cx: 0, cy: 0, bw: box.w, bh: box.h };
 
       if (drawSpecialVectorShape(c, sh, box, col, lw)) {
-        /* 특수 벡터 스티커 렌더링 완료 */
+        if (sh === 'tape' || sh === 'tapeDot' || sh === 'laceStrip') textBox = { cx: 0, cy: 0, bw: box.w * 0.86, bh: box.h * 0.62 };
+        else if (sh === 'button4' || sh === 'button2') textBox = { cx: 0, cy: 0, bw: box.w * 0.68, bh: box.h * 0.68 };
       } else if (sh === 'line') { c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke(); }
       else if (sh === 'arrow') { const head = Math.max(lw * 3.4, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52)); c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw - head * 0.65, 0); c.stroke(); c.beginPath(); c.moveTo(hw, 0); c.lineTo(hw - head, -head * 0.58); c.lineTo(hw - head * 0.78, 0); c.lineTo(hw - head, head * 0.58); c.closePath(); c.fill(); }
       else if (sh === 'dblArrow') { const head = Math.max(lw * 3.2, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5)); c.beginPath(); c.moveTo(-hw + head * 0.65, 0); c.lineTo(hw - head * 0.65, 0); c.stroke(); c.beginPath(); c.moveTo(hw, 0); c.lineTo(hw - head, -head * 0.56); c.lineTo(hw - head * 0.78, 0); c.lineTo(hw - head, head * 0.56); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-hw, 0); c.lineTo(-hw + head, -head * 0.56); c.lineTo(-hw + head * 0.78, 0); c.lineTo(-hw + head, head * 0.56); c.closePath(); c.fill(); }
@@ -416,8 +429,9 @@ window.OverlayEditor = (function () {
         }
       }
 
-      if (!isEditingThis && isClosedShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
-        const defCol = it.textColor || (it.fill ? (isLightColor(col) ? '#111827' : '#ffffff') : col);
+      if (!isEditingThis && isTextableShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
+        const isFilledLook = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh);
+        const defCol = it.textColor || (isFilledLook ? (isLightColor(col) ? '#111827' : '#ffffff') : col);
         const inRuns = normalizeRuns(it.innerRuns, it.innerText || '', { fontFamily: it.textFontFamily || "'Noto Sans KR', sans-serif", color: defCol, bold: it.textBold !== undefined ? !!it.textBold : true, fontRatio: it.textSizeRatio || 0.08 });
         const m = measureRichLines(c, inRuns, refMin, 1);
         const fitSc = Math.min(1, (textBox.bw * 0.78) / Math.max(1, m.maxW), (textBox.bh * 0.76) / Math.max(1, m.totalH));
@@ -455,7 +469,7 @@ window.OverlayEditor = (function () {
     ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - ROT_OFFSET); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, HANDLE_R - 1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
-    if (it.kind === 'text' || isClosedShape(it)) {
+    if (it.kind === 'text' || isTextableShape(it)) {
       ctx.beginPath(); ctx.arc(-hw, -hh, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = '900 11px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', -hw, -hh + 0.5);
     }
@@ -552,7 +566,7 @@ window.OverlayEditor = (function () {
   function toItemLocal(pt, it) { const vx = pt.x - (imgRect.x + it.x * imgRect.w), vy = pt.y - (imgRect.y + it.y * imgRect.h), rad = (-(it.rot || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad); return { lx: vx * c - vy * s, ly: vx * s + vy * c }; }
   function hitTestHandles(pt, it) {
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), hw = box.w * 0.5 + 6, hh = box.h * 0.5 + 6, { lx, ly } = toItemLocal(pt, it);
-    if ((it.kind === 'text' || isClosedShape(it)) && Math.hypot(lx + hw, ly + hh) <= HANDLE_HIT) return 'editText';
+    if ((it.kind === 'text' || isTextableShape(it)) && Math.hypot(lx + hw, ly + hh) <= HANDLE_HIT) return 'editText';
     if (isAsymShape(it) && Math.hypot(lx + hw, ly - hh) <= HANDLE_HIT) return 'flipDir';
     if (Math.hypot(lx - hw, ly + hh) <= HANDLE_HIT) return 'delete';
     if (Math.hypot(lx - hw, ly - hh) <= HANDLE_HIT) return 'resize';
@@ -638,7 +652,7 @@ window.OverlayEditor = (function () {
     const hit = hitTestItem(pt);
     if (hit) {
       const now = Date.now();
-      if ((hit.kind === 'text' || isClosedShape(hit)) && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
+      if ((hit.kind === 'text' || isTextableShape(hit)) && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
       lastTap = { time: now, id: hit.id }; selectedId = hit.id;
       const idx = items.indexOf(hit); if (idx >= 0 && idx < items.length - 1) { items.splice(idx, 1); items.push(hit); }
       pushUndo(); drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: pt.x, startY: pt.y, origX: hit.x, origY: hit.y, moved: false };
@@ -1000,7 +1014,7 @@ window.OverlayEditor = (function () {
     setCompareOrig, getCompareOrig: () => compareOrig,
     getSelected: () => { const s = items.find((x) => x.id === selectedId); return s ? cloneItems([s])[0] : null; },
     getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
-    isClosedShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
+    isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
     addShape, addEmoji, addPhotoSticker, addText,
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas

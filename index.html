@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.0.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.0.0" />
+  <link rel="stylesheet" href="./css/app.css?v=2.1.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.1.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -123,6 +123,23 @@
     </div>
   </div>
 
+  
+  <div id="appWebModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appWebModalTitle">
+    <div class="modal-card mail-modal-card">
+      <h3 id="appWebModalTitle" class="modal-title">안내</h3>
+      <p id="appWebModalMsg" class="modal-desc mail-modal-desc"></p>
+      <input type="text" id="appWebModalInput" class="web-modal-input hidden" maxlength="60" />
+      <div class="mail-modal-actions">
+        <button type="button" id="btnAppModalCancel" class="mail-btn-cancel">취소</button>
+        <button type="button" id="btnAppModalOk" class="primary-btn mail-btn-send">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="helpOverlayModal" class="modal-backdrop help-modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="PicBox 사용설명서">
+    <iframe id="helpFrame" class="help-iframe" title="PicBox 사용설명서"></iframe>
+  </div>
+
   <section id="loginStage" class="login-stage" aria-label="PicBox 로그인">
     <div id="loginCard" class="login-card">
       <img src="./picbox_login.png" alt="PicBox 로그인" class="login-img" draggable="false" />
@@ -140,6 +157,7 @@
 
   <main id="workspace" class="workspace locked" inert>
     <div class="main-verse" aria-label="성경 말씀">
+      <span id="verseCrossSpark" class="verse-cross-spark" aria-hidden="true"></span>
       <p id="mainVerseText" class="verse-text">하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라 <span class="verse-ref">(요한복음 3:16)</span></p>
     </div>
     <div class="main-verse-sep" aria-hidden="true"></div>
@@ -408,12 +426,14 @@
           <div class="acc-body">
             <div class="acc-body-inner">
               <div class="acc-pad acc-pad-tight">
+                <div id="ovStickyBox" class="ov-sticky-box">
                 <div class="sub-action-bar">
                   <button type="button" id="btnOvCompare" class="mini-pill" disabled>원본비교</button>
                   <button type="button" id="btnOvUndo" class="mini-pill" disabled>되돌리기</button>
                   <button type="button" id="btnOvRedo" class="mini-pill" disabled>다시실행</button>
                   <button type="button" id="btnOvDel" class="mini-pill" disabled>선택삭제</button>
                   <button type="button" id="btnOvClear" class="mini-pill" disabled>전체삭제</button>
+                  <button type="button" id="btnOvExpand" class="mini-pill" title="편집창 크게 보기">크게⤢</button>
                 </div>
 
                                 <div id="ovNavBar" class="edit-nav-bar hidden" aria-label="04 적용 사진 전환">
@@ -439,6 +459,7 @@
                   <div id="ovQuickTitleBar" class="ps-qt-overlay hidden" role="dialog" aria-label="원터치 타이틀 선택"></div>
                 </div>
 
+                </div>
                 <div id="ovFlowWrap" class="ov-flow-wrap" data-active-tab="shape">
                 <div id="proStudioHost" class="ps-studio-host">
                   <div id="proToolGrid" class="ps-tool-grid" role="tablist" aria-label="사진 꾸미기 8대 도구"></div>
@@ -704,17 +725,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.0.0"></script>
-  <script src="./js/skin.js?v=2.0.0"></script>
-  <script src="./js/presets.js?v=2.0.0"></script>
-  <script src="./js/gif-encoder.js?v=2.0.0"></script>
-  <script src="./js/crop-snap.js?v=2.0.0"></script>
-  <script src="./js/filter-engine.js?v=2.0.0"></script>
-  <script src="./js/pro-filters.js?v=2.0.0"></script>
-  <script src="./js/pro-effects.js?v=2.0.0"></script>
-  <script src="./js/pro-studio.js?v=2.0.0"></script>
-  <script src="./js/overlay-editor.js?v=2.0.0"></script>
-  <script src="./js/converter.js?v=2.0.0"></script>
-  <script src="./js/app.js?v=2.0.0"></script>
+  <script src="./js/gate.js?v=2.1.0"></script>
+  <script src="./js/skin.js?v=2.1.0"></script>
+  <script src="./js/presets.js?v=2.1.0"></script>
+  <script src="./js/gif-encoder.js?v=2.1.0"></script>
+  <script src="./js/crop-snap.js?v=2.1.0"></script>
+  <script src="./js/filter-engine.js?v=2.1.0"></script>
+  <script src="./js/pro-filters.js?v=2.1.0"></script>
+  <script src="./js/pro-effects.js?v=2.1.0"></script>
+  <script src="./js/pro-studio.js?v=2.1.0"></script>
+  <script src="./js/overlay-editor.js?v=2.1.0"></script>
+  <script src="./js/converter.js?v=2.1.0"></script>
+  <script src="./js/app.js?v=2.1.0"></script>
 </body>
 </html>

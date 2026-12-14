@@ -224,6 +224,31 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  /* PICBOX_WEB_MODAL_V210 */
+  function openWebModal(opts) {
+    return new Promise((resolve) => {
+      const bd = document.getElementById("appWebModal"), tEl = document.getElementById("appWebModalTitle"), mEl = document.getElementById("appWebModalMsg"), inEl = document.getElementById("appWebModalInput"), bNo = document.getElementById("btnAppModalCancel"), bOk = document.getElementById("btnAppModalOk");
+      if (!bd || !bOk) { resolve(opts.mode === "prompt" ? (opts.defVal || "") : true); return; }
+      tEl.textContent = opts.title || "안내";
+      if (opts.msg) { mEl.textContent = opts.msg; mEl.classList.remove("hidden"); } else { mEl.textContent = ""; mEl.classList.add("hidden"); }
+      if (opts.mode === "prompt") { inEl.classList.remove("hidden"); inEl.placeholder = opts.placeholder || ""; inEl.value = opts.defVal || ""; } else { inEl.classList.add("hidden"); inEl.value = ""; }
+      bNo.classList.toggle("hidden", opts.mode === "alert");
+      bOk.textContent = opts.okText || "확인"; bNo.textContent = opts.cancelText || "취소";
+      bd.classList.remove("hidden"); bd.setAttribute("aria-hidden", "false");
+      const finish = (val) => { bd.classList.add("hidden"); bd.setAttribute("aria-hidden", "true"); bOk.onclick = null; bNo.onclick = null; bd.onclick = null; inEl.onkeydown = null; resolve(val); };
+      bOk.onclick = () => finish(opts.mode === "prompt" ? inEl.value : true);
+      bNo.onclick = () => finish(opts.mode === "prompt" ? null : false);
+      bd.onclick = (ev) => { if (ev.target === bd) finish(opts.mode === "prompt" ? null : false); };
+      inEl.onkeydown = (ev) => { if (ev.key === "Enter") finish(inEl.value); else if (ev.key === "Escape") finish(null); };
+      if (opts.mode === "prompt") setTimeout(() => { inEl.focus(); inEl.select(); }, 30);
+    });
+  }
+  window.AppModal = Object.freeze({
+    alert: (title, msg) => openWebModal({ mode: "alert", title, msg }),
+    confirm: (title, msg) => openWebModal({ mode: "confirm", title, msg }),
+    prompt: (title, placeholder, defVal) => openWebModal({ mode: "prompt", title, placeholder, defVal })
+  });
+
   Object.defineProperty(window, 'AppGate', {
     value: Object.freeze({ isUnlocked: () => _ok && !_blocked, toast: showToast, hardRefresh: hardRefreshClearCache }),
     writable: false,
@@ -439,9 +464,10 @@
 
     const btnLogout = document.getElementById('btnLogout');
     if (btnLogout) {
-      btnLogout.addEventListener('click', () => {
+      btnLogout.addEventListener('click', async () => {
         if (!_ok) return;
-        if (!confirm('로그아웃 하시겠습니까?\n작업 중인 사진이 초기화됩니다.')) return;
+        const yes = await window.AppModal.confirm('나가기 확인', '로그아웃 하시겠습니까?\n작업 중인 사진이 초기화됩니다.');
+        if (!yes) return;
         _ok = false;
         if (ws) { ws.classList.add('locked'); ws.setAttribute('inert', ''); }
         if (wrap) wrap.classList.remove('unlocked');
@@ -571,12 +597,23 @@
     /* PICBOX_MAIL_V184_END */
 
     const btnHelp = document.getElementById('btnHelp');
+    const helpModal = document.getElementById('helpOverlayModal');
+    const helpFrame = document.getElementById('helpFrame');
+    function closeHelpOverlay() { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); }
     if (btnHelp) {
       btnHelp.addEventListener('click', () => {
+        if (!_ok || _blocked) return;
+        if (helpModal && helpFrame) {
+          if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.1.0');
+          else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} }
+          helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return;
+        }
         const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer');
         if (!w) location.href = './picbox_help.html';
       });
     }
+    window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
+    window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행');

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.0.0';
+  window.__PICBOX_VER = '2.1.0';
 
   const FONT_GROUPS = [
     {
@@ -383,16 +383,32 @@
     if (!logosList.length) return;
     logosIdx = 0; renderVerseDom(logosList[0]);
     const ms = Math.max(1, Math.min(1440, Number(cfg.intervalMin) || 5)) * 60000;
+    /* PICBOX_VERSE_5FX_V210 */
+    const FX_LIST = ['mist', 'cross', 'mosaic', 'sweep', 'flip'];
+    let lastFx = '';
     if (logosList.length > 1) {
       logosTimer = setInterval(() => {
-        const el = $('mainVerseText'); if (!el || logosList.length < 2) return;
-        el.classList.add('mist-out');
-        setTimeout(() => {
-          let next = logosIdx; while (next === logosIdx) next = Math.floor(Math.random() * logosList.length);
-          logosIdx = next; renderVerseDom(logosList[logosIdx]);
-          el.classList.remove('mist-out'); el.classList.add('mist-in');
-          requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('mist-in')));
-        }, 1360);
+        const el = $('mainVerseText'), box = el ? el.parentElement : null, spark = $('verseCrossSpark');
+        if (!el || logosList.length < 2) return;
+        const pool = FX_LIST.filter((x) => x !== lastFx);
+        const fx = pool[Math.floor(Math.random() * pool.length)] || 'mist'; lastFx = fx;
+        const pickNext = () => { let n = logosIdx; while (n === logosIdx) n = Math.floor(Math.random() * logosList.length); logosIdx = n; renderVerseDom(logosList[logosIdx]); };
+        const cleanAll = () => { el.classList.remove('mist-out','mist-in','cross-out','cross-in','mosaic-out','mosaic-in','sweep-out','sweep-in','flip-out','flip-in'); if (box) box.classList.remove('mosaic-fx','active'); if (spark) spark.classList.remove('flash'); };
+        cleanAll();
+        if (fx === 'cross') {
+          el.classList.add('cross-out');
+          setTimeout(() => {
+            if (spark) { spark.classList.remove('flash'); void spark.offsetWidth; spark.classList.add('flash'); }
+            setTimeout(() => { pickNext(); el.classList.remove('cross-out'); el.classList.add('cross-in'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('cross-in'))); }, 340);
+          }, 820);
+        } else if (fx === 'mosaic') {
+          if (box) { box.classList.add('mosaic-fx'); requestAnimationFrame(() => box.classList.add('active')); }
+          el.classList.add('mosaic-out');
+          setTimeout(() => { pickNext(); el.classList.remove('mosaic-out'); el.classList.add('mosaic-in'); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('mosaic-in'); if (box) box.classList.remove('active'); setTimeout(() => { if (box) box.classList.remove('mosaic-fx'); }, 650); })); }, 760);
+        } else {
+          const outC = fx + '-out', inC = fx + '-in'; el.classList.add(outC);
+          setTimeout(() => { pickNext(); el.classList.remove(outC); el.classList.add(inC); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove(inC))); }, fx === 'mist' ? 1280 : 800);
+        }
       }, ms);
     }
   }
@@ -1630,7 +1646,11 @@
       if (window.OverlayEditor) window.OverlayEditor.updateSelected({ color: col }, recordUndo);
     };
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });
+    /* PICBOX_PROCOLOR_V210 */
+    on('ovColorPicker', 'click', (e) => { if (window.ProStudio && window.ProStudio.openColorPicker) { e.preventDefault(); e.stopPropagation(); if (!isUnlocked()) return; window.ProStudio.openColorPicker(state.ovStyle.color, (hx) => applyColorChange(hx, true)); } });
+    on('ovPickerWrap', 'click', (e) => { if (window.ProStudio && window.ProStudio.openColorPicker) { e.preventDefault(); if (!isUnlocked()) return; window.ProStudio.openColorPicker(state.ovStyle.color, (hx) => applyColorChange(hx, true)); } });
     on('ovColorPicker', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; applyColorChange(e.target.value, false); });
+    on('btnOvExpand', 'click', () => { if (!isUnlocked()) return; const st = $('ovStage'), b = $('btnOvExpand'); if (!st || !b) return; const big = st.classList.toggle('expanded'); b.textContent = big ? '기본⤡' : '크게⤢'; b.classList.toggle('on', big); if (window.OverlayEditor && window.OverlayEditor.forceResize) setTimeout(() => window.OverlayEditor.forceResize(), 230); });
     on('ovOpacitySlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 100; state.ovStyle.opacity = v; if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${v}%`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ opacity: v }, false); });
 
     on('btnOvCompare', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(true); const onCmp = window.OverlayEditor.setCompareOrig(!window.OverlayEditor.getCompareOrig()); syncOverlayButtons(); toast(onCmp ? '원본 사진 비교 중 (다시 누르면 편집 복귀)' : '편집 결과로 복귀'); });

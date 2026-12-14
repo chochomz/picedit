@@ -1,6 +1,6 @@
 {
   "version": "1.9.0",
-  "intervalMin": 0.5,
+  "intervalMin": 5,
   "items": [
     {
       "id": 1,
@@ -83,5 +83,5 @@
       "ref": "(마가복음 8:36)"
     }
   ],
-  "updatedAt": "2026-12-13T15:33:07.772Z"
+  "updatedAt": "2026-12-13T15:53:32.221Z"
 }

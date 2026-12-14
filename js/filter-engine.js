@@ -4,14 +4,15 @@ window.FilterEngine = (function () {
     bw: '흑백', pastel: '파스텔', cinematic: '시네마', matte: '매트필름', glow: '글로우'
   };
   const DECOR_NAMES = {
-    none: '없음', pageCurl: '구부림', polaroid: '즉석사진', filmFrame: '필름컷', tornEdge: '찢김'
+    none: '없음', pageCurl: '3D구부림', polaroid: '즉석사진', filmFrame: '필름컷', tornEdge: '찢김'
   };
 
   function defaultConfig() {
     return {
       tone: 'none', toneAmt: 75, bwDir: 'all',
       grain: 0, blur: 0, vignette: 0,
-      decor: 'none', curlCorner: 'br', decorAmt: 35
+      decor: 'none', curlCorner: 'br', decorAmt: 35,
+      curlMode: 'medium', curlAngle: 0, curlLift: 38
     };
   }
 
@@ -131,14 +132,42 @@ window.FilterEngine = (function () {
     ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore();
   }
 
-  /* v1.9.0: 3D 원통 투영(Cylindrical Curl) 사실적 구부림 효과 */
-  function applyPageCurl(canvas, corner, amt, isPng) {
+  /* v2.1.0: 다각도(-30°~+30°) · 부양감(살짝 떠있음) · 4단계 시작크기 정밀 3D 구부림 */
+  function applyPageCurl(canvas, corner, amt, isPng, opt) {
     const a = Math.max(0, Math.min(1, (Number(amt) || 0) / 100));
     if (a <= 0) return;
-    const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
-    const s = Math.min(w, h) * (0.09 + a * 0.38);
+    const o = opt || {};
+    const mode = o.curlMode || 'medium';
+    const angDeg = Math.max(-30, Math.min(30, Number(o.curlAngle) || 0));
+    const lift = Math.max(0, Math.min(1, (o.curlLift != null ? Number(o.curlLift) : 38) / 100));
 
-    /* 원본 귀퉁이 반사 텍스처 스냅샷 (실제 사진 뒷면 은은한 투영용) */
+    const w = canvas.width, h = canvas.height, minS = Math.min(w, h), ctx = canvas.getContext('2d');
+    const rangeMap = { small: [0.06, 0.20], medium: [0.10, 0.34], large: [0.16, 0.46], page: [0.24, 0.56] };
+    const [baseR, spanR] = rangeMap[mode] || rangeMap.medium;
+    const sBase = minS * (baseR + a * spanR);
+
+    /* 각도에 따른 가로/세로 구부림 시작점 (A: 하변, B: 우변) */
+    const tanK = Math.tan(((45 + angDeg) * Math.PI) / 180);
+    const sx = Math.min(w * 0.88, Math.max(minS * 0.06, sBase / Math.sqrt(tanK)));
+    const sy = Math.min(h * 0.88, Math.max(minS * 0.06, sBase * Math.sqrt(tanK)));
+
+    /* 접힘선 A(w-sx, h) - B(w, h-sy) 의 단위 법선 벡터 (코너 방향) */
+    const ax = w - sx, ay = h, bx = w, by = h - sy;
+    const vx = bx - ax, vy = by - ay, vLen = Math.max(1, Math.hypot(vx, vy));
+    const nx = -vy / vLen, ny = vx / vLen; /* 코너 (w,h) 쪽 단위법선 */
+    const dLine = (w - ax) * nx + (h - ay) * ny; /* 코너에서 접힘선까지의 수직거리 */
+
+    /* Householder 거울 반사 공식: 코너 (w,h)의 정확 대칭점 R */
+    const rx = w - 2 * dLine * nx, ry = h - 2 * dLine * ny;
+    /* 3D 원통 말림 + 부양감(lift)에 따른 실제 들린 꼭짓점(tip) & 곡면 정점 */
+    const curlPull = 0.08 + lift * 0.22;
+    const tipX = rx + dLine * nx * curlPull;
+    const tipY = ry + dLine * ny * curlPull;
+    const midX = (ax + bx) * 0.5, midY = (ay + by) * 0.5;
+    const bulge = dLine * (0.14 + lift * 0.26);
+    const foldCtrlX = midX + nx * bulge, foldCtrlY = midY + ny * bulge;
+
+    /* 원본 스냅샷 (뒷면 비침 Householder 대칭 투영용) */
     const snap = document.createElement('canvas');
     snap.width = w; snap.height = h;
     const sctx = snap.getContext('2d');
@@ -155,121 +184,103 @@ window.FilterEngine = (function () {
       else if (corner === 'tr') { ctx.translate(0, h); ctx.scale(1, -1); }
       else if (corner === 'tl') { ctx.translate(w, h); ctx.scale(-1, -1); }
 
-      const ax = w - s, ay = h;
-      const bx = w, by = h - s;
-      /* 3D 원통 축에서 말려 올라간 꼭짓점 (자연스러운 호 곡률 반영) */
-      const tipX = w - s * 0.89, tipY = h - s * 0.89;
-      const midX = w - s * 0.44, midY = h - s * 0.44;
-
-      /* 1) 사진 표면 위로 투사되는 입체 AO 접촉 음영 */
-      const ao = ctx.createLinearGradient(w - s * 1.28, h - s * 1.28, w - s * 0.36, h - s * 0.36);
+      /* 1) 사진 표면에 드리워지는 다단 3D 부양 그림자 (lift에 비례해 넓고 부드럽게) */
+      const shSpan = dLine * (0.55 + lift * 1.15);
+      const ao = ctx.createLinearGradient(midX - nx * shSpan, midY - ny * shSpan, midX + nx * dLine * 0.25, midY + ny * dLine * 0.25);
       ao.addColorStop(0, 'rgba(6, 10, 18, 0)');
-      ao.addColorStop(0.45, 'rgba(6, 10, 18, 0.14)');
-      ao.addColorStop(0.76, 'rgba(6, 10, 18, 0.34)');
-      ao.addColorStop(1, 'rgba(6, 10, 18, 0.54)');
+      ao.addColorStop(0.38, 'rgba(6, 10, 18, ' + (0.08 + lift * 0.10).toFixed(3) + ')');
+      ao.addColorStop(0.75, 'rgba(6, 10, 18, ' + (0.24 + lift * 0.18).toFixed(3) + ')');
+      ao.addColorStop(1, 'rgba(6, 10, 18, ' + (0.42 + lift * 0.22).toFixed(3) + ')');
       ctx.beginPath();
-      ctx.moveTo(w - s * 1.26, h);
-      ctx.bezierCurveTo(w - s * 1.06, h - s * 0.56, w - s * 0.56, h - s * 1.06, w, h - s * 1.26);
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fillStyle = ao;
-      ctx.fill();
+      ctx.moveTo(ax - sx * (0.20 + lift * 0.24), ay);
+      ctx.quadraticCurveTo(tipX - nx * shSpan * 0.55, tipY - ny * shSpan * 0.55, bx, by - sy * (0.20 + lift * 0.24));
+      ctx.lineTo(w, h); ctx.closePath();
+      ctx.fillStyle = ao; ctx.fill();
 
-      /* 2) 말려 올라간 뒤쪽 절개 영역 (PNG 투명 / JPG 입체 바닥그림자) */
+      /* 2) 말려 들린 뒤쪽 절개 영역 (PNG 투명 / JPG 부양 바닥 그림자) */
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(ax, ay);
-      ctx.quadraticCurveTo(w - s * 0.34, h - s * 0.34, bx, by);
-      ctx.lineTo(w, h);
-      ctx.closePath();
+      ctx.quadraticCurveTo(foldCtrlX, foldCtrlY, bx, by);
+      ctx.lineTo(w, h); ctx.closePath();
       if (isPng) {
         ctx.globalCompositeOperation = 'destination-out';
-        ctx.fillStyle = '#000';
-        ctx.fill();
+        ctx.fillStyle = '#000'; ctx.fill();
       } else {
         const under = ctx.createLinearGradient(midX, midY, w, h);
-        under.addColorStop(0, '#64748b');
-        under.addColorStop(0.24, '#cbd5e1');
-        under.addColorStop(0.62, '#f1f5f9');
+        under.addColorStop(0, lift > 0.35 ? '#475569' : '#64748b');
+        under.addColorStop(0.28, '#cbd5e1');
+        under.addColorStop(0.68, '#f1f5f9');
         under.addColorStop(1, '#ffffff');
-        ctx.fillStyle = under;
-        ctx.fill();
+        ctx.fillStyle = under; ctx.fill();
       }
       ctx.restore();
 
-      /* 3) 3D 원통 곡면 말림 플랩 경로 */
-      const buildFlapPath = () => {
+      /* 3) 3D 원통 곡면 플랩 경로 (살짝 떠있는 곡률 반영) */
+      const cAx = ax + (tipX - ax) * 0.52 - nx * dLine * (0.06 + lift * 0.14);
+      const cAy = ay + (tipY - ay) * 0.52 - ny * dLine * (0.06 + lift * 0.14);
+      const cBx = bx + (tipX - bx) * 0.52 - nx * dLine * (0.06 + lift * 0.14);
+      const cBy = by + (tipY - by) * 0.52 - ny * dLine * (0.06 + lift * 0.14);
+      const buildFlap = () => {
         ctx.beginPath();
         ctx.moveTo(ax, ay);
-        /* 좌하단 곡선 모서리: 종이가 원통을 타고 둥글게 들림 */
-        ctx.bezierCurveTo(w - s * 0.97, h - s * 0.36, w - s * 0.96, h - s * 0.68, tipX, tipY);
-        /* 우상단 곡선 모서리 */
-        ctx.bezierCurveTo(w - s * 0.68, h - s * 0.96, w - s * 0.36, h - s * 0.97, bx, by);
-        /* 원통 안쪽 접힘 곡선 */
-        ctx.quadraticCurveTo(w - s * 0.34, h - s * 0.34, ax, ay);
+        ctx.quadraticCurveTo(cAx, cAy, tipX, tipY);
+        ctx.quadraticCurveTo(cBx, cBy, bx, by);
+        ctx.quadraticCurveTo(foldCtrlX, foldCtrlY, ax, ay);
         ctx.closePath();
       };
 
-      /* 플랩 외곽 부드러운 드롭 섀도우 */
+      /* 플랩 부양 드롭섀도우 (살짝 떠있는 느낌 극대화) */
       ctx.save();
-      buildFlapPath();
-      ctx.shadowColor = 'rgba(10, 15, 28, 0.42)';
-      ctx.shadowBlur = Math.max(4, s * 0.14);
-      ctx.shadowOffsetX = -s * 0.04;
-      ctx.shadowOffsetY = -s * 0.04;
-      ctx.fillStyle = '#e8edf3';
-      ctx.fill();
+      buildFlap();
+      ctx.shadowColor = 'rgba(8, 13, 26, ' + (0.32 + lift * 0.30).toFixed(3) + ')';
+      ctx.shadowBlur = Math.max(4, dLine * (0.14 + lift * 0.32));
+      ctx.shadowOffsetX = -nx * dLine * (0.03 + lift * 0.16);
+      ctx.shadowOffsetY = -ny * dLine * (0.03 + lift * 0.16);
+      ctx.fillStyle = '#e8edf3'; ctx.fill();
       ctx.restore();
 
-      /* 플랩 내부 클리핑 -> 실제 사진 반전 비침 + 3D 원통 명암/광택 */
+      /* 플랩 내부 클리핑 -> 일반화 Householder 거울 반사 뒷면 비침 + 3D 원통 셰이딩 */
       ctx.save();
-      buildFlapPath();
-      ctx.clip();
+      buildFlap(); ctx.clip();
+      ctx.fillStyle = '#eff3f7'; ctx.fillRect(0, 0, w, h);
 
-      /* 3-a) 종이 뒷면 기본지 */
-      ctx.fillStyle = '#eef2f6';
-      ctx.fillRect(w - s * 1.1, h - s * 1.1, s * 1.2, s * 1.2);
-
-      /* 3-b) 실제 사진 귀퉁이를 45도 접힘선 대칭 반전하여 뒷면 비침 표현 */
+      /* 일반화 반사행렬 M = I - 2 n n^T, 이동 t = 2(n·A)n */
+      const mA = 1 - 2 * nx * nx, mB = -2 * nx * ny, mC = -2 * nx * ny, mD = 1 - 2 * ny * ny;
+      const dotA = nx * ax + ny * ay;
+      const mE = 2 * dotA * nx, mF = 2 * dotA * ny;
       ctx.save();
-      ctx.globalAlpha = 0.28;
-      /* 대칭 축: x + y = w + h - s  -> (x', y') = (w+h-s-y, w+h-s-x) */
-      const k = w + h - s;
-      ctx.transform(0, -1, -1, 0, k, k);
+      ctx.globalAlpha = 0.24 + (1 - lift) * 0.10;
+      ctx.transform(mA, mB, mC, mD, mE, mF);
       ctx.drawImage(snap, 0, 0, w, h);
       ctx.restore();
 
-      /* 3-c) 3D 원통 곡면 Lambert + Specular 하이라이트 (접힘축 직교) */
-      const cyl = ctx.createLinearGradient(tipX, tipY, midX + s * 0.14, midY + s * 0.14);
-      cyl.addColorStop(0.00, 'rgba(30, 41, 59, 0.34)');
-      cyl.addColorStop(0.14, 'rgba(148, 163, 184, 0.22)');
-      cyl.addColorStop(0.36, 'rgba(255, 255, 255, 0.86)');
-      cyl.addColorStop(0.52, 'rgba(255, 255, 255, 0.94)');
-      cyl.addColorStop(0.70, 'rgba(203, 213, 225, 0.34)');
-      cyl.addColorStop(0.88, 'rgba(51, 65, 85, 0.38)');
-      cyl.addColorStop(1.00, 'rgba(15, 23, 42, 0.62)');
-      ctx.fillStyle = cyl;
-      ctx.fillRect(w - s * 1.1, h - s * 1.1, s * 1.2, s * 1.2);
+      /* 3D 원통 곡률 Lambert + Specular 음영 */
+      const cyl = ctx.createLinearGradient(tipX, tipY, foldCtrlX + nx * dLine * 0.15, foldCtrlY + ny * dLine * 0.15);
+      cyl.addColorStop(0.00, 'rgba(30, 41, 59, ' + (0.28 + lift * 0.14).toFixed(3) + ')');
+      cyl.addColorStop(0.16, 'rgba(148, 163, 184, 0.22)');
+      cyl.addColorStop(0.40, 'rgba(255, 255, 255, ' + (0.82 + lift * 0.14).toFixed(3) + ')');
+      cyl.addColorStop(0.56, 'rgba(255, 255, 255, 0.94)');
+      cyl.addColorStop(0.74, 'rgba(186, 200, 218, 0.36)');
+      cyl.addColorStop(0.90, 'rgba(51, 65, 85, 0.42)');
+      cyl.addColorStop(1.00, 'rgba(15, 23, 42, 0.64)');
+      ctx.fillStyle = cyl; ctx.fillRect(0, 0, w, h);
 
-      /* 3-d) 원통 곡률 보조 광택선 (종이 굴곡 빛반사) */
+      /* 원통 빛반사 하이라이트 라인 */
       ctx.beginPath();
-      ctx.moveTo(ax + s * 0.12, ay - s * 0.12);
-      ctx.quadraticCurveTo(w - s * 0.62, h - s * 0.62, bx - s * 0.12, by + s * 0.12);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-      ctx.lineWidth = Math.max(1.5, s * 0.055);
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
+      ctx.moveTo(ax + (bx - ax) * 0.10 - nx * dLine * 0.18, ay + (by - ay) * 0.10 - ny * dLine * 0.18);
+      ctx.quadraticCurveTo(midX - nx * dLine * (0.28 + lift * 0.12), midY - ny * dLine * (0.28 + lift * 0.12), bx - (bx - ax) * 0.10 - nx * dLine * 0.18, by - (by - ay) * 0.10 - ny * dLine * 0.18);
+      ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.42 + lift * 0.26).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(1.5, dLine * 0.075);
+      ctx.lineCap = 'round'; ctx.stroke();
       ctx.restore();
 
-      /* 4) 종이 단면 림 라이트 & 미세 테두리 */
-      buildFlapPath();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.lineWidth = Math.max(1, Math.min(w, h) * 0.0028);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(51, 65, 85, 0.32)';
-      ctx.lineWidth = Math.max(0.8, Math.min(w, h) * 0.0018);
-      ctx.stroke();
+      /* 4) 종이 단면 림라이트 */
+      buildFlap();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = Math.max(1, minS * 0.0028); ctx.stroke();
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.30)';
+      ctx.lineWidth = Math.max(0.8, minS * 0.0018); ctx.stroke();
 
       ctx.restore();
     } finally {
@@ -280,7 +291,14 @@ window.FilterEngine = (function () {
   function applyDecor(canvas, cfg, isPng) {
     const dec = cfg.decor || 'none', a = Math.max(0, Math.min(1, (Number(cfg.decorAmt) || 0) / 100));
     if (dec === 'none' || a <= 0) return;
-    if (dec === 'pageCurl') { applyPageCurl(canvas, cfg.curlCorner || 'br', cfg.decorAmt, isPng); return; }
+    if (dec === 'pageCurl') {
+      applyPageCurl(canvas, cfg.curlCorner || 'br', cfg.decorAmt, isPng, {
+        curlMode: cfg.curlMode || 'medium',
+        curlAngle: cfg.curlAngle || 0,
+        curlLift: cfg.curlLift != null ? cfg.curlLift : 38
+      });
+      return;
+    }
 
     const w = canvas.width, h = canvas.height, minS = Math.min(w, h), ctx = canvas.getContext('2d');
     if (dec === 'polaroid') {
@@ -343,5 +361,5 @@ window.FilterEngine = (function () {
     return canvas;
   }
 
-  return { defaultConfig, cloneConfig, hasActive, summarize, applyAll, applyRoundCorners, drawRoundRectPath };
+  return { defaultConfig, cloneConfig, hasActive, summarize, applyAll, applyPageCurl, applyRoundCorners, drawRoundRectPath };
 })();
