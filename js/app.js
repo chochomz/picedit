@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.1.0';
+  window.__PICBOX_VER = '2.1.1';
 
   const FONT_GROUPS = [
     {
@@ -185,6 +185,8 @@
       }
     } else if (next === '4') {
       syncEditorEmptyMessages(); renderEditorNavBars();
+      if ($('ovToolsScroll')) $('ovToolsScroll').scrollTop = 0;
+      setTimeout(() => { if (state.openAcc === '4' && card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} } }, 160);
       if (state.editIdx >= 0 && window.OverlayEditor) {
         const sync4 = () => { if (state.openAcc !== '4') return; if (window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); if (state.editIdx >= 0) updateLivePreview(false); };
         requestAnimationFrame(sync4);
@@ -538,13 +540,15 @@
     if ($('ovOpacitySlider')) $('ovOpacitySlider').value = String(state.ovStyle.opacity);
     if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${state.ovStyle.opacity}%`;
     if (sel.kind === 'shape') {
-      setOvTab('shape'); state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
+      if (window.ProStudio) { if (window.ProStudio.getTool() !== 'sticker') window.ProStudio.setTool('sticker'); } else setOvTab('shape');
+      state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
       if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill;
       if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth);
       if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
       const sg = $('ovShapeGrid'); if (sg) sg.querySelectorAll('.ov-shape-btn').forEach((b) => b.classList.toggle('active', b.dataset.shape === sel.shape));
     } else if (sel.kind === 'text') {
-      setOvTab('text'); state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif";
+      if (window.ProStudio) { if (window.ProStudio.getTool() !== 'text') window.ProStudio.setTool('text'); } else setOvTab('text');
+      state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif";
       state.ovStyle.fontSize = Math.max(5, Math.min(50, Math.round((sel.fontRatio || 0.1) * 200)));
       state.ovStyle.bold = !!sel.bold; state.ovStyle.bgStyle = sel.bgStyle || 'stroke';
       if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(state.ovStyle.fontFamily);
@@ -1096,11 +1100,12 @@
         if (isDimOverLimit(dims.w, dims.h)) continue;
         await nextTick();
         const c = await renderOnePhotoCanvas(i); if (!c || myBatch !== pvBatchSeq) { if (c) { c.width = 0; c.height = 0; } continue; }
+        const outW = c.width || dims.w, outH = c.height || dims.h;
         const blob = await window.ImageConverter.toRasterBlob(c, isPng ? 'png' : 'jpg', opts.dpi, opts.maxKb);
         c.width = 0; c.height = 0;
         if (myBatch !== pvBatchSeq || !state.photos[i] || state.photos[i] !== ph) continue;
         if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} }
-        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = c.width || dims.w; ph.pvH = c.height || dims.h;
+        ph.pvUrl = URL.createObjectURL(blob); ph.pvBytes = blob.size; ph.pvW = outW; ph.pvH = outH;
         if (workedIds.length === 1 && $('previewImg')) $('previewImg').src = ph.pvUrl;
         else {
           const imgNode = $('pvThumbGrid') ? $('pvThumbGrid').querySelector(`.pv-th-item[data-idx="${i}"] img`) : null;

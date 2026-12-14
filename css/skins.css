@@ -1430,20 +1430,7 @@ body[data-skin="darkpro"] .ps-tool-btn.active { background: var(--pb-acc-soft); 
   .verse-text { transition: opacity .25s ease !important; transform: none !important; filter: none !important; clip-path: none !important; }
   .verse-cross-spark { display: none !important; }
 }
-.card[data-step="4"].open, .card[data-step="4"].open .acc-body-inner { overflow: visible !important; }
-.ov-sticky-box {
-  position: sticky; top: 4px; z-index: 35;
-  background: var(--pb-card, var(--s4-bg, #f0fdfa));
-  padding: 4px 0 6px; border-bottom: 1px dashed var(--pb-bd, var(--s4-bd, #cbd5e1)); margin-bottom: 6px;
-}
-.ov-sticky-box .ov-stage { height: 242px; transition: height .22s ease; }
-.ov-sticky-box .ov-stage.expanded { height: 370px; }
-@media (min-width: 880px) { .ov-sticky-box .ov-stage { height: 295px; } .ov-sticky-box .ov-stage.expanded { height: 420px; } }
-.ps-tool-grid.is-compact { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 2px 1px; }
-.ps-tool-grid.is-compact .ps-tool-btn { flex: 0 0 48px; min-height: 44px; padding: 4px 2px; gap: 2px; border-radius: 10px; }
-.ps-tool-grid.is-compact .ps-tool-ico { width: 17px; height: 17px; flex: 0 0 17px; font-size: 14px; line-height: 1; }
-.ps-tool-grid.is-compact .ps-tool-lbl { font-size: 9.5px; }
-.ps-expand-btn { border-style: dashed !important; }
+@media (min-width: 880px) {   }
 .ps-no-copy { user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; touch-action: none !important; }
 .ps-col-dot { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(15,23,42,.28); display: inline-block; flex: 0 0 15px; }
 .cp-backdrop { z-index: 270; }
@@ -1467,3 +1454,156 @@ body[data-skin="darkpro"] .ps-tool-btn.active { background: var(--pb-acc-soft); 
 .help-modal-backdrop { padding: 0 !important; z-index: 290; background: var(--pb-bg, #ecf4e8); }
 .help-iframe { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
 /* === PICBOX_V210_END === */
+
+/* === PICBOX_V211_START === */
+/* =========================================================================
+ * PicBox v2.1.1 · 전 기기 로그인 정중앙/무점프 · 04 튀어나감 0% · 2x4 고정
+ * ========================================================================= */
+
+/* 1. 전 기기 로그인 화면 정중앙 정렬 & 가상키보드 무점프 회피 */
+body:not(.unlocked) {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+.login-stage {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  transition: none;
+}
+.login-card {
+  position: relative;
+  width: min(276px, 76vw, 50vh);
+  width: min(276px, 76vw, 50dvh);
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: clamp(18px, 6.5vw, 26px);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.16);
+  filter: none !important;
+  isolation: isolate;
+  transform: translate3d(0, var(--pb-kb-shift, 0px), 0);
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+  container-type: inline-size;
+}
+.login-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+}
+.login-slots {
+  position: absolute;
+  left: 9.4%;
+  width: 81.2%;
+  top: 70.4%;
+  height: 15.6%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 5.4%;
+  row-gap: 0;
+  box-sizing: border-box;
+  z-index: 3;
+  pointer-events: none;
+}
+.login-slot {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  font-size: clamp(18px, 6vw, 28px);
+  font-size: clamp(16px, 9.6cqw, 28px);
+  line-height: 1;
+}
+.site-credit.login-credit {
+  width: min(276px, 76vw, 50vh);
+  width: min(276px, 76vw, 50dvh);
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 0;
+  text-align: center;
+  transform: translate3d(0, var(--pb-kb-shift, 0px), 0);
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+body.login-kb-open .login-stage {
+  justify-content: center !important;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) !important;
+}
+body.login-kb-open .login-card,
+body.login-kb-open .login-credit {
+  width: min(276px, 76vw, 50vh) !important;
+  width: min(276px, 76vw, 50dvh) !important;
+}
+@media (max-height: 540px) {
+  .login-card, .site-credit.login-credit,
+  body.login-kb-open .login-card, body.login-kb-open .login-credit {
+    width: min(240px, 64vw, 58dvh) !important;
+  }
+}
+
+/* 2. 카드 가로 팽창(창 튀어나감) 전 기기 원천 봉쇄 */
+.workspace, .layout-grid, .col-left, .col-right,
+.card[data-step], .acc-body, .acc-body-inner, .acc-pad,
+.ov-sticky-box, .ov-tools-scroll, .ov-flow-wrap,
+.ps-studio-host, .ps-tool-panel, .ov-panel, .ov-common-bar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.card[data-step="4"],
+.card[data-step="4"].open,
+.card[data-step="4"].open .acc-body-inner {
+  overflow: hidden !important;
+}
+
+/* 3. 04 상단 고정 편집창 + 하단 독립 스크롤 도구함 + 2x4 카드 고정 */
+.ov-sticky-box {
+  position: relative;
+  top: auto;
+  z-index: 4;
+  background: transparent;
+  padding: 0 0 7px;
+  margin-bottom: 0;
+  border-bottom: 1.5px dashed var(--pb-bd, var(--s4-bd, #cbd5e1));
+}
+.ov-sticky-box .ov-stage { height: 232px; transition: height .22s ease; }
+.ov-sticky-box .ov-stage.expanded { height: 350px; }
+@media (min-width: 880px) {
+  .ov-sticky-box .ov-stage { height: 280px; }
+  .ov-sticky-box .ov-stage.expanded { height: 400px; }
+}
+.ov-tools-scroll {
+  max-height: clamp(230px, 44vh, 420px);
+  max-height: clamp(230px, 44dvh, 420px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 7px 1px 4px;
+  scrollbar-width: thin;
+}
+.ov-tools-scroll::-webkit-scrollbar { display: block; width: 4px; }
+.ov-tools-scroll::-webkit-scrollbar-thumb {
+  background: var(--pb-acc-bd, rgba(100, 116, 139, 0.35));
+  border-radius: 99px;
+}
+.ov-tools-scroll .ov-flow-wrap { margin-top: 0; }
+.ov-tools-scroll .ps-sl-list { max-height: none; overflow-y: visible; padding-right: 0; }
+.ps-tool-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px;
+  padding: 1px 0 2px;
+  width: 100%;
+  overflow: visible !important;
+}
+.ps-thumb-strip, .ps-row-bar, .ps-emoji-row { max-width: 100%; min-width: 0; }
+/* === PICBOX_V211_END === */

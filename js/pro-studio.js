@@ -353,7 +353,7 @@ window.ProStudio = (function () {
   ]);
 
   let hostEl = null, gridEl = null, panelEl = null, quickTitleEl = null, hooks = null;
-  let activeTool = 'filter', compactBar = false;
+  let activeTool = 'filter';
   let subState = { filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08, adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07, titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic' };
   let thumbCacheKey = '', thumbMap = {}, thumbSeq = 0;
 
@@ -367,26 +367,19 @@ window.ProStudio = (function () {
 
   function renderToolGrid() {
     if (!gridEl) return;
-    gridEl.textContent = ''; gridEl.classList.toggle('is-compact', compactBar);
-    if (compactBar) {
-      const bExp = el('button', 'ps-tool-btn ps-expand-btn'); bExp.type = 'button'; bExp.title = '8대 도구 전체 펼치기';
-      bExp.append(el('span', 'ps-tool-ico', '⊞'), el('span', 'ps-tool-lbl', '메뉴'));
-      bExp.addEventListener('click', () => { compactBar = false; renderToolGrid(); });
-      gridEl.appendChild(bExp);
-    }
+    gridEl.textContent = ''; gridEl.classList.remove('is-compact');
     TOOL_MENUS.forEach((t) => {
       const btn = el('button', 'ps-tool-btn' + (activeTool === t.id ? ' active' : '')); btn.type = 'button'; btn.dataset.tool = t.id;
       btn.setAttribute('aria-pressed', activeTool === t.id ? 'true' : 'false');
       const ico = el('span', 'ps-tool-ico'); ico.appendChild(makeSvg(t.icon));
       btn.append(ico, el('span', 'ps-tool-lbl', t.label));
-      btn.addEventListener('click', () => setTool(t.id, true));
+      btn.addEventListener('click', () => setTool(t.id));
       gridEl.appendChild(btn);
     });
   }
 
-  function setTool(toolId, autoCompact) {
+  function setTool(toolId) {
     activeTool = TOOL_MENUS.some((t) => t.id === toolId) ? toolId : 'filter';
-    if (autoCompact) compactBar = true;
     if (activeTool !== 'filter') subState.filterBrushOn = false;
     if (activeTool !== 'effect') subState.fxBrushMode = 'none';
     if (hooks && hooks.onToolChange) hooks.onToolChange(activeTool, getCanvasMode());
@@ -571,7 +564,7 @@ window.ProStudio = (function () {
     const row = el('div', 'ps-row-bar');
     const bH = el('button', 'ps-chip' + (geo.flipH ? ' active' : ''), '좌우반전'); bH.type = 'button'; bH.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { flipH: !geo.flipH }) }, true); renderActivePanel(); });
     const bV = el('button', 'ps-chip' + (geo.flipV ? ' active' : ''), '상하반전'); bV.type = 'button'; bV.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { flipV: !geo.flipV }) }, true); renderActivePanel(); });
-    const bLvl = el('button', 'ps-chip', '수평맞추기'); bLvl.type = 'button'; bLvl.addEventListener('click', () => setTool('rotate', true));
+    const bLvl = el('button', 'ps-chip', '수평맞추기'); bLvl.type = 'button'; bLvl.addEventListener('click', () => setTool('rotate'));
     const bRst = el('button', 'ps-chip', '자르기해제'); bRst.type = 'button'; bRst.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { aspect: 'orig', cropRect: { x: 0, y: 0, w: 1, h: 1 } }) }, true); renderActivePanel(); });
     row.append(bH, bV, bLvl, bRst); wrap.appendChild(row);
   }
@@ -842,7 +835,7 @@ window.ProStudio = (function () {
     gridEl = opts.gridEl || document.getElementById('proToolGrid');
     panelEl = opts.panelEl || document.getElementById('proToolPanel');
     quickTitleEl = opts.quickTitleEl || document.getElementById('ovQuickTitleBar');
-    compactBar = false; renderToolGrid(); renderActivePanel();
+    renderToolGrid(); renderActivePanel();
   }
 
   return {
