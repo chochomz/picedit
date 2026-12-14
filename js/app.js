@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.1.1';
+  window.__PICBOX_VER = '2.1.2';
 
   const FONT_GROUPS = [
     {
@@ -186,6 +186,8 @@
     } else if (next === '4') {
       syncEditorEmptyMessages(); renderEditorNavBars();
       if ($('ovToolsScroll')) $('ovToolsScroll').scrollTop = 0;
+      if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
+      if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
       setTimeout(() => { if (state.openAcc === '4' && card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} } }, 160);
       if (state.editIdx >= 0 && window.OverlayEditor) {
         const sync4 = () => { if (state.openAcc !== '4') return; if (window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); if (state.editIdx >= 0) updateLivePreview(false); };
@@ -684,7 +686,7 @@
       const workedIds = getWorkedIndices(), selCnt = getSelectedIndices().length;
       const mDim = $('metaDim') ? $('metaDim').textContent : '-', mSize = $('metaSize') ? $('metaSize').textContent : '-', mName = $('metaName') ? $('metaName').textContent : '-';
       if (!workedIds.length) {
-        $('sumCard5').textContent = '03 정밀조정 또는 04 사진꾸미기에서 작업한 사진만 저장됩니다';
+        $('sumCard5').textContent = '03 사진 맞추기 또는 04 사진꾸미기에서 작업한 사진만 저장됩니다';
       } else if (workedIds.length > 1) {
         const totTxt = $('metaTotal') ? $('metaTotal').textContent : '-';
         $('sumCard5').textContent = `작업완료 ${workedIds.length}장 중 ${selCnt}장 선택 · 합계 ${totTxt} · 보기(#${state.pvViewIdx >= 0 ? state.pvViewIdx + 1 : workedIds[0] + 1}번: ${mDim.replace(/\s+/g, '')})`;
@@ -966,7 +968,7 @@
   function describePhotoEdits(ph) {
     if (!ph) return '미작업';
     const tags = [];
-    if (ph.edited03) tags.push(ph.cropData && ph.cropData.rotate ? '03크롭·회전' + Number(ph.cropData.rotate).toFixed(1) + '°' : '03정밀조정');
+    if (ph.edited03) tags.push(ph.cropData && ph.cropData.rotate ? '03크롭·회전' + Number(ph.cropData.rotate).toFixed(1) + '°' : '03사진맞추기');
     else tags.push('원본비율');
     const ovs = Array.isArray(ph.overlays) ? ph.overlays : [];
     const shCnt = ovs.filter((x) => x.kind === 'shape').length, txCnt = ovs.filter((x) => x.kind === 'text').length;
@@ -1144,6 +1146,7 @@
       if (!skipOvBase && window.OverlayEditor) {
         window.OverlayEditor.setBaseCanvas(canvas);
         syncEditorEmptyMessages();
+        if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
       }
       if (ph.edited04 && window.OverlayEditor) {
         window.OverlayEditor.compositeToCanvas(canvas, ph.overlays, ph.frameBorder, ph.filterCfg, isPng);

@@ -355,7 +355,53 @@ window.ProStudio = (function () {
   let hostEl = null, gridEl = null, panelEl = null, quickTitleEl = null, hooks = null;
   let activeTool = 'filter';
   let subState = { filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08, adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07, titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic' };
-  let thumbCacheKey = '', thumbMap = {}, thumbSeq = 0;
+  let thumbCacheKey = '', thumbMap = {}, thumbSeq = 0, thumbQueueSlots = [];
+
+  function runThumbQueue(forceClear) {
+    const PF = window.ProFilters; if (!PF) return;
+    const baseC = hooks && hooks.getBaseCanvas ? hooks.getBaseCanvas() : null;
+    if (!baseC || !(baseC.width > 0 && baseC.height > 0)) return;
+    const key = baseC.width + 'x' + baseC.height + '_' + (hooks.getPhotoId ? hooks.getPhotoId() : '');
+    if (forceClear || (key && key !== thumbCacheKey)) { thumbCacheKey = key; thumbMap = {}; }
+    const cfg = getCfg();
+    const mySeq = ++thumbSeq;
+    const slots = thumbQueueSlots.slice();
+    const step = (idx) => {
+      if (mySeq !== thumbSeq || idx >= slots.length) return;
+      const sl = slots[idx];
+      if (!sl || !sl.img || !sl.img.isConnected) { step(idx + 1); return; }
+      if (thumbMap[sl.id]) {
+        sl.img.src = thumbMap[sl.id];
+        sl.img.classList.add('loaded');
+        if (sl.box) sl.box.classList.remove('loading');
+        step(idx + 1);
+        return;
+      }
+      const curBase = hooks && hooks.getBaseCanvas ? hooks.getBaseCanvas() : baseC;
+      if (!curBase || curBase.width <= 0) return;
+      const u = PF.generateThumbnail(curBase, sl.id, cfg);
+      if (mySeq !== thumbSeq) return;
+      if (u) {
+        thumbMap[sl.id] = u;
+        sl.img.src = u;
+        sl.img.classList.add('loaded');
+        if (sl.box) sl.box.classList.remove('loading');
+      }
+      requestAnimationFrame(() => step(idx + 1));
+    };
+    requestAnimationFrame(() => step(0));
+  }
+
+  function onBaseCanvasReady() {
+    const baseC = hooks && hooks.getBaseCanvas ? hooks.getBaseCanvas() : null;
+    if (!baseC || !(baseC.width > 0 && baseC.height > 0)) return;
+    const key = baseC.width + 'x' + baseC.height + '_' + (hooks.getPhotoId ? hooks.getPhotoId() : '');
+    if (key !== thumbCacheKey) { thumbCacheKey = key; thumbMap = {}; }
+    if (activeTool === 'filter') {
+      if (thumbQueueSlots.length && thumbQueueSlots[0].img && thumbQueueSlots[0].img.isConnected) runThumbQueue(false);
+      else renderActivePanel();
+    }
+  }
 
   function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function getCfg() { return (hooks && hooks.getFilter ? hooks.getFilter() : null) || (window.ProFilters ? window.ProFilters.defaultConfig() : {}); }
@@ -442,15 +488,13 @@ window.ProStudio = (function () {
       const fGrps = Array.isArray(PF.FILTER_GROUPS) ? PF.FILTER_GROUPS : [];
       const grp = fGrps.find((g) => g.id === subState.filterCat) || fGrps[0];
       const strip = el('div', 'ps-thumb-strip'), list = [{ id: 'none', name: '원본' }].concat((grp && Array.isArray(grp.items)) ? grp.items : []);
-      const baseC = hooks && hooks.getBaseCanvas ? hooks.getBaseCanvas() : null;
-      const key = baseC ? (baseC.width + 'x' + baseC.height + '_' + (hooks.getPhotoId ? hooks.getPhotoId() : '')) : '';
-      if (key && key !== thumbCacheKey) { thumbCacheKey = key; thumbMap = {}; }
+      thumbQueueSlots = [];
       list.forEach((it) => {
         const card = el('button', 'ps-th-card' + (curId === it.id ? ' active' : '')); card.type = 'button';
-        const imgBox = el('div', 'ps-th-pic'), img = document.createElement('img'); img.alt = it.name; img.draggable = false;
-        if (thumbMap[it.id]) img.src = thumbMap[it.id];
-        else if (baseC) { ++thumbSeq; setTimeout(() => { if (!baseC || baseC.width <= 0) return; const u = PF.generateThumbnail(baseC, it.id, cfg); if (u) { thumbMap[it.id] = u; img.src = u; } }, 15); }
+        const imgBox = el('div', 'ps-th-pic loading'), img = document.createElement('img'); img.alt = it.name; img.draggable = false;
+        if (thumbMap[it.id]) { img.src = thumbMap[it.id]; img.classList.add('loaded'); imgBox.classList.remove('loading'); }
         imgBox.appendChild(img); card.append(imgBox, el('span', 'ps-th-lbl', it.name));
+        thumbQueueSlots.push({ id: it.id, img, box: imgBox });
         card.addEventListener('click', () => {
           if (!ensureReady()) return;
           if (subState.filterLayer === 1) patchCfg({ tone: it.id, toneAmt: it.id === 'none' ? 75 : Math.max(20, cfg.toneAmt || 75) }, true);
@@ -460,6 +504,7 @@ window.ProStudio = (function () {
         strip.appendChild(card);
       });
       wrap.appendChild(strip);
+      runThumbQueue(false);
 
       if (curId === 'bw') {
         const bwRow = el('div', 'ps-row-bar'); bwRow.appendChild(el('span', 'ps-mini-lbl', '흑백분할'));
@@ -844,7 +889,7 @@ window.ProStudio = (function () {
     listPhrases, savePhrase, deletePhrase, openColorPicker, extractPhotoPalette,
     init, setTool, getTool: () => activeTool, getCanvasMode,
     getStickerCat: () => subState.stickerCat,
-    refresh: renderActivePanel, invalidateThumbs: () => { thumbCacheKey = ''; thumbMap = {}; },
+    refresh: renderActivePanel, invalidateThumbs: () => { thumbCacheKey = ''; thumbMap = {}; thumbSeq++; }, onBaseCanvasReady,
     showQuickTitleBar, hideQuickTitleBar
   };
 })();

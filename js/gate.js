@@ -354,8 +354,9 @@
       _ok = true; _failCount = 0; writeLockUntil(0);
       if (ws) { ws.classList.remove('locked'); ws.removeAttribute('inert'); }
       if (wrap) wrap.classList.add('unlocked');
-      document.body.classList.remove('login-kb-open');
+      document.body.classList.remove('login-kb-open', 'is-mobile-kb');
       document.documentElement.style.setProperty('--pb-kb-shift', '0px');
+      document.documentElement.style.setProperty('--pb-kb-scale', '1');
       document.body.classList.add('unlocked');
       if (input) { input.blur(); input.disabled = true; if (!hasEmojiUI) { input.type = 'text'; input.value = 'OK'; } else { input.value = ''; } }
     }
@@ -389,38 +390,67 @@
     if (hasEmojiUI && input) {
       renderSlots();
       const loginCard = document.getElementById('loginCard');
-      const setKbShift = (px) => { document.documentElement.style.setProperty('--pb-kb-shift', px ? (px.toFixed(1) + 'px') : '0px'); };
-      const syncLoginKbShift = () => {
-        if (_ok || _blocked || document.activeElement !== input) { setKbShift(0); return; }
+      let baseVH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0);
+      const isTouchMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent || '') || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const isPhoneWidth = () => isTouchMobile && Math.min((window.screen && window.screen.width) || window.innerWidth, window.innerWidth) <= 680;
+      const resetMobileKb = () => {
+        document.body.classList.remove('login-kb-open', 'is-mobile-kb');
+        document.documentElement.style.setProperty('--pb-kb-scale', '1');
+        document.documentElement.style.setProperty('--pb-kb-shift', '0px');
+      };
+      const syncMobileKb = () => {
+        if (_ok || _blocked || document.activeElement !== input) { resetMobileKb(); return; }
         const vv = window.visualViewport;
-        if (!vv || !loginCard) { setKbShift(0); return; }
-        const kbH = Math.max(0, window.innerHeight - vv.height);
-        if (kbH < 120) { setKbShift(0); return; }
-        setKbShift(0);
+        const vvH = vv ? vv.height : window.innerHeight;
+        const shrunk = (baseVH - vvH) > 100 || (window.innerHeight - vvH) > 100;
+        const needMobileMode = isPhoneWidth() || (isTouchMobile && shrunk);
+        document.body.classList.toggle('is-mobile-kb', needMobileMode);
+        if (!needMobileMode || !loginCard) { document.documentElement.style.setProperty('--pb-kb-scale', '1'); return; }
+        try { window.scrollTo(0, 0); } catch (_) {}
+        document.documentElement.style.setProperty('--pb-kb-scale', '1');
         const rect = loginCard.getBoundingClientRect();
-        const visBottom = vv.offsetTop + vv.height - 14;
-        const visTop = vv.offsetTop + 10;
-        if (rect.bottom > visBottom) {
-          const need = rect.bottom - visBottom;
-          const maxUp = Math.max(0, rect.top - visTop);
-          setKbShift(-Math.min(need, maxUp));
+        const availBottom = (vv ? (vv.offsetTop + vv.height) : window.innerHeight) - 10;
+        if (rect.bottom > availBottom && rect.height > 80) {
+          const maxH = Math.max(120, availBottom - Math.max(8, rect.top));
+          const sc = Math.max(0.66, Math.min(1, maxH / rect.height));
+          document.documentElement.style.setProperty('--pb-kb-scale', sc.toFixed(3));
         }
       };
       const focusInput = () => {
         if (!_ok && !_blocked && !input.disabled) {
           try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
           renderSlots();
-          setTimeout(syncLoginKbShift, 120);
+          syncMobileKb();
+          setTimeout(syncMobileKb, 80);
+          setTimeout(syncMobileKb, 220);
+          setTimeout(syncMobileKb, 420);
         }
       };
       if (slotsWrap) slotsWrap.addEventListener('click', focusInput);
       if (loginCard) loginCard.addEventListener('click', focusInput);
-      input.addEventListener('focus', () => { if (!_ok && !_blocked) { document.body.classList.add('login-kb-open'); setTimeout(syncLoginKbShift, 120); } renderSlots(); });
-      input.addEventListener('blur', () => { document.body.classList.remove('login-kb-open'); setKbShift(0); });
+      input.addEventListener('focus', () => {
+        if (!_ok && !_blocked) {
+          document.body.classList.add('login-kb-open');
+          syncMobileKb();
+          setTimeout(syncMobileKb, 80);
+          setTimeout(syncMobileKb, 220);
+          setTimeout(syncMobileKb, 420);
+        }
+        renderSlots();
+      });
+      input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) resetMobileKb(); }, 40); });
+      const onVpChange = () => {
+        if (document.activeElement !== input) {
+          baseVH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0);
+          return;
+        }
+        syncMobileKb();
+      };
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', syncLoginKbShift);
-        window.visualViewport.addEventListener('scroll', syncLoginKbShift);
+        window.visualViewport.addEventListener('resize', onVpChange);
+        window.visualViewport.addEventListener('scroll', onVpChange);
       }
+      window.addEventListener('resize', onVpChange);
 
       input.addEventListener('keydown', (e) => {
         if (_ok || _blocked) return;
