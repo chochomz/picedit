@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.1.3" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.1.3" />
+  <link rel="stylesheet" href="./css/app.css?v=2.2.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.2.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -101,29 +101,6 @@
     </div>
   </div>
 
-  <div id="saveOptModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="saveOptTitle">
-    <div class="modal-card save-opt-card">
-      <h3 id="saveOptTitle" class="modal-title">저장 · 공유 방식 선택</h3>
-      <p id="saveOptSub" class="save-opt-sub">선택된 사진의 저장 또는 공유 방식을 골라주세요</p>
-      <div class="save-opt-list">
-        <button type="button" id="btnSaveModeFile" class="save-opt-btn pri">
-          <span class="save-opt-ico" aria-hidden="true">📦</span>
-          <span class="save-opt-txt"><strong>파일저장</strong><span id="saveModeFileDesc">단일 파일 또는 ZIP/PDF 묶음으로 저장</span></span>
-        </button>
-        <button type="button" id="btnSaveModeEach" class="save-opt-btn">
-          <span class="save-opt-ico" aria-hidden="true">🖼️</span>
-          <span class="save-opt-txt"><strong>이미지 저장 (각각 저장)</strong><span>편집된 사진을 1장씩 개별 이미지로 저장</span></span>
-        </button>
-        <button type="button" id="btnSaveModeKakao" class="save-opt-btn kakao">
-          <span class="save-opt-ico" aria-hidden="true">💬</span>
-          <span class="save-opt-txt"><strong>카톡공유</strong><span>편집된 사진을 카카오톡 등 공유시트로 전송</span></span>
-        </button>
-      </div>
-      <button type="button" id="btnCloseSaveOpt" class="mail-btn-cancel save-opt-close">닫기</button>
-    </div>
-  </div>
-
-  
   <div id="appWebModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appWebModalTitle">
     <div class="modal-card mail-modal-card">
       <h3 id="appWebModalTitle" class="modal-title">안내</h3>
@@ -137,7 +114,7 @@
   </div>
 
   <div id="helpOverlayModal" class="modal-backdrop help-modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="PicBox 사용설명서">
-    <iframe id="helpFrame" class="help-iframe" title="PicBox 사용설명서"></iframe>
+    <iframe id="helpFrame" class="help-iframe" title="PicBox 사용설명서" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
 
   <section id="loginStage" class="login-stage" aria-label="PicBox 로그인">
@@ -357,7 +334,7 @@
                 </div>
                 <div class="apply-bar">
                   <button type="button" id="btnApplyOne" class="apply-btn one" disabled>선택적용</button>
-                  <button type="button" id="btnApplyAll" class="apply-btn all" disabled>일괄적용</button>
+                  <button type="button" id="btnApplyAll" class="apply-btn all" disabled>모두적용</button>
                   <button type="button" id="btnDelPhoto" class="slot-del" disabled>삭제</button>
                 </div>
                 <div id="sumCard2" class="card-summary">사진 없음 (현재 설정 최대 30장 가능)</div>
@@ -583,6 +560,10 @@
           <div class="acc-body">
             <div class="acc-body-inner">
               <div class="acc-pad">
+                <div id="pvModeTabs" class="pv-mode-tabs" role="tablist" aria-label="저장 모드 선택">
+                  <button type="button" id="pvTabWorked" class="pv-mtab active" data-pvtab="worked" role="tab" aria-selected="true">개별·꾸밈 <span id="pvTabWorkedCnt" class="pv-mtab-cnt">0장</span></button>
+                  <button type="button" id="pvTabBatch" class="pv-mtab" data-pvtab="batch" role="tab" aria-selected="false">모두저장(01규격) <span id="pvTabBatchCnt" class="pv-mtab-cnt">0장</span></button>
+                </div>
                 <div class="preview-box pv-multi-box">
                   <div class="pv-left-col">
                     <div id="pvSelHead" class="pv-sel-head hidden">
@@ -592,8 +573,8 @@
                     <div id="pvThumbWrap" class="pv-thumb-wrap">
                       <img id="previewImg" class="pv-thumb hidden" alt="미리보기" />
                       <div id="pvThumbGrid" class="pv-thumb-grid hidden" aria-label="미리보기 썸네일 목록"></div>
-                      <span id="previewNone" class="pv-none">03·04 작업 후
-표시됩니다</span>
+                      <span id="previewNone" class="pv-none">03·04 작업 또는
+02 모두적용 후 표시</span>
                     </div>
                   </div>
                   <div class="pv-meta">
@@ -605,15 +586,34 @@
                     <div id="pvSmartFill" class="pv-smart-fill hidden" aria-label="지능형 작업 요약">
                       <div class="pv-smart-row"><span class="pv-smart-k">선택현황</span><strong id="pvSmartSel" class="pv-smart-v">0 / 0장</strong></div>
                       <div class="pv-smart-track"><div id="pvSmartBar" class="pv-smart-bar"></div></div>
-                      <div class="pv-smart-row"><span class="pv-smart-k">저장방식</span><strong id="pvSmartOut" class="pv-smart-v">-</strong></div>
-                      <div class="pv-smart-row"><span class="pv-smart-k">편집적용</span><strong id="pvSmartEdit" class="pv-smart-v">원본</strong></div>
+                      <div class="pv-smart-row"><span class="pv-smart-k">저장경로</span><strong id="pvSmartOut" class="pv-smart-v">-</strong></div>
+                      <div class="pv-smart-row"><span class="pv-smart-k">적용기준</span><strong id="pvSmartEdit" class="pv-smart-v">원본</strong></div>
                       <div class="pv-smart-tip">짧게: 선택/해제 · 길게: 확대</div>
                     </div>
                   </div>
                 </div>
+                <div id="pvBatchOptBar" class="pv-batch-opt hidden">
+                  <span id="pvBatchOptLbl" class="pv-batch-lbl">모두저장 방식</span>
+                  <div class="pv-batch-seg">
+                    <button type="button" id="btnBatchEach" class="pv-bseg active" data-bmode="each">1장씩 바로</button>
+                    <button type="button" id="btnBatchZip" class="pv-bseg" data-bmode="zip">ZIP 1파일</button>
+                  </div>
+                </div>
+                <div id="pvIosBatchBar" class="pv-ios-bar hidden">
+                  <span id="pvIosBatchTxt" class="pv-ios-txt">아이폰 안전 분할: 10장씩 사진첩 바로 저장</span>
+                  <span id="pvIosStepPill" class="pv-ios-pill">1/2 회차</span>
+                </div>
+                <div id="pvProgWrap" class="pv-prog-wrap hidden">
+                  <div class="pv-prog-head"><span id="pvProgTxt">변환·저장 준비 중…</span><button type="button" id="btnAbortSave" class="pv-abort-btn">중단</button></div>
+                  <div class="pv-prog-track"><div id="pvProgBar" class="pv-prog-bar"></div></div>
+                </div>
                 <div id="sumCard5" class="card-summary">미리보기 대기 중</div>
-                <div class="save-action-bar">
-                  <button type="button" id="btnQuickSave" class="primary-btn quick-save" disabled>저장 및 공유하기</button>
+                <div class="save-action-stack">
+                  <button type="button" id="btnMainSave" class="primary-btn btn-save-main" disabled>바로 저장하기</button>
+                  <div class="save-sub-row">
+                    <button type="button" id="btnKakaoShare" class="save-sub-btn kakao" disabled>💬 카톡 · 공유</button>
+                    <button type="button" id="btnFileZip" class="save-sub-btn" disabled>📦 파일저장(ZIP/PDF)</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -626,17 +626,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.1.3"></script>
-  <script src="./js/skin.js?v=2.1.3"></script>
-  <script src="./js/presets.js?v=2.1.3"></script>
-  <script src="./js/gif-encoder.js?v=2.1.3"></script>
-  <script src="./js/crop-snap.js?v=2.1.3"></script>
-  <script src="./js/filter-engine.js?v=2.1.3"></script>
-  <script src="./js/pro-filters.js?v=2.1.3"></script>
-  <script src="./js/pro-effects.js?v=2.1.3"></script>
-  <script src="./js/pro-studio.js?v=2.1.3"></script>
-  <script src="./js/overlay-editor.js?v=2.1.3"></script>
-  <script src="./js/converter.js?v=2.1.3"></script>
-  <script src="./js/app.js?v=2.1.3"></script>
+  <script src="./js/gate.js?v=2.2.0"></script>
+  <script src="./js/skin.js?v=2.2.0"></script>
+  <script src="./js/presets.js?v=2.2.0"></script>
+  <script src="./js/gif-encoder.js?v=2.2.0"></script>
+  <script src="./js/crop-snap.js?v=2.2.0"></script>
+  <script src="./js/filter-engine.js?v=2.2.0"></script>
+  <script src="./js/pro-filters.js?v=2.2.0"></script>
+  <script src="./js/pro-effects.js?v=2.2.0"></script>
+  <script src="./js/pro-studio.js?v=2.2.0"></script>
+  <script src="./js/overlay-editor.js?v=2.2.0"></script>
+  <script src="./js/converter.js?v=2.2.0"></script>
+  <script src="./js/app.js?v=2.2.0"></script>
 </body>
 </html>
