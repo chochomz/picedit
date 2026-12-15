@@ -1782,3 +1782,456 @@ body.is-mobile-kb .login-credit {
 .save-sub-btn.kakao { border-color: #eab308; background: rgba(250,204,21,.18); }
 .save-sub-btn:disabled { opacity: .42; cursor: not-allowed; }
 /* === PICBOX_V220_END === */
+
+/* === PICBOX_V230_START === */
+/* =========================================================================
+ * PicBox v2.3.0 · 0. 메인 핀치 줌 복구 · 1. 로그인 흰 모서리 0%
+ *                · 2. 30대 테마 3탭 + 제미나이 정밀 입체·질감 20선
+ * ========================================================================= */
+
+/* 0. 메인 화면 손가락 확대·축소 100% 보장 (03·04 캔버스·05 썸네일 간섭 0%) */
+html, body, .workspace, .layout-grid, .card, .acc-body {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.crop-stage, .ce-canvas, .ov-stage, .ov-canvas, .ps-ruler-track, .cp-sv-wrap, .cp-hue-wrap {
+  touch-action: none !important;
+}
+.pv-th-item {
+  touch-action: pan-y;
+}
+
+/* 1. 로그인 화면 사각 4모퉁이 흰색 라운드 완전 제거 (4칸 슬롯 좌표 100% 보존) */
+.login-card {
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  filter: drop-shadow(0 12px 24px rgba(15, 23, 42, 0.22)) !important;
+}
+.login-img {
+  border-radius: 15.5%;
+  clip-path: inset(2px round 14.5%);
+  display: block;
+}
+.site-credit.login-credit { display: none !important; }
+
+/* 2. 테마 선택 모달 3탭 분류바 + 질감 미리보기 스와치 */
+.skin-cat-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 8px;
+  padding: 3px; border-radius: 9px;
+  background: var(--pb-ctrl-bg, #f1f5f9); border: 1px solid var(--pb-bd, #cbd5e1);
+}
+.skin-cat-btn {
+  height: 28px; padding: 0 4px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--pb-sub, #64748b);
+  font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.skin-cat-btn.active {
+  background: var(--pb-acc, #1d4ed8); color: var(--pb-acc-txt, #ffffff);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+.skin-opt-ico.tex-sw {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 7px; padding: 4px;
+  border: 1px solid rgba(128,128,128,.35); opacity: 1;
+}
+.skin-opt-ico[data-sw="t_neumorph"]   { background:#e4e8ef; color:#5a72e8; box-shadow:2px 2px 4px #b8c0d0,-2px -2px 4px #fff; }
+.skin-opt-ico[data-sw="t_glass"]      { background:linear-gradient(135deg,#4a3aff,#ff9ad5,#5ee7ff); color:#fff; }
+.skin-opt-ico[data-sw="t_brushed"]    { background:linear-gradient(#e9ebee,#aab0b8,#c9cdd2); color:#ff5a36; }
+.skin-opt-ico[data-sw="t_camleather"] { background:#2a2422; color:#e74c3c; border-color:#a9aeb5; }
+.skin-opt-ico[data-sw="t_kraft"]      { background:#f5e6c6; color:#8a5a1f; border:1.5px dashed #a98a55; }
+.skin-opt-ico[data-sw="t_carbon"]     { background:linear-gradient(135deg,#161616,#303030); color:#e10600; }
+.skin-opt-ico[data-sw="t_champagne"]  { background:linear-gradient(#f6e7b8,#a8812f); color:#3a2a08; }
+.skin-opt-ico[data-sw="t_stitch"]     { background:linear-gradient(#8a5a3a,#6b4228); color:#fbeedd; border:1.5px dashed #e8c9a0; }
+.skin-opt-ico[data-sw="t_ceramic"]    { background:linear-gradient(#fff,#e4e8f0); color:#3a63d8; }
+.skin-opt-ico[data-sw="t_concrete"]   { background:#b5b8ba; color:#202223; }
+.skin-opt-ico[data-sw="t_titanium"]   { background:linear-gradient(120deg,#dce5ec,#8799a9); color:#17212b; }
+.skin-opt-ico[data-sw="t_gunmetal"]   { background:linear-gradient(145deg,#343a40,#14171c); color:#d7e0e7; }
+.skin-opt-ico[data-sw="t_copper"]     { background:linear-gradient(120deg,#f0b18a,#81442f); color:#205d56; }
+.skin-opt-ico[data-sw="t_stainless"]  { background:linear-gradient(100deg,#aeb6bd,#edf0f2,#89949d); color:#252b31; }
+.skin-opt-ico[data-sw="t_diamond"]    { background:linear-gradient(145deg,#727b82,#333a40); color:#f0f2f3; }
+.skin-opt-ico[data-sw="t_pcb"]        { background:linear-gradient(135deg,#155b42,#073b2c); color:#f1d78b; border-color:#c49a43; }
+.skin-opt-ico[data-sw="t_segled"]     { background:#090b0d; color:#ff3b30; border-color:#6b2b2b; }
+.skin-opt-ico[data-sw="t_scope"]      { background:#071b13; color:#55ff96; border-color:#3a9b67; }
+.skin-opt-ico[data-sw="t_vumeter"]    { background:linear-gradient(#ffe2a7,#a95d1d); color:#3b2108; }
+.skin-opt-ico[data-sw="t_nixie"]      { background:radial-gradient(#263039,#090d12); color:#ff9a50; border-color:rgba(255,154,80,.45); }
+
+/* 다크 계열 전체(기존3 + 입체질감 다크15) 모달·입력창 고대비 공통 보정 */
+body[data-skin-dark="1"] .modal-card { background: var(--pb-card); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin-dark="1"] .modal-title { color: var(--pb-txt); }
+body[data-skin-dark="1"] .modal-desc { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin-dark="1"] .font-opt-btn,
+body[data-skin-dark="1"] .skin-opt-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin-dark="1"] .skin-opt-name,
+body[data-skin-dark="1"] .skin-opt-ico:not(.tex-sw) { color: var(--pb-txt); }
+body[data-skin-dark="1"] .skin-opt-sub { color: var(--pb-sub); }
+body[data-skin-dark="1"] .skin-opt-btn.active { border-color: var(--pb-acc-hi, var(--pb-acc)); background: var(--pb-acc-soft); box-shadow: 0 0 0 1px var(--pb-acc-hi, var(--pb-acc)); }
+body[data-skin-dark="1"] .ov-swatch { border-color: rgba(255,255,255,.45); box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
+body[data-skin-dark="1"] .slot-del { background: rgba(220,38,38,.18); border-color: rgba(248,113,113,.45); color: #fca5a5; }
+body[data-skin-dark="1"] .q-icon-wrap { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); }
+body[data-skin-dark="1"] .ps-tool-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
+body[data-skin-dark="1"] .ps-tool-btn.active { background: var(--pb-acc-soft); border-color: var(--pb-acc-hi, var(--pb-acc)); color: var(--pb-acc-hi, var(--pb-acc)); }
+
+/* 입체·질감 20선 공통 입체 프레임 엔진 */
+body[data-skin^="t_"] {
+  background: var(--pb-tex-bg, var(--pb-bg));
+  background-attachment: scroll;
+}
+body[data-skin^="t_"] .card[data-step] {
+  border: var(--pb-card-bd, 1.5px solid var(--pb-bd)) !important;
+  border-radius: var(--pb-rad, 10px);
+  box-shadow: var(--pb-card-sh, 0 5px 14px rgba(0,0,0,.22));
+  backdrop-filter: var(--pb-card-bf, none);
+  -webkit-backdrop-filter: var(--pb-card-bf, none);
+}
+body[data-skin^="t_"] .card[data-step] .card-head {
+  background: var(--pb-head-bg, var(--pb-head));
+  box-shadow: var(--pb-head-sh, none);
+  outline: var(--pb-head-ol, none);
+  outline-offset: -4px;
+  border-bottom: 1px solid var(--pb-bd);
+}
+body[data-skin^="t_"] .card[data-step] .card-title {
+  color: var(--pb-head-txt, var(--pb-txt));
+  text-shadow: var(--pb-head-ts, none);
+}
+body[data-skin^="t_"] .card[data-step] .badge,
+body[data-skin^="t_"] .card[data-step] .acc-arrow,
+body[data-skin^="t_"] .card[data-step] .status-txt,
+body[data-skin^="t_"] .card[data-step] .step-ico {
+  color: var(--pb-head-sub, var(--pb-head-txt, var(--pb-sub)));
+}
+body[data-skin^="t_"] .card[data-step] .step-num {
+  background: var(--pb-pill-bg);
+  color: var(--pb-pill-txt);
+  border: var(--pb-pill-bd-w, 1px solid var(--pb-pill-bd));
+  box-shadow: var(--pb-pill-sh, none);
+  text-shadow: var(--pb-pill-ts, none);
+}
+body[data-skin^="t_"] .quick-icon-btn {
+  background: var(--pb-head-bg, var(--pb-ctrl-bg));
+  border-color: var(--pb-bd);
+  box-shadow: var(--pb-qbtn-sh, 0 2px 6px rgba(0,0,0,.18));
+  backdrop-filter: var(--pb-card-bf, none);
+  -webkit-backdrop-filter: var(--pb-card-bf, none);
+}
+body[data-skin^="t_"] .quick-icon-btn .q-icon-lbl {
+  color: var(--pb-head-txt, var(--pb-txt));
+  text-shadow: var(--pb-head-ts, none);
+}
+
+/* =========================================================================
+ * 입체·질감 ① (1~10선: 클래식·오브제)
+ * ========================================================================= */
+/* 1. 네오모피즘 */
+body[data-skin="t_neumorph"] {
+  --pb-bg:#e4e8ef; --pb-tex-bg:#e4e8ef; --pb-card:#e8ecf2; --pb-head:#e4e8ef;
+  --pb-head-bg:#e4e8ef; --pb-head-txt:#3f4a5e; --pb-head-sub:#5a72e8;
+  --pb-bd:#d2d8e4; --pb-card-bd:1px solid rgba(255,255,255,.72);
+  --pb-card-sh:7px 7px 14px #bcc4d3, -7px -7px 14px #ffffff;
+  --pb-qbtn-sh:4px 4px 8px #bcc4d3, -4px -4px 8px #ffffff;
+  --pb-ctrl-bg:#e4e8ef; --pb-input-bg:#edf0f6; --pb-pv-bg:#dfe4ec;
+  --pb-acc:#5a72e8; --pb-acc-hi:#475fd6; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(90,114,232,.13); --pb-acc-bd:#bac6f5;
+  --pb-txt:#364154; --pb-sub:#667289; --pb-sum:rgba(75,85,104,.72); --pb-rad:15px;
+  --pb-pill-bg:#e4e8ef; --pb-pill-txt:#5a72e8; --pb-pill-bd:transparent;
+  --pb-pill-sh:inset 2.5px 2.5px 5px #b8c0d0, inset -2.5px -2.5px 5px #ffffff;
+  --pb-sig:rgba(75,85,104,.55); --pb-verse-txt:rgba(65,75,94,.76); --pb-verse-ref:rgba(90,114,232,.85);
+}
+
+/* 2. 글라스모피즘 */
+body[data-skin="t_glass"] {
+  --pb-bg:#382f85;
+  --pb-tex-bg:radial-gradient(circle at 18% 12%,rgba(255,154,213,.78),transparent 42%),radial-gradient(circle at 86% 78%,rgba(94,231,255,.72),transparent 48%),linear-gradient(160deg,#3d2fd4 0%,#6f34d8 52%,#2a236b 100%);
+  --pb-card:rgba(20,18,52,.52); --pb-head:rgba(255,255,255,.22);
+  --pb-head-bg:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.12));
+  --pb-head-txt:#ffffff; --pb-head-sub:rgba(255,255,255,.88); --pb-head-ts:0 1px 4px rgba(20,0,70,.35);
+  --pb-bd:rgba(255,255,255,.38); --pb-card-bd:1.2px solid rgba(255,255,255,.45);
+  --pb-card-sh:0 8px 24px rgba(15,6,60,.34), inset 0 1px 0 rgba(255,255,255,.55);
+  --pb-card-bf:blur(12px);
+  --pb-ctrl-bg:rgba(255,255,255,.14); --pb-input-bg:rgba(15,14,42,.56); --pb-pv-bg:rgba(15,14,42,.5);
+  --pb-acc:#38bdf8; --pb-acc-hi:#7dd3fc; --pb-acc-txt:#0f172a; --pb-acc-soft:rgba(56,189,248,.24); --pb-acc-bd:rgba(125,211,252,.55);
+  --pb-txt:#f8fafc; --pb-sub:#d5ddf0; --pb-sum:rgba(241,245,249,.78); --pb-rad:15px;
+  --pb-pill-bg:rgba(255,255,255,.28); --pb-pill-txt:#ffffff; --pb-pill-bd:rgba(255,255,255,.5);
+  --pb-sig:rgba(255,255,255,.65); --pb-verse-txt:rgba(255,255,255,.84); --pb-verse-ref:#a5f3fc;
+}
+
+/* 3. 브러시드 메탈 */
+body[data-skin="t_brushed"] {
+  --pb-bg:#1c1f23; --pb-tex-bg:linear-gradient(180deg,#2d3137,#15181b);
+  --pb-card:#23272d; --pb-head:#c9cdd2;
+  --pb-head-bg:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 3px),linear-gradient(180deg,#eef0f3,#adb3bc 52%,#cfd3d8);
+  --pb-head-sh:inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(0,0,0,.22);
+  --pb-head-txt:#1a1d21; --pb-head-sub:#383f47;
+  --pb-bd:#5e656e; --pb-card-sh:0 5px 14px rgba(0,0,0,.55);
+  --pb-ctrl-bg:#1b1e23; --pb-input-bg:#14161a; --pb-pv-bg:#14161a;
+  --pb-acc:#ff5a36; --pb-acc-hi:#ff7c5c; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(255,90,54,.18); --pb-acc-bd:rgba(255,90,54,.48);
+  --pb-txt:#e4e7eb; --pb-sub:#9aa2ad; --pb-sum:rgba(220,224,230,.58); --pb-rad:8px;
+  --pb-pill-bg:#212428; --pb-pill-txt:#ff6542; --pb-pill-bd:#3d424a;
+  --pb-sig:rgba(215,218,222,.50); --pb-verse-txt:rgba(218,222,228,.72); --pb-verse-ref:#ff7c5c;
+}
+
+/* 4. 카메라 가죽 */
+body[data-skin="t_camleather"] {
+  --pb-bg:#26201e;
+  --pb-tex-bg:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1.6px) 0 0/5px 5px,radial-gradient(rgba(0,0,0,.35) 1px,transparent 1.5px) 2.5px 2.5px/5px 5px,#2a2422;
+  --pb-card:#241f1d; --pb-head:#cfd3d8;
+  --pb-head-bg:linear-gradient(180deg,#f3f4f6,#aeb3ba 56%,#d8dbdf);
+  --pb-head-sh:inset 0 1px 0 #fff, inset 0 -2px 3px rgba(0,0,0,.2);
+  --pb-head-txt:#1a1a1c; --pb-head-sub:#42464c;
+  --pb-bd:#6d7278; --pb-card-bd:2px solid #14100e; --pb-card-sh:0 0 0 1.5px #8a8f96, 0 6px 14px rgba(0,0,0,.62);
+  --pb-ctrl-bg:#1c1816; --pb-input-bg:#151210; --pb-pv-bg:#151210;
+  --pb-acc:#c0392b; --pb-acc-hi:#e85b4d; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(192,57,43,.20); --pb-acc-bd:rgba(232,91,77,.48);
+  --pb-txt:#ede7e0; --pb-sub:#a79d94; --pb-sum:rgba(233,226,216,.58); --pb-rad:10px;
+  --pb-pill-bg:#c0392b; --pb-pill-txt:#ffffff; --pb-pill-bd:#8f2419; --pb-pill-sh:inset 0 1px 1px rgba(255,255,255,.4);
+  --pb-sig:rgba(233,226,216,.50); --pb-verse-txt:rgba(233,226,216,.72); --pb-verse-ref:#f1948a;
+}
+
+/* 5. 크래프트 박스 */
+body[data-skin="t_kraft"] {
+  --pb-bg:#c8a169;
+  --pb-tex-bg:repeating-linear-gradient(90deg,#c8a169 0 3px,#be965d 3px 6px);
+  --pb-card:#f7ebd1; --pb-head:#f3e2be;
+  --pb-head-bg:#f5e6c6; --pb-head-ol:1.5px dashed #a98a55;
+  --pb-head-txt:#4a3216; --pb-head-sub:#7c5b34;
+  --pb-bd:#a98a55; --pb-card-sh:0 4px 0 #8a6a3a, 0 7px 14px rgba(58,38,14,.22);
+  --pb-ctrl-bg:#efe0be; --pb-input-bg:#fcf5e6; --pb-pv-bg:#efe0be;
+  --pb-acc:#8a5a1f; --pb-acc-hi:#6f4514; --pb-acc-txt:#fff6e0; --pb-acc-soft:rgba(138,90,31,.13); --pb-acc-bd:#b89458;
+  --pb-txt:#422b12; --pb-sub:#795c3a; --pb-sum:rgba(74,50,22,.70); --pb-rad:5px;
+  --pb-title-font:"Gowun Batang",Georgia,serif;
+  --pb-pill-bg:#8a5a1f; --pb-pill-txt:#fff6e0; --pb-pill-bd:#6c4314;
+  --pb-sig:rgba(74,50,22,.62); --pb-verse-txt:rgba(66,43,18,.80); --pb-verse-ref:#5e390e;
+}
+
+/* 6. 카본 파이버 */
+body[data-skin="t_carbon"] {
+  --pb-bg:#141414;
+  --pb-tex-bg:linear-gradient(45deg,#151515 25%,transparent 25% 75%,#151515 75%) 0 0/8px 8px,linear-gradient(45deg,#151515 25%,#292929 25% 75%,#151515 75%) 4px 4px/8px 8px,#1e1e1e;
+  --pb-card:#1a1a1c; --pb-head:#222224;
+  --pb-head-bg:linear-gradient(180deg,#303034,#111113); --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.16);
+  --pb-head-txt:#f2f2f4; --pb-head-sub:#b4b6bc;
+  --pb-bd:#44444a; --pb-card-sh:0 6px 14px #000000;
+  --pb-ctrl-bg:#141416; --pb-input-bg:#0d0d0f; --pb-pv-bg:#0d0d0f;
+  --pb-acc:#e10600; --pb-acc-hi:#ff4b45; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(225,6,0,.20); --pb-acc-bd:rgba(225,6,0,.52);
+  --pb-txt:#ededf0; --pb-sub:#989aa2; --pb-sum:rgba(230,230,234,.55); --pb-rad:7px;
+  --pb-pill-bg:#e10600; --pb-pill-txt:#ffffff; --pb-pill-bd:#a80400;
+  --pb-sig:rgba(230,230,230,.48); --pb-verse-txt:rgba(230,230,230,.70); --pb-verse-ref:#ff5e57;
+}
+
+/* 7. 샴페인 골드 */
+body[data-skin="t_champagne"] {
+  --pb-bg:#18130e; --pb-tex-bg:linear-gradient(180deg,#231d16,#0f0c08);
+  --pb-card:#1e1913; --pb-head:#d4af5f;
+  --pb-head-bg:linear-gradient(135deg,#f8ebc2 0%,#d6b160 50%,#a8812f 100%);
+  --pb-head-sh:inset 0 1px 0 #fff7d4; --pb-head-txt:#352506; --pb-head-sub:#5a4112;
+  --pb-bd:#7d5f1c; --pb-card-sh:0 6px 16px rgba(0,0,0,.64);
+  --pb-ctrl-bg:#17130e; --pb-input-bg:#110e0a; --pb-pv-bg:#110e0a;
+  --pb-acc:#d4af5f; --pb-acc-hi:#f6e7b8; --pb-acc-txt:#261a04; --pb-acc-soft:rgba(212,175,95,.18); --pb-acc-bd:rgba(212,175,95,.48);
+  --pb-txt:#f2e6c8; --pb-sub:#b39f79; --pb-sum:rgba(233,213,163,.56); --pb-rad:11px;
+  --pb-title-font:"Noto Serif KR",Georgia,serif;
+  --pb-pill-bg:#3a2a08; --pb-pill-txt:#f6e7b8; --pb-pill-bd:#7d5f1c;
+  --pb-sig:rgba(233,213,163,.50); --pb-verse-txt:rgba(233,213,163,.72); --pb-verse-ref:#f6e7b8;
+}
+
+/* 8. 가죽 스티치 */
+body[data-skin="t_stitch"] {
+  --pb-bg:#3b2418;
+  --pb-tex-bg:radial-gradient(rgba(255,255,255,.055) 1px,transparent 1.6px) 0 0/4px 4px,#3b2418;
+  --pb-card:#4a2f20; --pb-head:#7c5033;
+  --pb-head-bg:linear-gradient(180deg,#8d5d3d,#694027); --pb-head-ol:1.5px dashed #e8c9a0;
+  --pb-head-txt:#fbeedd; --pb-head-sub:#f0d6b4; --pb-head-ts:0 1px 2px rgba(0,0,0,.5);
+  --pb-bd:#996a48; --pb-card-sh:0 6px 14px rgba(0,0,0,.52);
+  --pb-ctrl-bg:#3e271a; --pb-input-bg:#2e1c12; --pb-pv-bg:#2e1c12;
+  --pb-acc:#e8c9a0; --pb-acc-hi:#f8dfbc; --pb-acc-txt:#3b2418; --pb-acc-soft:rgba(232,201,160,.17); --pb-acc-bd:rgba(232,201,160,.44);
+  --pb-txt:#faebd7; --pb-sub:#cbb092; --pb-sum:rgba(232,207,176,.62); --pb-rad:10px;
+  --pb-pill-bg:#e8c9a0; --pb-pill-txt:#3b2418; --pb-pill-bd:#c29c6e;
+  --pb-sig:rgba(232,207,176,.52); --pb-verse-txt:rgba(242,222,196,.74); --pb-verse-ref:#f8dfbc;
+}
+
+/* 9. 세라믹 화이트 */
+body[data-skin="t_ceramic"] {
+  --pb-bg:#eaedf2; --pb-tex-bg:linear-gradient(180deg,#f5f6f8,#dee2e8);
+  --pb-card:#fafbfd; --pb-head:#ffffff;
+  --pb-head-bg:linear-gradient(180deg,#ffffff,#eef1f6);
+  --pb-head-sh:inset 0 -3px 6px rgba(120,130,150,.14), inset 0 2px 3px #ffffff;
+  --pb-head-txt:#29303d; --pb-head-sub:#526078;
+  --pb-bd:#ffffff; --pb-card-bd:1px solid #ffffff; --pb-card-sh:0 7px 16px rgba(80,90,110,.20);
+  --pb-ctrl-bg:#f4f6fa; --pb-input-bg:#ffffff; --pb-pv-bg:#eff2f7;
+  --pb-acc:#3a63d8; --pb-acc-hi:#2c52c0; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(58,99,216,.11); --pb-acc-bd:#b8caf5;
+  --pb-txt:#2a313e; --pb-sub:#646e80; --pb-sum:rgba(76,86,104,.68); --pb-rad:18px;
+  --pb-pill-bg:linear-gradient(180deg,#5b8cff,#3a63d8); --pb-pill-txt:#ffffff; --pb-pill-bd:#3a63d8;
+  --pb-sig:rgba(75,85,104,.50); --pb-verse-txt:rgba(60,70,88,.72); --pb-verse-ref:#3a63d8;
+}
+
+/* 10. 콘크리트 */
+body[data-skin="t_concrete"] {
+  --pb-bg:#9a9d9f;
+  --pb-tex-bg:radial-gradient(rgba(0,0,0,.07) 1px,transparent 1.5px) 0 0/3px 3px,#9a9d9f;
+  --pb-card:#c4c7c9; --pb-head:#b5b8ba;
+  --pb-head-bg:radial-gradient(rgba(0,0,0,.07) 1px,transparent 1.5px) 0 0/3px 3px,#b5b8ba;
+  --pb-head-sh:inset 2px 2px 5px rgba(0,0,0,.22), inset -2px -2px 5px rgba(255,255,255,.32);
+  --pb-head-txt:#1e2021; --pb-head-sub:#3e4143;
+  --pb-bd:#7a7d7f; --pb-card-sh:0 3px 8px rgba(0,0,0,.24);
+  --pb-ctrl-bg:#bcbec0; --pb-input-bg:#d5d8da; --pb-pv-bg:#aeb1b3;
+  --pb-acc:#202223; --pb-acc-hi:#111314; --pb-acc-txt:#eef0f1; --pb-acc-soft:rgba(32,34,35,.12); --pb-acc-bd:#6d7072;
+  --pb-txt:#1b1d1e; --pb-sub:#45484a; --pb-sum:rgba(34,36,37,.72); --pb-rad:4px;
+  --pb-pill-bg:#202223; --pb-pill-txt:#e8e8e8; --pb-pill-bd:#111314;
+  --pb-sig:rgba(32,34,35,.60); --pb-verse-txt:rgba(28,30,31,.82); --pb-verse-ref:#111314;
+}
+
+/* =========================================================================
+ * 입체·질감 ② (11~20선: 메탈·계측기)
+ * ========================================================================= */
+/* 11. 티타늄 새틴 */
+body[data-skin="t_titanium"] {
+  --pb-bg:#1a222b; --pb-tex-bg:linear-gradient(145deg,#252d36,#111820 65%,#303b47);
+  --pb-card:#1f2832; --pb-head:#aebdca;
+  --pb-head-bg:linear-gradient(110deg,#dce5ec 0%,#aebdca 24%,#e4edf3 48%,#8799a9 72%,#cbd8e2 100%);
+  --pb-head-sh:inset 0 1px 1px rgba(255,255,255,.82); --pb-head-txt:#151f29; --pb-head-sub:#354a5d;
+  --pb-bd:#607384; --pb-card-sh:0 6px 14px rgba(0,0,0,.55);
+  --pb-ctrl-bg:#171f28; --pb-input-bg:#11171f; --pb-pv-bg:#11171f;
+  --pb-acc:#6aa2d0; --pb-acc-hi:#a6d1f5; --pb-acc-txt:#0e1720; --pb-acc-soft:rgba(106,162,208,.20); --pb-acc-bd:rgba(134,186,228,.48);
+  --pb-txt:#e1ecf5; --pb-sub:#98aec2; --pb-sum:rgba(220,231,241,.58); --pb-rad:9px;
+  --pb-pill-bg:linear-gradient(145deg,#344b5e,#172635); --pb-pill-txt:#d9e9f5; --pb-pill-bd:#546c80;
+  --pb-sig:rgba(220,231,241,.48); --pb-verse-txt:rgba(220,231,241,.72); --pb-verse-ref:#a6d1f5;
+}
+
+/* 12. 건메탈 블랙 */
+body[data-skin="t_gunmetal"] {
+  --pb-bg:#0d1014; --pb-tex-bg:linear-gradient(145deg,#181b20,#090b0e);
+  --pb-card:#181c21; --pb-head:#272c32;
+  --pb-head-bg:linear-gradient(145deg,#363c43,#171b20);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.15); --pb-head-ol:1px solid rgba(210,225,235,.16);
+  --pb-head-txt:#e3e7ea; --pb-head-sub:#9ea8b2;
+  --pb-bd:#4e5760; --pb-card-sh:0 6px 14px #000000;
+  --pb-ctrl-bg:#121519; --pb-input-bg:#0b0d10; --pb-pv-bg:#0b0d10;
+  --pb-acc:#8fa8bd; --pb-acc-hi:#c5d8e8; --pb-acc-txt:#0e1216; --pb-acc-soft:rgba(143,168,189,.18); --pb-acc-bd:rgba(168,192,212,.45);
+  --pb-txt:#e0e4e8; --pb-sub:#919aa4; --pb-sum:rgba(200,205,210,.55); --pb-rad:7px;
+  --pb-pill-bg:#0b0e11; --pb-pill-txt:#d7e0e7; --pb-pill-bd:#515b64;
+  --pb-sig:rgba(200,205,210,.46); --pb-verse-txt:rgba(205,212,218,.70); --pb-verse-ref:#c5d8e8;
+}
+
+/* 13. 구리·청동 */
+body[data-skin="t_copper"] {
+  --pb-bg:#1e1411;
+  --pb-tex-bg:radial-gradient(circle at 80% 18%,rgba(54,137,125,.34),transparent 26%),linear-gradient(145deg,#2b1c17,#120f0e);
+  --pb-card:#261a15; --pb-head:#c87951;
+  --pb-head-bg:linear-gradient(120deg,#f0b18a,#b76542 35%,#e19a6e 58%,#81442f 82%,#c47c56);
+  --pb-head-sh:inset 0 1px 1px #ffd4b0; --pb-head-txt:#2c150c; --pb-head-sub:#4d2618;
+  --pb-bd:#6b4130; --pb-card-sh:0 6px 14px #080504;
+  --pb-ctrl-bg:#1d1410; --pb-input-bg:#140e0b; --pb-pv-bg:#140e0b;
+  --pb-acc:#3f9b8c; --pb-acc-hi:#6ad1c0; --pb-acc-txt:#0b2420; --pb-acc-soft:rgba(63,155,140,.22); --pb-acc-bd:rgba(106,209,192,.48);
+  --pb-txt:#f0d6bc; --pb-sub:#b8977b; --pb-sum:rgba(230,197,164,.58); --pb-rad:8px;
+  --pb-pill-bg:linear-gradient(145deg,#3f9b8c,#205d56); --pb-pill-txt:#f3e7d3; --pb-pill-bd:#5bb8a8;
+  --pb-sig:rgba(230,197,164,.50); --pb-verse-txt:rgba(235,205,175,.72); --pb-verse-ref:#6ad1c0;
+}
+
+/* 14. 헤어라인 스테인리스 */
+body[data-skin="t_stainless"] {
+  --pb-bg:#181d22; --pb-tex-bg:linear-gradient(180deg,#262d33,#11161b);
+  --pb-card:#20262c; --pb-head:#cfd5da;
+  --pb-head-bg:repeating-linear-gradient(180deg,rgba(255,255,255,.22) 0 1px,rgba(40,48,56,.08) 1px 2px),linear-gradient(100deg,#aeb6bd,#eef1f3 24%,#9ba5ad 54%,#e2e6e9 78%,#89949d);
+  --pb-head-sh:inset 0 1px 0 #ffffff; --pb-head-txt:#20262c; --pb-head-sub:#424c56;
+  --pb-bd:#707c86; --pb-card-sh:0 5px 13px #000000;
+  --pb-ctrl-bg:#181d22; --pb-input-bg:#111519; --pb-pv-bg:#111519;
+  --pb-acc:#8ca4b8; --pb-acc-hi:#c8dae8; --pb-acc-txt:#141a20; --pb-acc-soft:rgba(140,164,184,.20); --pb-acc-bd:rgba(180,200,218,.48);
+  --pb-txt:#e4e9ed; --pb-sub:#9ba5af; --pb-sum:rgba(224,229,233,.56); --pb-rad:5px;
+  --pb-pill-bg:#2c353c; --pb-pill-txt:#f4f7f9; --pb-pill-bd:#6e7a84;
+  --pb-sig:rgba(224,229,233,.48); --pb-verse-txt:rgba(224,229,233,.72); --pb-verse-ref:#c8dae8;
+}
+
+/* 15. 다이아몬드 플레이트 */
+body[data-skin="t_diamond"] {
+  --pb-bg:#282e33;
+  --pb-tex-bg:repeating-linear-gradient(45deg,#353b40 0 5px,#252a2f 5px 10px);
+  --pb-card:#23282d; --pb-head:#59636b;
+  --pb-head-bg:repeating-linear-gradient(45deg,transparent 0 8px,rgba(255,255,255,.17) 8px 10px,rgba(0,0,0,.2) 10px 12px),linear-gradient(145deg,#727b82,#333a40 55%,#59636b);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.35); --pb-head-txt:#f3f5f6; --pb-head-sub:#d2d8dd; --pb-head-ts:0 1px 2px rgba(0,0,0,.6);
+  --pb-bd:#7e8890; --pb-card-sh:0 6px 14px #080a0c;
+  --pb-ctrl-bg:#1c2125; --pb-input-bg:#14181b; --pb-pv-bg:#14181b;
+  --pb-acc:#a0b0bc; --pb-acc-hi:#dce6ee; --pb-acc-txt:#14181c; --pb-acc-soft:rgba(160,176,188,.20); --pb-acc-bd:rgba(190,204,214,.48);
+  --pb-txt:#e8ecef; --pb-sub:#a2acb4; --pb-sum:rgba(224,228,231,.58); --pb-rad:4px;
+  --pb-pill-bg:#171c20; --pb-pill-txt:#f4f6f7; --pb-pill-bd:#879198;
+  --pb-sig:rgba(224,228,231,.48); --pb-verse-txt:rgba(228,232,236,.72); --pb-verse-ref:#dce6ee;
+}
+
+/* 16. PCB 기판 */
+body[data-skin="t_pcb"] {
+  --pb-bg:#072d22;
+  --pb-tex-bg:repeating-linear-gradient(0deg,transparent 0 17px,rgba(205,164,69,.20) 17px 19px),repeating-linear-gradient(90deg,transparent 0 23px,rgba(205,164,69,.15) 23px 25px),linear-gradient(145deg,#073b2c,#08251d);
+  --pb-card:#0c372a; --pb-head:#124e39;
+  --pb-head-bg:linear-gradient(135deg,#166046,#0b392c);
+  --pb-head-sh:inset 0 1px 0 rgba(255,226,147,.25); --pb-head-txt:#f4da90; --pb-head-sub:#c8e8c6;
+  --pb-bd:#c49a43; --pb-card-sh:0 5px 14px #031a12;
+  --pb-ctrl-bg:#092c22; --pb-input-bg:#062018; --pb-pv-bg:#062018;
+  --pb-acc:#d9ae4e; --pb-acc-hi:#f6dd95; --pb-acc-txt:#0c2d22; --pb-acc-soft:rgba(217,174,78,.20); --pb-acc-bd:rgba(241,215,139,.52);
+  --pb-txt:#e2f7e0; --pb-sub:#9bcfae; --pb-sum:rgba(217,243,216,.62); --pb-rad:5px;
+  --pb-num-font:"JetBrains Mono",monospace;
+  --pb-pill-bg:radial-gradient(circle,#f6de94 0 58%,#b3832e 65% 100%); --pb-pill-txt:#123428; --pb-pill-bd:#e6bf64;
+  --pb-sig:rgba(241,215,139,.52); --pb-verse-txt:rgba(217,243,216,.76); --pb-verse-ref:#f6dd95;
+}
+
+/* 17. 7세그먼트 LED */
+body[data-skin="t_segled"] {
+  --pb-bg:#0a0c0e; --pb-tex-bg:linear-gradient(145deg,#090b0d,#17191c);
+  --pb-card:#121316; --pb-head:#151618;
+  --pb-head-bg:linear-gradient(180deg,#1a1a1d,#08080a);
+  --pb-head-sh:inset 0 0 12px rgba(255,30,20,.14); --pb-head-txt:#ff564d; --pb-head-sub:#d94b44;
+  --pb-head-ts:0 0 6px rgba(255,40,30,.75);
+  --pb-bd:#522a2a; --pb-card-sh:0 5px 14px #000000;
+  --pb-ctrl-bg:#0e0f11; --pb-input-bg:#070809; --pb-pv-bg:#070809;
+  --pb-acc:#ff3b30; --pb-acc-hi:#ff6f66; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(255,59,48,.18); --pb-acc-bd:rgba(255,80,70,.48);
+  --pb-txt:#ffd8d6; --pb-sub:#b37470; --pb-sum:rgba(255,119,112,.62); --pb-rad:4px;
+  --pb-num-font:"JetBrains Mono",monospace;
+  --pb-pill-bg:#240b0b; --pb-pill-txt:#ff3b30; --pb-pill-bd:#6b2626; --pb-pill-ts:0 0 6px rgba(255,40,30,.9);
+  --pb-sig:rgba(255,119,112,.52); --pb-verse-txt:rgba(255,160,154,.72); --pb-verse-ref:#ff564d;
+}
+
+/* 18. 오실로스코프 */
+body[data-skin="t_scope"] {
+  --pb-bg:#071b13;
+  --pb-tex-bg:repeating-linear-gradient(0deg,rgba(85,255,150,.11) 0 1px,transparent 1px 18px),repeating-linear-gradient(90deg,rgba(85,255,150,.11) 0 1px,transparent 1px 18px),#071b13;
+  --pb-card:#0b261b; --pb-head:#0e3625;
+  --pb-head-bg:linear-gradient(180deg,#113e2a,#082318);
+  --pb-head-sh:inset 0 0 14px rgba(62,255,143,.18); --pb-head-txt:#baffd0; --pb-head-sub:#72e89d;
+  --pb-head-ts:0 0 5px rgba(80,255,150,.65);
+  --pb-bd:#3a9b67; --pb-card-sh:0 5px 14px #000000;
+  --pb-ctrl-bg:#082016; --pb-input-bg:#051710; --pb-pv-bg:#051710;
+  --pb-acc:#42e883; --pb-acc-hi:#84ffb2; --pb-acc-txt:#062115; --pb-acc-soft:rgba(66,232,131,.18); --pb-acc-bd:rgba(85,255,150,.48);
+  --pb-txt:#c8ffdc; --pb-sub:#74c493; --pb-sum:rgba(169,255,200,.62); --pb-rad:4px;
+  --pb-num-font:"JetBrains Mono",monospace;
+  --pb-pill-bg:#0a2c1c; --pb-pill-txt:#80ffad; --pb-pill-bd:#3a9b67; --pb-pill-ts:0 0 5px rgba(80,255,150,.75);
+  --pb-sig:rgba(130,255,176,.50); --pb-verse-txt:rgba(169,255,200,.74); --pb-verse-ref:#80ffad;
+}
+
+/* 19. 앰버 VU 미터 */
+body[data-skin="t_vumeter"] {
+  --pb-bg:#16100a; --pb-tex-bg:linear-gradient(145deg,#24190e,#090806);
+  --pb-card:#1e160e; --pb-head:#e8a64e;
+  --pb-head-bg:linear-gradient(180deg,#ffe5ad,#e8a64e 48%,#a95d1d);
+  --pb-head-sh:inset 0 0 10px rgba(255,225,150,.55); --pb-head-txt:#361d06; --pb-head-sub:#593210;
+  --pb-head-ts:0 0 4px rgba(255,190,90,.45);
+  --pb-bd:#8e5924; --pb-card-sh:0 6px 15px #000000;
+  --pb-ctrl-bg:#17110a; --pb-input-bg:#100c07; --pb-pv-bg:#100c07;
+  --pb-acc:#e8a045; --pb-acc-hi:#ffd08a; --pb-acc-txt:#241304; --pb-acc-soft:rgba(232,160,69,.20); --pb-acc-bd:rgba(255,195,108,.48);
+  --pb-txt:#ffe6c2; --pb-sub:#c29968; --pb-sum:rgba(255,208,138,.58); --pb-rad:6px;
+  --pb-num-font:"Oswald",sans-serif;
+  --pb-pill-bg:#422109; --pb-pill-txt:#ffc670; --pb-pill-bd:#8e5924;
+  --pb-sig:rgba(255,208,138,.50); --pb-verse-txt:rgba(255,214,154,.74); --pb-verse-ref:#ffd08a;
+}
+
+/* 20. 닉시관 */
+body[data-skin="t_nixie"] {
+  --pb-bg:#0c1116; --pb-tex-bg:radial-gradient(ellipse at 50% 30%,#27323c,#090d12 72%);
+  --pb-card:#13191f; --pb-head:#1d242a;
+  --pb-head-bg:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.02)),linear-gradient(90deg,#11171c,#262d33 50%,#101519);
+  --pb-head-sh:inset 0 0 14px rgba(255,140,60,.14); --pb-head-txt:#ff9e57; --pb-head-sub:#d98a52;
+  --pb-head-ts:0 0 6px rgba(255,123,50,.85);
+  --pb-bd:rgba(210,225,235,.28); --pb-card-sh:0 6px 16px #000000;
+  --pb-ctrl-bg:#10151a; --pb-input-bg:#0a0e12; --pb-pv-bg:#0a0e12;
+  --pb-acc:#ff8c3a; --pb-acc-hi:#ffb275; --pb-acc-txt:#1a0c04; --pb-acc-soft:rgba(255,140,58,.18); --pb-acc-bd:rgba(255,154,80,.46);
+  --pb-txt:#ffe1c7; --pb-sub:#a89b90; --pb-sum:rgba(246,180,119,.58); --pb-rad:16px;
+  --pb-num-font:"JetBrains Mono",monospace;
+  --pb-pill-bg:rgba(255,132,55,.15); --pb-pill-txt:#ff9a50; --pb-pill-bd:rgba(255,154,80,.48);
+  --pb-pill-ts:0 0 6px #ff7b32;
+  --pb-sig:rgba(246,180,119,.50); --pb-verse-txt:rgba(246,192,142,.74); --pb-verse-ref:#ff9e57;
+}
+/* === PICBOX_V230_END === */

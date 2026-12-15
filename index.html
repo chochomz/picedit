@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.2.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.2.0" />
+  <link rel="stylesheet" href="./css/app.css?v=2.3.0" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.3.0" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -61,8 +61,13 @@
   <div id="skinModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="skinModalTitle">
     <div class="modal-card skin-modal-card">
       <div class="font-modal-head">
-        <h3 id="skinModalTitle" class="modal-title">사진관 테마 선택 (10선)</h3>
+        <h3 id="skinModalTitle" class="modal-title">테마 선택 (30선)</h3>
         <button type="button" id="btnCloseSkinModal" class="mini-pill">닫기</button>
+      </div>
+      <div id="skinCatTabs" class="skin-cat-tabs" role="tablist" aria-label="테마 분류">
+        <button type="button" class="skin-cat-btn active" data-cat="studio" role="tab" aria-selected="true">사진관 (10)</button>
+        <button type="button" class="skin-cat-btn" data-cat="tex1" role="tab" aria-selected="false">입체·질감 ①</button>
+        <button type="button" class="skin-cat-btn" data-cat="tex2" role="tab" aria-selected="false">입체·질감 ②</button>
       </div>
       <div id="skinSeasonRow" class="skin-season-row hidden" role="group" aria-label="계절 테마 선택">
         <span class="skin-season-lbl">계절</span>
@@ -128,7 +133,6 @@
       </div>
       <input type="text" id="gateInput" class="login-hidden-input" inputmode="decimal" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="접속코드 4자리" />
     </div>
-    <div class="site-credit login-credit" aria-label="Credit">Designed by Cristianus sooo</div>
   </section>
   <div id="topToast" class="top-toast" aria-live="polite"></div>
 
@@ -626,17 +630,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.2.0"></script>
-  <script src="./js/skin.js?v=2.2.0"></script>
-  <script src="./js/presets.js?v=2.2.0"></script>
-  <script src="./js/gif-encoder.js?v=2.2.0"></script>
-  <script src="./js/crop-snap.js?v=2.2.0"></script>
-  <script src="./js/filter-engine.js?v=2.2.0"></script>
-  <script src="./js/pro-filters.js?v=2.2.0"></script>
-  <script src="./js/pro-effects.js?v=2.2.0"></script>
-  <script src="./js/pro-studio.js?v=2.2.0"></script>
-  <script src="./js/overlay-editor.js?v=2.2.0"></script>
-  <script src="./js/converter.js?v=2.2.0"></script>
-  <script src="./js/app.js?v=2.2.0"></script>
+  <script src="./js/gate.js?v=2.3.0"></script>
+  <script src="./js/skin.js?v=2.3.0"></script>
+  <script src="./js/presets.js?v=2.3.0"></script>
+  <script src="./js/gif-encoder.js?v=2.3.0"></script>
+  <script src="./js/crop-snap.js?v=2.3.0"></script>
+  <script src="./js/filter-engine.js?v=2.3.0"></script>
+  <script src="./js/pro-filters.js?v=2.3.0"></script>
+  <script src="./js/pro-effects.js?v=2.3.0"></script>
+  <script src="./js/pro-studio.js?v=2.3.0"></script>
+  <script src="./js/overlay-editor.js?v=2.3.0"></script>
+  <script src="./js/converter.js?v=2.3.0"></script>
+  <script src="./js/app.js?v=2.3.0"></script>
 </body>
 </html>

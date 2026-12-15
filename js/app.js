@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.2.0';
+  window.__PICBOX_VER = '2.3.0';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -48,18 +48,7 @@
   function blurActiveBeforeSave() {
     try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
   }
-  function stabilizeViewportAfterSave() {
-    const dev = getDev();
-    if (!dev.isMobile) return;
-    const meta = document.querySelector('meta[name="viewport"]');
-    if (!meta) return;
-    const orig = meta.getAttribute('content') || 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
-    requestAnimationFrame(() => {
-      meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover');
-      setTimeout(() => { meta.setAttribute('content', orig); }, 140);
-    });
-  }
-  window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isUnlocked()) stabilizeViewportAfterSave(); });
+  function stabilizeViewportAfterSave() { /* v2.3.0: 메인 손가락 확대·축소 100% 보존 */ }
 
   /* === 작업·모두적용 상태 헬퍼 === */
   const getEditPhoto = () => (state.editIdx >= 0 && state.photos[state.editIdx] ? state.photos[state.editIdx] : null);
@@ -1214,6 +1203,21 @@
     return 'unsupported';
   }
 
+  /* v2.3.0: 모바일(아이폰·갤럭시) 파일저장 시 사진첩 저장과 동일한 OS 액션 시트 열기 */
+  async function deliverPackFile(blob, filename) {
+    const dev = getDev();
+    if (dev.isMobile) {
+      showProgress(false);
+      const res = await runOsSharePureFiles([{ name: filename, blob }]);
+      if (res === 'ok') { toast('공유·파일저장 창에서 저장 완료'); return true; }
+      if (res === 'abort') return false;
+      triggerDownload(blob, filename);
+      toast('다운로드 폴더에 저장 완료: ' + filename);
+      return true;
+    }
+    return await saveViaPickerOrDownload(blob, filename);
+  }
+
   async function savePackFiles(selIndices, forceBatchSpec) {
     const total = selIndices.length;
     const metas = selIndices.map((idx) => { const ph = state.photos[idx], opts = getPhotoOpts(ph); return { idx, ph, opts, dims: getEffectiveDims(ph, opts, forceBatchSpec) }; });
@@ -1223,7 +1227,7 @@
     if (total === 1) {
       showProgress(true, 1, 1, '단일 파일 생성 중…');
       const f = await encodeOneFile(selIndices[0], 1, false, forceBatchSpec);
-      if (f) await saveViaPickerOrDownload(f.blob, f.name);
+      if (f) await deliverPackFile(f.blob, f.name);
       return true;
     }
     if (allPdfSame && window.ImageConverter.toPdfBlobSequential) {
@@ -1233,7 +1237,7 @@
         showProgress(true, i + 1, total, `통합 PDF 생성 (${i + 1}/${total})…`); await nextTick();
         return await renderOnePhotoCanvas(metas[i].idx, forceBatchSpec);
       }, { dpi: f0.opts.dpi, pdfMode: f0.opts.pdfMode, mmW: f0.dims.mmW, mmH: f0.dims.mmH });
-      if (blob && !state.saveAborted) await saveViaPickerOrDownload(blob, makeFileName(f0.idx, 1, f0.opts, forceBatchSpec));
+      if (blob && !state.saveAborted) await deliverPackFile(blob, makeFileName(f0.idx, 1, f0.opts, forceBatchSpec));
       return !state.saveAborted;
     }
     if (allGifAnimSame) {
@@ -1249,7 +1253,7 @@
       if (frames.length) {
         showProgress(true, total, total, 'GIF 움짤 인코딩 중…'); await nextTick();
         const blob = window.ImageConverter.toGifBlobFromFrames(frames, bw, bh, metas[0].opts.gifMode === 'anim500' ? 500 : 1000);
-        await saveViaPickerOrDownload(blob, makeFileName(metas[0].idx, 1, metas[0].opts, forceBatchSpec));
+        await deliverPackFile(blob, makeFileName(metas[0].idx, 1, metas[0].opts, forceBatchSpec));
       }
       return true;
     }
@@ -1268,7 +1272,7 @@
         showProgress(true, end, total, parts > 1 ? `ZIP 압축 (${pt + 1}/${parts})…` : `ZIP 압축 (${bucket.length}장)…`); await nextTick();
         const zip = await window.ImageConverter.toZipBlob(bucket);
         const zName = parts > 1 ? `사진변환_${start + 1}-${end}.zip` : `사진변환_${bucket.length}장.zip`;
-        await saveViaPickerOrDownload(zip, zName);
+        await deliverPackFile(zip, zName);
         if (parts > 1) await new Promise((r) => setTimeout(r, 350));
       }
     }

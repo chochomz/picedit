@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>PicBox v2.2.0 사용설명서 (검색 · 전체 가이드)</title>
+  <title>PicBox v2.3.0 사용설명서 (검색 · 전체 가이드)</title>
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -100,6 +100,19 @@
     .nav-btn.next { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt); }
     .nav-btn:disabled { opacity: .4; cursor: not-allowed; }
     .p-idx { font-size: 12px; font-weight: 800; color: var(--pb-sub); min-width: 48px; text-align: center; }
+  
+    body[data-skin="t_neumorph"] { --pb-bg:#e4e8ef; --pb-card:#edf0f6; --pb-head:#e4e8ef; --pb-bd:#cbd3e1; --pb-ctrl-bg:#e4e8ef; --pb-input-bg:#f4f6fa; --pb-acc:#5a72e8; --pb-acc-hi:#4a60d4; --pb-acc-txt:#fff; --pb-acc-soft:rgba(90,114,232,.13); --pb-acc-bd:#b8c4f4; --pb-txt:#364154; --pb-sub:#667289; }
+    body[data-skin="t_glass"] { --pb-bg:#2a225c; --pb-card:rgba(255,255,255,.14); --pb-head:rgba(255,255,255,.22); --pb-bd:rgba(255,255,255,.32); --pb-ctrl-bg:rgba(255,255,255,.14); --pb-input-bg:rgba(15,23,42,.42); --pb-acc:#38bdf8; --pb-acc-hi:#7dd3fc; --pb-acc-txt:#0f172a; --pb-acc-soft:rgba(56,189,248,.22); --pb-acc-bd:rgba(125,211,252,.5); --pb-txt:#f8fafc; --pb-sub:#cbd5e1; }
+    body[data-skin="t_kraft"] { --pb-bg:#c8a169; --pb-card:#f5e6c6; --pb-head:#ebd6ad; --pb-bd:#a98a55; --pb-ctrl-bg:#efe0be; --pb-input-bg:#fbf3e0; --pb-acc:#8a5a1f; --pb-acc-hi:#6f4514; --pb-acc-txt:#fff6e0; --pb-acc-soft:rgba(138,90,31,.14); --pb-acc-bd:#b9945a; --pb-txt:#4a3216; --pb-sub:#7c5e3a; }
+    body[data-skin="t_ceramic"] { --pb-bg:#e7eaef; --pb-card:#ffffff; --pb-head:#f4f6f9; --pb-bd:#d8dde6; --pb-ctrl-bg:#f7f8fa; --pb-input-bg:#ffffff; --pb-acc:#3a63d8; --pb-acc-hi:#2c50b8; --pb-acc-txt:#fff; --pb-acc-soft:rgba(58,99,216,.11); --pb-acc-bd:#b6c8f5; --pb-txt:#2c3340; --pb-sub:#656f80; }
+    body[data-skin="t_concrete"] { --pb-bg:#9a9d9f; --pb-card:#c4c7c9; --pb-head:#b5b8ba; --pb-bd:#7c7f81; --pb-ctrl-bg:#bcbec0; --pb-input-bg:#d5d8da; --pb-acc:#202223; --pb-acc-hi:#202223; --pb-acc-txt:#f1f3f4; --pb-acc-soft:rgba(32,34,35,.12); --pb-acc-bd:#6d7072; --pb-txt:#1d1f20; --pb-sub:#46494b; }
+    body[data-skin^="t_"]:not([data-skin="t_neumorph"]):not([data-skin="t_glass"]):not([data-skin="t_kraft"]):not([data-skin="t_ceramic"]):not([data-skin="t_concrete"]) {
+      --pb-bg:#14181d; --pb-card:#1e242b; --pb-head:#262d36; --pb-bd:#3c4652; --pb-ctrl-bg:#181d23; --pb-input-bg:#11151a; --pb-acc:#d4af5f; --pb-acc-hi:#f3d889; --pb-acc-txt:#14181d; --pb-acc-soft:rgba(212,175,95,.18); --pb-acc-bd:rgba(212,175,95,.48); --pb-txt:#e8edf2; --pb-sub:#98a4b2;
+    }
+    body[data-skin="t_pcb"] { --pb-bg:#072c22; --pb-card:#0c3b2d; --pb-head:#124d3b; --pb-bd:#c49a43; --pb-acc:#e5bc5b; --pb-acc-hi:#f4d88c; --pb-txt:#e3f7e2; --pb-sub:#9ed2b4; }
+    body[data-skin="t_segled"] { --pb-bg:#0a0b0d; --pb-card:#141518; --pb-head:#1a1b1f; --pb-bd:#4a2929; --pb-acc:#ff3b30; --pb-acc-hi:#ff6b63; --pb-acc-txt:#fff; --pb-txt:#ffd4d1; --pb-sub:#b97470; }
+    body[data-skin="t_scope"] { --pb-bg:#071b13; --pb-card:#0c2b1e; --pb-head:#103b28; --pb-bd:#3a9b67; --pb-acc:#4dff98; --pb-acc-hi:#80ffad; --pb-acc-txt:#061f14; --pb-txt:#c8ffdc; --pb-sub:#77c999; }
+    body[data-skin="t_vumeter"], body[data-skin="t_nixie"] { --pb-bg:#130e09; --pb-card:#1f160f; --pb-head:#2d1e13; --pb-bd:#8e5924; --pb-acc:#ff9a50; --pb-acc-hi:#ffc36c; --pb-acc-txt:#1e1005; --pb-txt:#ffe6c7; --pb-sub:#c89c70; }
   </style>
 </head>
 <body data-skin="season">
@@ -107,7 +120,7 @@
     <header class="head">
       <div class="brand">
         <img src="./picbox_logo.png" alt="PicBox" />
-        <h1>PicBox v2.2.0 사용설명서</h1>
+        <h1>PicBox v2.3.0 사용설명서</h1>
       </div>
       <div class="head-actions">
         <button type="button" id="btnShowAll" class="head-btn">전체보기</button>
@@ -129,7 +142,7 @@
         <button type="button" class="s-chip" data-q="누름 원본보기">누름원본</button>
         <button type="button" class="s-chip" data-q="둥글기">둥근테두리</button>
         <button type="button" class="s-chip" data-q="카톡공유">카톡공유</button>
-        <button type="button" class="s-chip" data-q="말씀">말씀효과</button>
+        <button type="button" class="s-chip" data-q="입체">입체테마</button>
       </div>
       <div id="searchMeta" class="search-meta"></div>
     </div>
@@ -140,7 +153,7 @@
     </div>
 
     <div class="pager" id="pager" role="tablist" aria-label="설명서 목차">
-      <button type="button" class="p-tab active" data-p="1">00 빠른바·말씀</button>
+      <button type="button" class="p-tab active" data-p="1">00 빠른바</button>
       <button type="button" class="p-tab" data-p="2">01 규격</button>
       <button type="button" class="p-tab" data-p="3">02 불러오기</button>
       <button type="button" class="p-tab" data-p="4">03 사진맞추기</button>
@@ -153,28 +166,23 @@
 
     <div class="cards-col" id="cardsCol">
       <section class="card active" data-page="1">
-        <div class="p-head"><span class="p-num">00</span><h2 class="p-title">상단 말씀 · 빠른 기능바 · 새로고침</h2></div>
+        <div class="p-head"><span class="p-num">00</span><h2 class="p-title">빠른 기능바 · 테마 30선 · 새로고침</h2></div>
         <div class="card-body">
-          <div class="sec-block">
-            <div class="sec-head"><span class="sec-tag">상단 말씀</span><span class="sec-name">5종 은은한 랜덤 전환 효과</span></div>
-            <ul class="list">
-              <li><span class="dot">1</span><span class="li-txt">메인 상단 말씀은 지정 시간마다 <b>안개 페이드 · 중앙 초점 흡입+작은 십자 빛 반짝임 · 모자이크 분해/결집 · 빛 커튼 스윕 · 부드러운 수직 뒤집힘</b> 5가지 효과가 랜덤으로 전환됩니다.</span></li>
-            </ul>
-          </div>
           <div class="sec-block">
             <div class="sec-head"><span class="sec-tag">빠른바 5종</span><span class="sec-name">홈추가 · 링크공유 · 테마 · 도움말 · 나가기</span></div>
             <ul class="list">
-              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">홈추가</span>: 아이폰 Safari <span class="key-badge">[↑] → 홈 화면에 추가</span>, 갤럭시 <span class="key-badge">[≡] → 현재 페이지 추가</span>, PC는 <span class="key-badge">Ctrl+D</span>로 앱처럼 실행합니다.</span></li>
-              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">링크공유</span>: 카카오톡 피드 카드 또는 OS 공유 시트로 PicBox 링크를 바로 보냅니다.</span></li>
-              <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">테마</span>: 사진관 10대 테마 + 4계절(자동/봄/여름/가을/겨울)을 선택하며 쿠키로 기억됩니다.</span></li>
-              <li><span class="dot">4</span><span class="li-txt"><span class="key-badge">도움말</span>: 화면 이탈 없이 안전한 웹 창으로 열리며, <span class="key-badge">← 돌아가기</span> 시 로그인 창으로 가지 않고 작업하던 위치로 그대로 돌아갑니다.</span></li>
-              <li><span class="dot">5</span><span class="li-txt"><span class="key-badge">나가기</span>: 자체 웹 확인 창을 거쳐 작업 중인 사진을 안전하게 초기화하고 종료합니다.</span></li>
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">홈추가</span>: 아이폰 Safari <span class="key-badge">[↑] → 홈 화면에 추가</span>, 갤럭시 <span class="key-badge">[≡] → 현재 페이지 추가</span>, PC는 <span class="key-badge">Ctrl+D</span>로 앱처럼 바로 실행합니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">링크공유</span>: 카카오톡 피드 카드 또는 기기 공유 시트로 PicBox 링크를 바로 보냅니다.</span></li>
+              <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">테마</span>: 사진관 10선 + 입체·질감 20선(총 30선) 및 4계절 테마를 선택하면 기기에 자동 기억됩니다.</span></li>
+              <li><span class="dot">4</span><span class="li-txt"><span class="key-badge">도움말</span>: 작업 화면을 벗어나지 않고 열리며, <span class="key-badge">← 돌아가기</span>로 작업하던 위치로 그대로 복귀합니다.</span></li>
+              <li><span class="dot">5</span><span class="li-txt"><span class="key-badge">나가기</span>: 확인 창을 거쳐 작업 중인 사진을 초기화하고 안전하게 종료합니다.</span></li>
             </ul>
           </div>
           <div class="sec-block">
-            <div class="sec-head"><span class="sec-tag">새로고침</span><span class="sec-name">최신 버전 캐시 초기화</span></div>
+            <div class="sec-head"><span class="sec-tag">화면조작</span><span class="sec-name">손가락 확대·축소 & 최신 버전 새로고침</span></div>
             <ul class="list">
-              <li><span class="dot">1</span><span class="li-txt">모바일은 화면 맨 위 빈 공간을 아래로 <b>3.0초 길게 당기기</b>, PC는 <span class="key-badge">Ctrl+Alt+R</span>로 캐시를 비우고 최신 버전으로 갱신합니다.</span></li>
+              <li><span class="dot">1</span><span class="li-txt">메인 화면 어디서든 두 손가락으로 자유롭게 화면을 확대·축소해 볼 수 있습니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt">모바일은 화면 맨 위 빈 공간을 아래로 <b>3.0초 길게 당기기</b>, PC는 <span class="key-badge">Ctrl+Alt+R</span>로 최신 버전으로 갱신합니다.</span></li>
             </ul>
           </div>
         </div>
@@ -312,12 +320,12 @@
           <div class="sec-block">
             <div class="sec-head"><span class="sec-tag">저장·공유 3종</span><span class="sec-name">중복 팝업 제거 · 기기별 원터치 즉시 저장 (삼성/아이폰/PC)</span></div>
             <ul class="list">
-              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">파일저장</span>: 1장은 단일 파일, 여러 장은 ZIP 묶음 또는 통합 PDF/GIF 움짤 1개로 저장합니다.</span></li>
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">파일저장</span>: 아이폰·갤럭시에서는 사진첩 저장과 같은 공유·저장 창이 열려 [파일에 저장]으로 원하는 폴더에 바로 저장하며, PC는 폴더 선택으로 저장합니다.</span></li>
               <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">바로저장</span>: 삼성(갤러리 자동 반영 / 6장↑ ZIP 추천), 아이폰(ZIP 없이 10장씩 사진첩 분할 저장), PC(폴더 1회 선택 수백 장 스트리밍 저장).</span></li>
               <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">카톡·공유</span>: 불필요한 문구 없이 순수 사진만 카카오톡 등 공유 시트로 전송합니다.</span></li>
             </ul>
           </div>
-          <div class="tip"><b>보안 안내</b> · PicBox의 모든 사진 편집·필터·변환은 내 기기 브라우저 내부에서만 실행되며 외부 서버로 사진이 업로드되지 않습니다.</div>
+          <div class="tip"><b>참고 안내</b> · PicBox의 모든 사진 편집·필터·변환 작업은 내 기기 안에서 빠르게 바로 처리됩니다.</div>
         </div>
       </section>
     </div>
@@ -337,9 +345,9 @@
       }
 
       const STORE_SKIN = 'picbox_skin', STORE_SEASON = 'picbox_season';
-      const ALLOWED_SKINS = new Set(['darkroom','minimal','vintage','family','pastel','season','cinema','booth','gallery','darkpro']);
+      const ALLOWED_SKINS = new Set(['darkroom','minimal','vintage','family','pastel','season','cinema','booth','gallery','darkpro','t_neumorph','t_glass','t_brushed','t_camleather','t_kraft','t_carbon','t_champagne','t_stitch','t_ceramic','t_concrete','t_titanium','t_gunmetal','t_copper','t_stainless','t_diamond','t_pcb','t_segled','t_scope','t_vumeter','t_nixie']);
       const ALLOWED_SEASONS = new Set(['auto','spring','summer','autumn','winter']);
-      const SKIN_NAMES = { darkroom:'1. 클래식 암실', minimal:'2. 모던 미니멀', vintage:'3. 빈티지 필름', family:'4. 웜 패밀리', pastel:'5. 파스텔 소프트', season:'6. 네이처 · 계절', cinema:'7. 시네마틱', booth:'8. 포토부스', gallery:'9. 갤러리', darkpro:'10. 다크 프로' };
+      const SKIN_NAMES = { darkroom:'사진관 · 클래식 암실', minimal:'사진관 · 모던 미니멀', vintage:'사진관 · 빈티지 필름', family:'사진관 · 웜 패밀리', pastel:'사진관 · 파스텔 소프트', season:'사진관 · 네이처 계절', cinema:'사진관 · 시네마틱', booth:'사진관 · 포토부스', gallery:'사진관 · 갤러리', darkpro:'사진관 · 다크 프로', t_neumorph:'입체① · 네오모피즘', t_glass:'입체① · 글라스모피즘', t_brushed:'입체① · 브러시드 메탈', t_camleather:'입체① · 카메라 가죽', t_kraft:'입체① · 크래프트 박스', t_carbon:'입체① · 카본 파이버', t_champagne:'입체① · 샴페인 골드', t_stitch:'입체① · 가죽 스티치', t_ceramic:'입체① · 세라믹 화이트', t_concrete:'입체① · 콘크리트', t_titanium:'입체② · 티타늄 새틴', t_gunmetal:'입체② · 건메탈 블랙', t_copper:'입체② · 구리·청동', t_stainless:'입체② · 헤어라인 스틸', t_diamond:'입체② · 다이아몬드판', t_pcb:'입체② · PCB 기판', t_segled:'입체② · 7세그먼트 LED', t_scope:'입체② · 오실로스코프', t_vumeter:'입체② · 앰버 VU 미터', t_nixie:'입체② · 닉시관' };
       const SEASON_NAMES = { spring:'봄', summer:'여름', autumn:'가을', winter:'겨울' };
 
       function readCookie(name) { try { const ps = (document.cookie || '').split(';'), pre = name + '='; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length)); } } catch (_) {} return ''; }
