@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self';" />
 <title>PicBox · 말씀 디스플레이 관리자</title>
 <style>
   :root { --bg:#eef3ef; --card:#ffffff; --bd:#c8d8cb; --txt:#1c2b21; --sub:#5c7062; --acc:#3b7a45; --acc-lt:#e8f3ea; --danger:#dc2626; }
@@ -42,6 +42,16 @@
   .toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,.92); color:#fff; padding:7px 14px; border-radius:99px; font-size:12px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; z-index:99; }
   .toast.show { opacity:1; }
   .code-out { width:100%; font-family:monospace; font-size:11.5px; background:#0f172a; color:#a7f3d0; padding:8px; border-radius:7px; word-break:break-all; }
+  .st-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .st-box { padding:10px 8px; border-radius:9px; background:var(--acc-lt); border:1px solid var(--bd); text-align:center; }
+  .st-k { font-size:11px; font-weight:800; color:var(--sub); margin-bottom:4px; }
+  .st-v { font-size:20px; font-weight:900; color:var(--acc); line-height:1.1; }
+  .st-sub { font-size:10.5px; color:var(--sub); margin-top:3px; }
+  .st-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; align-items:end; height:86px; padding:8px 6px 4px; border-radius:9px; background:#f8fbf8; border:1px solid var(--bd); margin-bottom:10px; }
+  .st-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
+  .st-bar { width:72%; min-height:4px; border-radius:4px 4px 0 0; background:var(--acc); transition:height .25s ease; }
+  .st-bn { font-size:9.5px; font-weight:800; color:var(--acc); }
+  .st-bd { font-size:9px; color:var(--sub); }
 </style>
 </head>
 <body>
@@ -67,6 +77,23 @@
 </section>
 
 <main id="adminSec" class="wrap hidden">
+  <section class="card" id="statsCard">
+    <h2><span>PicBox 사용 통계 (일간 · 주간 · 누적)</span><button type="button" id="btnStatsReload" class="btn sm">새로고침</button></h2>
+    <div class="st-grid">
+      <div class="st-box"><div class="st-k">오늘 (1일)</div><div id="stDayV" class="st-v">-</div><div id="stDaySub" class="st-sub">고유 - · 저장 -</div></div>
+      <div class="st-box"><div class="st-k">주간 (최근 7일)</div><div id="stWeekV" class="st-v">-</div><div id="stWeekSub" class="st-sub">고유 - · 저장 -</div></div>
+      <div class="st-box"><div class="st-k">종합 (누적)</div><div id="stTotV" class="st-v">-</div><div id="stTotSub" class="st-sub">고유 - · 저장 -</div></div>
+    </div>
+    <div id="stBars" class="st-bars" aria-label="최근 7일 접속 추이"></div>
+    <div class="fld" style="margin-bottom:6px;">
+      <label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL (저장 후 GitHub 반영 시 전 사용자 자동 집계)</label>
+      <div class="row">
+        <input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
+        <button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button>
+      </div>
+    </div>
+    <div id="stStatus" class="sub" style="margin:0;">연동 URL을 저장하면 전체 사용자 일간/주간/누적 통계가 실시간 표시됩니다.</div>
+  </section>
   <section class="card">
     <h2>
       <span>말씀 디스플레이 설정</span>
@@ -223,6 +250,9 @@
     else data = { version: '1.9.0', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
     $('inMin').value = String(Math.max(1, Number(data.intervalMin) || 5));
     syncMinChips(); renderList(); showMistPreview(false);
+    const initSu = data.statsUrl || localStorage.getItem(STATS_URL_KEY) || DEFAULT_STATS_URL || '';
+    if ($('inStatsUrl')) $('inStatsUrl').value = initSu;
+    loadStatsDashboard();
     /* 암호화된 PAT 복원 시도 */
     if (window.crypto && window.crypto.subtle && sessionSecret) {
       try {
@@ -277,7 +307,59 @@
   }
 
   function cancelEdit() { editId = null; $('inText').value = ''; $('inRef').value = ''; $('formTitle').textContent = '말씀 등록 / 수정'; $('btnSaveItem').textContent = '+ 말씀 추가'; $('btnCancelEdit').classList.add('hidden'); }
-  function buildPayload() { data.intervalMin = Math.max(1, Math.min(1440, parseInt($('inMin').value, 10) || 5)); data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
+  const STATS_URL_KEY = "picbox_stats_url", DEFAULT_STATS_URL = "";
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str); let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function renderStatsBars(daily) {
+    const box = $("stBars"); if (!box) return; box.textContent = "";
+    const list = Array.isArray(daily) && daily.length ? daily : [];
+    const maxV = Math.max(1, ...list.map((x) => Number(x.v) || 0));
+    list.forEach((d) => {
+      const col = document.createElement("div"); col.className = "st-col";
+      const bn = document.createElement("span"); bn.className = "st-bn"; bn.textContent = String(d.v || 0);
+      const bar = document.createElement("div"); bar.className = "st-bar"; bar.style.height = Math.max(6, Math.round(((Number(d.v) || 0) / maxV) * 48)) + "px";
+      const bd = document.createElement("span"); bd.className = "st-bd"; bd.textContent = String(d.d || "").slice(5);
+      col.append(bn, bar, bd); box.appendChild(col);
+    });
+  }
+  async function loadStatsDashboard() {
+    const url = (($("inStatsUrl") && $("inStatsUrl").value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || DEFAULT_STATS_URL || "").trim();
+    if ($("inStatsUrl") && !$("inStatsUrl").value && url) $("inStatsUrl").value = url;
+    if (!/^https:\/\/script\.google\.com\//.test(url)) {
+      if ($("stStatus")) $("stStatus").textContent = "구글 Apps Script URL 미설정 · 이 기기 로컬 기록만 표시 가능";
+      try {
+        const ls = JSON.parse(localStorage.getItem("picbox_local_stats") || "null");
+        if (ls) {
+          const td = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dRec = (ls.days && ls.days[td]) || { v: 0, s: 0 };
+          if ($("stDayV")) $("stDayV").textContent = String(dRec.v); if ($("stDaySub")) $("stDaySub").textContent = "로컬저장 " + dRec.s;
+          if ($("stTotV")) $("stTotV").textContent = String(ls.totalV || 0); if ($("stTotSub")) $("stTotSub").textContent = "로컬저장 " + (ls.totalS || 0);
+        }
+      } catch (_) {}
+      return;
+    }
+    if ($("stStatus")) $("stStatus").textContent = "통계 불러오는 중…";
+    try {
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(url + sep + "action=summary&t=" + Date.now(), { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json();
+      if (!j || !j.ok) throw new Error("응답 형식 오류");
+      $("stDayV").textContent = String(j.today.v || 0);
+      $("stDaySub").textContent = "고유 " + (j.today.u || 0) + " · 저장 " + (j.today.s || 0);
+      $("stWeekV").textContent = String(j.week.v || 0);
+      $("stWeekSub").textContent = "고유 " + (j.week.u || 0) + " · 저장 " + (j.week.s || 0);
+      $("stTotV").textContent = String(j.total.v || 0);
+      $("stTotSub").textContent = "고유 " + (j.total.u || 0) + " · 저장 " + (j.total.s || 0);
+      renderStatsBars(j.daily || []);
+      $("stStatus").textContent = "실시간 구글 시트 연동 완료 (" + new Date().toLocaleTimeString() + ")";
+    } catch (err) {
+      if ($("stStatus")) $("stStatus").textContent = "통계 조회 실패: " + err.message + " (웹앱 배포 권한: 모든 사용자 확인)";
+    }
+  }
+  function buildPayload() { data.intervalMin = Math.max(1, Math.min(1440, parseInt($('inMin').value, 10) || 5)); const su = ($('inStatsUrl') && $('inStatsUrl').value || '').trim(); if (/^https:\/\/script\.google\.com\//.test(su)) data.statsUrl = su; else if (!su) delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
 
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -300,6 +382,8 @@
   });
 
   $('btnLogout').addEventListener('click', () => doLogout('안전하게 로그아웃 되었습니다'));
+  if ($('btnStatsReload')) $('btnStatsReload').addEventListener('click', loadStatsDashboard);
+  if ($('btnSaveStatsUrl')) $('btnSaveStatsUrl').addEventListener('click', () => { const u = ($('inStatsUrl').value || '').trim(); if (u && !/^https:\/\/script\.google\.com\//.test(u)) { toast('https://script.google.com/... 형식의 URL을 입력하세요'); return; } try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {} toast('통계 URL 저장 완료 (전 사용자 반영은 GitHub 즉시반영 클릭)'); loadStatsDashboard(); });
   $('inMin').addEventListener('input', syncMinChips);
   document.querySelectorAll('.chip[data-min]').forEach((b) => b.addEventListener('click', () => { $('inMin').value = b.dataset.min; syncMinChips(); }));
   $('btnTestMist').addEventListener('click', () => showMistPreview(true));
@@ -342,7 +426,7 @@
 
   $('btnGhPush').addEventListener('click', async () => {
     const repo = ($('ghRepo').value || '').trim(), branch = ($('ghBranch').value || 'main').trim(), pat = ($('ghPat').value || '').trim();
-    if (!repo.includes('/') || !pat) { toast('저장소(owner/repo)와 GitHub PAT를 입력해 주세요'); return; }
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]+$/.test(branch) || !pat) { toast('저장소(owner/repo), 브랜치, GitHub PAT 형식을 확인해 주세요'); return; }
     const json = buildPayload();
     try { localStorage.setItem(CACHE_KEY, json); } catch (_) {}
     if ($('ghEncSave').checked && window.crypto && window.crypto.subtle && sessionSecret) {
@@ -360,7 +444,7 @@
       let sha = undefined;
       const g = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers: hdrs });
       if (g.ok) { const gj = await g.json(); sha = gj.sha; }
-      const b64 = btoa(unescape(encodeURIComponent(json)));
+      const b64 = utf8ToBase64(json);
       const p = await fetch(apiUrl, { method: 'PUT', headers: hdrs, body: JSON.stringify({ message: 'Update logos_data.json via PicBox Admin', content: b64, branch, sha }) });
       if (!p.ok) throw new Error('HTTP ' + p.status);
       toast('GitHub 웹 반영 완료! (1~2분 내 전 사용자 적용)');

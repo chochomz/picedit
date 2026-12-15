@@ -249,8 +249,53 @@
     prompt: (title, placeholder, defVal) => openWebModal({ mode: "prompt", title, placeholder, defVal })
   });
 
+  /* PICBOX_STATS_V213 */
+  const STATS_DEFAULT_URL = "";
+  const STATS_DAY_KEY = "picbox_stat_day", STATS_URL_KEY = "picbox_stats_url", STATS_LOCAL_KEY = "picbox_local_stats";
+  let _resolvedStatsUrl = STATS_DEFAULT_URL;
+  function getTodayKst() {
+    const d = new Date(Date.now() + 9 * 3600000);
+    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+  }
+  function readStatCookie(nm) {
+    try { const ps = (document.cookie || "").split(";"), pre = nm + "="; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length)); } } catch (_) {}
+    try { return localStorage.getItem(nm) || ""; } catch (_) { return ""; }
+  }
+  function writeStatCookie(nm, val) {
+    try { const sec = location.protocol === "https:" ? "; Secure" : ""; document.cookie = nm + "=" + encodeURIComponent(val) + "; path=/; max-age=86400; SameSite=Lax" + sec; } catch (_) {}
+    try { localStorage.setItem(nm, val); } catch (_) {}
+  }
+  function saveLocalStat(ev, today) {
+    try {
+      const st = JSON.parse(localStorage.getItem(STATS_LOCAL_KEY) || "null") || { totalV: 0, totalS: 0, days: {} };
+      const d = st.days[today] || { v: 0, s: 0 };
+      if (ev === "save") { d.s++; st.totalS++; } else { d.v++; st.totalV++; }
+      st.days[today] = d;
+      const ks = Object.keys(st.days).sort(); while (ks.length > 14) { delete st.days[ks.shift()]; }
+      localStorage.setItem(STATS_LOCAL_KEY, JSON.stringify(st));
+    } catch (_) {}
+  }
+  async function resolveStatsEndpoint() {
+    if (_resolvedStatsUrl) return _resolvedStatsUrl;
+    try { const cached = localStorage.getItem(STATS_URL_KEY) || ""; if (/^https:\/\/script\.google\.com\//.test(cached)) { _resolvedStatsUrl = cached; return cached; } } catch (_) {}
+    try { const lc = JSON.parse(localStorage.getItem("picbox_logos_cache") || "null"); if (lc && /^https:\/\/script\.google\.com\//.test(lc.statsUrl || "")) { _resolvedStatsUrl = lc.statsUrl; return _resolvedStatsUrl; } } catch (_) {}
+    try { const r = await fetch("./data/logos_data.json", { cache: "no-cache" }); if (r.ok) { const j = await r.json(); if (j && /^https:\/\/script\.google\.com\//.test(j.statsUrl || "")) { _resolvedStatsUrl = j.statsUrl; try { localStorage.setItem(STATS_URL_KEY, _resolvedStatsUrl); } catch (_) {} return _resolvedStatsUrl; } } } catch (_) {}
+    return "";
+  }
+  async function trackStatsEvent(ev) {
+    const kind = ev === "save" ? "save" : "visit", today = getTodayKst();
+    saveLocalStat(kind, today);
+    let uniq = 0;
+    if (kind === "visit" && readStatCookie(STATS_DAY_KEY) !== today) { uniq = 1; writeStatCookie(STATS_DAY_KEY, today); }
+    try {
+      const ep = await resolveStatsEndpoint();
+      if (!ep) return;
+      const sep = ep.includes("?") ? "&" : "?";
+      fetch(ep + sep + "action=hit&ev=" + kind + "&u=" + uniq + "&t=" + Date.now(), { method: "GET", mode: "no-cors", keepalive: true }).catch(() => {});
+    } catch (_) {}
+  }
   Object.defineProperty(window, 'AppGate', {
-    value: Object.freeze({ isUnlocked: () => _ok && !_blocked, toast: showToast, hardRefresh: hardRefreshClearCache }),
+    value: Object.freeze({ isUnlocked: () => _ok && !_blocked, toast: showToast, hardRefresh: hardRefreshClearCache, trackEvent: trackStatsEvent }),
     writable: false,
     configurable: false
   });
@@ -316,7 +361,6 @@
     /* PICBOX_KAKAO_PRELOAD_V182_END */
 
     const input = document.getElementById('gateInput');
-    const wrap = document.getElementById('codeWrap');
     const ws = document.getElementById('workspace');
     const slotsWrap = document.getElementById('loginSlots');
     const slotEls = slotsWrap ? Array.from(slotsWrap.querySelectorAll('.login-slot')) : [];
@@ -353,10 +397,10 @@
     function completeUnlock() {
       _ok = true; _failCount = 0; writeLockUntil(0);
       if (ws) { ws.classList.remove('locked'); ws.removeAttribute('inert'); }
-      if (wrap) wrap.classList.add('unlocked');
       document.body.classList.remove('login-kb-open', 'is-mobile-kb');
-      document.documentElement.style.setProperty('--pb-kb-shift', '0px');
       document.documentElement.style.setProperty('--pb-kb-scale', '1');
+      document.documentElement.style.setProperty('--pb-kb-credit-y', '0px');
+      trackStatsEvent('visit');
       document.body.classList.add('unlocked');
       if (input) { input.blur(); input.disabled = true; if (!hasEmojiUI) { input.type = 'text'; input.value = 'OK'; } else { input.value = ''; } }
     }
@@ -389,68 +433,63 @@
 
     if (hasEmojiUI && input) {
       renderSlots();
-      const loginCard = document.getElementById('loginCard');
+      const loginCard = document.getElementById("loginCard");
       let baseVH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0);
-      const isTouchMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent || '') || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      let kbRaf = 0, lastSc = -1;
+      const isTouchMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent || "") || ((navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
       const isPhoneWidth = () => isTouchMobile && Math.min((window.screen && window.screen.width) || window.innerWidth, window.innerWidth) <= 680;
       const resetMobileKb = () => {
-        document.body.classList.remove('login-kb-open', 'is-mobile-kb');
-        document.documentElement.style.setProperty('--pb-kb-scale', '1');
-        document.documentElement.style.setProperty('--pb-kb-shift', '0px');
+        if (kbRaf) { cancelAnimationFrame(kbRaf); kbRaf = 0; }
+        lastSc = -1;
+        document.body.classList.remove("login-kb-open", "is-mobile-kb");
+        document.documentElement.style.setProperty("--pb-kb-scale", "1");
+        document.documentElement.style.setProperty("--pb-kb-credit-y", "0px");
       };
-      const syncMobileKb = () => {
+      const applyMobileKbNow = () => {
+        kbRaf = 0;
         if (_ok || _blocked || document.activeElement !== input) { resetMobileKb(); return; }
         const vv = window.visualViewport;
         const vvH = vv ? vv.height : window.innerHeight;
         const shrunk = (baseVH - vvH) > 100 || (window.innerHeight - vvH) > 100;
-        const needMobileMode = isPhoneWidth() || (isTouchMobile && shrunk);
-        document.body.classList.toggle('is-mobile-kb', needMobileMode);
-        if (!needMobileMode || !loginCard) { document.documentElement.style.setProperty('--pb-kb-scale', '1'); return; }
+        const needMobile = isPhoneWidth() || (isTouchMobile && shrunk);
+        document.body.classList.toggle("is-mobile-kb", needMobile);
+        if (!needMobile || !loginCard) { document.documentElement.style.setProperty("--pb-kb-scale", "1"); document.documentElement.style.setProperty("--pb-kb-credit-y", "0px"); return; }
         try { window.scrollTo(0, 0); } catch (_) {}
-        document.documentElement.style.setProperty('--pb-kb-scale', '1');
-        const rect = loginCard.getBoundingClientRect();
-        const availBottom = (vv ? (vv.offsetTop + vv.height) : window.innerHeight) - 10;
-        if (rect.bottom > availBottom && rect.height > 80) {
-          const maxH = Math.max(120, availBottom - Math.max(8, rect.top));
-          const sc = Math.max(0.66, Math.min(1, maxH / rect.height));
-          document.documentElement.style.setProperty('--pb-kb-scale', sc.toFixed(3));
+        const natH = loginCard.offsetHeight || 340;
+        const availH = Math.max(136, vvH - 36);
+        const sc = Math.max(0.62, Math.min(0.84, availH / natH));
+        if (Math.abs(sc - lastSc) > 0.006) {
+          lastSc = sc;
+          document.documentElement.style.setProperty("--pb-kb-scale", sc.toFixed(3));
+          document.documentElement.style.setProperty("--pb-kb-credit-y", (-Math.round(natH * (1 - sc))) + "px");
         }
       };
+      const scheduleKbSync = () => { if (!kbRaf) kbRaf = requestAnimationFrame(applyMobileKbNow); };
       const focusInput = () => {
         if (!_ok && !_blocked && !input.disabled) {
           try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
           renderSlots();
-          syncMobileKb();
-          setTimeout(syncMobileKb, 80);
-          setTimeout(syncMobileKb, 220);
-          setTimeout(syncMobileKb, 420);
         }
       };
-      if (slotsWrap) slotsWrap.addEventListener('click', focusInput);
-      if (loginCard) loginCard.addEventListener('click', focusInput);
-      input.addEventListener('focus', () => {
-        if (!_ok && !_blocked) {
-          document.body.classList.add('login-kb-open');
-          syncMobileKb();
-          setTimeout(syncMobileKb, 80);
-          setTimeout(syncMobileKb, 220);
-          setTimeout(syncMobileKb, 420);
-        }
+      if (slotsWrap) slotsWrap.addEventListener("click", focusInput);
+      if (loginCard) loginCard.addEventListener("click", focusInput);
+      input.addEventListener("focus", () => {
+        if (!_ok && !_blocked) { scheduleKbSync(); setTimeout(scheduleKbSync, 240); }
         renderSlots();
       });
-      input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) resetMobileKb(); }, 40); });
+      input.addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== input) resetMobileKb(); }, 50); });
       const onVpChange = () => {
         if (document.activeElement !== input) {
           baseVH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0);
           return;
         }
-        syncMobileKb();
+        scheduleKbSync();
       };
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', onVpChange);
-        window.visualViewport.addEventListener('scroll', onVpChange);
+        window.visualViewport.addEventListener("resize", onVpChange);
+        window.visualViewport.addEventListener("scroll", onVpChange);
       }
-      window.addEventListener('resize', onVpChange);
+      window.addEventListener("resize", onVpChange);
 
       input.addEventListener('keydown', (e) => {
         if (_ok || _blocked) return;
@@ -528,7 +567,6 @@
         if (!yes) return;
         _ok = false;
         if (ws) { ws.classList.add('locked'); ws.setAttribute('inert', ''); }
-        if (wrap) wrap.classList.remove('unlocked');
         document.body.classList.remove('unlocked');
         if (!hasEmojiUI && input) input.type = 'password';
         resetLoginState();
@@ -662,7 +700,7 @@
       btnHelp.addEventListener('click', () => {
         if (!_ok || _blocked) return;
         if (helpModal && helpFrame) {
-          if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.1.0');
+          if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.1.3');
           else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} }
           helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return;
         }

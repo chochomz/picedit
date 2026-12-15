@@ -355,6 +355,20 @@ window.ProStudio = (function () {
   let hostEl = null, gridEl = null, panelEl = null, quickTitleEl = null, hooks = null;
   let activeTool = 'filter';
   let subState = { filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08, adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07, titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic' };
+  const studioBlobUrls = new Set();
+  window.addEventListener("app:logout", () => {
+    studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+    studioBlobUrls.clear();
+  });
+  async function loadSafeLocalUrl(file) {
+    if (window.ImageConverter && window.ImageConverter.loadSafeImage) {
+      const safe = await window.ImageConverter.loadSafeImage(file);
+      if (safe.thumbUrl && safe.thumbUrl !== safe.url) { try { URL.revokeObjectURL(safe.thumbUrl); } catch (_) {} }
+      studioBlobUrls.add(safe.url);
+      return safe.url;
+    }
+    const u = URL.createObjectURL(file); studioBlobUrls.add(u); return u;
+  }
   let thumbCacheKey = '', thumbMap = {}, thumbSeq = 0, thumbQueueSlots = [];
 
   function runThumbQueue(forceClear) {
@@ -478,7 +492,7 @@ window.ProStudio = (function () {
     topBar.append(bBr, bSave); wrap.appendChild(topBar);
 
     const catBar = el('div', 'ps-sub-tabs cols-5');
-    [['basic','기본7'],['mood','감성7'],['grade','그레이딩5'],['duo','듀오·트리'],['custom','내필터']].forEach(([id, lb]) => {
+    [['basic','기본7'],['mood','감성7'],['grade','그레이5'],['duo','듀오·트리'],['custom','내필터']].forEach(([id, lb]) => {
       const b = el('button', 'ps-sub-tab' + (subState.filterCat === id ? ' active' : ''), lb); b.type = 'button';
       b.addEventListener('click', () => { subState.filterCat = id; renderActivePanel(); }); catBar.appendChild(b);
     });
@@ -595,7 +609,7 @@ window.ProStudio = (function () {
     wrap.appendChild(el('div', 'ps-mini-tip', '캔버스 모서리/내부를 드래그해 자유 자르기 · 03 증명규격과 독립 작동'));
     const grid = el('div', 'ps-btn-grid cols-5');
     (PE.CROP_ASPECTS || []).forEach((asp) => {
-      const b = el('button', 'ps-chip' + (geo.aspect === asp.id ? ' active' : ''), asp.label); b.type = 'button';
+      const b = el('button', 'ps-chip' + (asp.id === '4:5' ? ' ps-crop-wide' : '') + (geo.aspect === asp.id ? ' active' : ''), asp.label); b.type = 'button';
       b.addEventListener('click', () => {
         if (!ensureReady()) return;
         const baseC = hooks && hooks.getRawBaseCanvas ? hooks.getRawBaseCanvas() : (hooks.getBaseCanvas ? hooks.getBaseCanvas() : null);
@@ -674,7 +688,7 @@ window.ProStudio = (function () {
     const PE = window.ProEffects; if (!PE) return;
     const cfg = getCfg(), fx = Object.assign(PE.defaultFx(), cfg.fx || {});
     const tabBar = el('div', 'ps-sub-tabs cols-6');
-    [['blur','흐림6'],['distort','왜곡9'],['light','빛4'],['blend','합성4'],['focus','포커스3'],['brush','부분칠']].forEach(([id, lb]) => {
+    [['blur','흐림6'],['distort','왜곡9'],['light','빛4'],['blend','합성4'],['focus','포커스'],['brush','부분칠']].forEach(([id, lb]) => {
       const b = el('button', 'ps-sub-tab' + (subState.fxCat === id ? ' active' : ''), lb); b.type = 'button';
       b.addEventListener('click', () => { subState.fxCat = id; if (id !== 'brush') { subState.fxBrushMode = 'none'; notifyCanvasMode(); } renderActivePanel(); }); tabBar.appendChild(b);
     });
@@ -724,7 +738,7 @@ window.ProStudio = (function () {
         bPick.addEventListener('click', () => {
           if (!ensureReady()) return;
           const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-          inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; const u = URL.createObjectURL(f); if (hooks && hooks.setDoubleExpUrl) hooks.setDoubleExpUrl(u); patchCfg({ fx: Object.assign({}, getCfg().fx || fx, { type: 'doubleExp', doubleExpUrl: u }) }, true); toast('이중 노출 사진 합성 완료'); });
+          inp.addEventListener('change', async () => { const f = inp.files && inp.files[0]; if (!f) return; try { const u = await loadSafeLocalUrl(f); if (hooks && hooks.setDoubleExpUrl) hooks.setDoubleExpUrl(u); patchCfg({ fx: Object.assign({}, getCfg().fx || fx, { type: 'doubleExp', doubleExpUrl: u }) }, true); toast('이중 노출 사진 합성 완료'); } catch (err) { toast(err && err.message === 'INVALID_MAGIC' ? '유효하지 않은 이미지 형식 차단' : '지원하지 않거나 용량이 큰 이미지입니다'); } });
           inp.click();
         });
         dRow.appendChild(bPick); wrap.appendChild(dRow);
@@ -801,7 +815,7 @@ window.ProStudio = (function () {
     if (subState.stickerCat === 'shape') {
       const extRow = el('div', 'ps-btn-grid cols-4');
       EXTRA_SHAPES.forEach((sh) => { const b = el('button', 'ps-chip', '+ ' + sh.name); b.type = 'button'; b.addEventListener('click', () => { if (ensureReady() && hooks.addShape) hooks.addShape(sh.id); }); extRow.appendChild(b); });
-      wrap.appendChild(extRow); wrap.appendChild(el('div', 'ps-mini-tip', '닫힌 도형·테이프·도트테잎은 좌상단 [T]로 내부 문자 입력 가능')); return;
+      wrap.appendChild(extRow); return;
     }
     if (subState.stickerCat === 'emoji') {
       EMOJI_GROUPS.forEach((eg) => { const row = el('div', 'ps-emoji-row'); row.appendChild(el('span', 'ps-mini-lbl', eg.label)); eg.list.forEach((em) => { const b = el('button', 'ps-emoji-btn', em); b.type = 'button'; b.addEventListener('click', () => { if (ensureReady() && hooks.addEmojiSticker) hooks.addEmojiSticker(em); }); row.appendChild(b); }); wrap.appendChild(row); });
@@ -824,7 +838,7 @@ window.ProStudio = (function () {
       const r = el('div', 'ps-row-bar');
       [['circle','원형 잘라 추가'],['rect','사각 잘라 추가']].forEach(([sh, lb]) => { const b = el('button', 'ps-chip' + (subState.photoShape === sh ? ' active' : ''), lb); b.type = 'button'; b.addEventListener('click', () => { subState.photoShape = sh; renderActivePanel(); }); r.appendChild(b); });
       const bAdd = el('button', 'ps-chip pri', '+ 내 사진 고르기'); bAdd.type = 'button';
-      bAdd.addEventListener('click', () => { if (!ensureReady()) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; if (hooks && hooks.addPhotoSticker) hooks.addPhotoSticker(URL.createObjectURL(f), subState.photoShape); }); inp.click(); });
+      bAdd.addEventListener('click', () => { if (!ensureReady()) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.addEventListener('change', async () => { const f = inp.files && inp.files[0]; if (!f) return; try { const u = await loadSafeLocalUrl(f); if (hooks && hooks.addPhotoSticker) hooks.addPhotoSticker(u, subState.photoShape); } catch (err) { toast(err && err.message === 'INVALID_MAGIC' ? '유효하지 않은 이미지 형식 차단' : '지원하지 않거나 용량이 큰 이미지입니다'); } }); inp.click(); });
       r.appendChild(bAdd); wrap.appendChild(r); wrap.appendChild(el('div', 'ps-mini-tip', '고른 사진을 원형·사각 스티커로 추가해 크기/회전/투명도를 자유 조절'));
     }
   }

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.1.2';
+  window.__PICBOX_VER = '2.1.3';
 
   const FONT_GROUPS = [
     {
@@ -186,7 +186,6 @@
     } else if (next === '4') {
       syncEditorEmptyMessages(); renderEditorNavBars();
       if ($('ovToolsScroll')) $('ovToolsScroll').scrollTop = 0;
-      if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
       if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
       setTimeout(() => { if (state.openAcc === '4' && card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} } }, 160);
       if (state.editIdx >= 0 && window.OverlayEditor) {
@@ -476,7 +475,6 @@
 
   function syncOvColorUI(hex) {
     const col = String(hex || '#ef4444').toLowerCase(); state.ovStyle.color = col;
-    if ($('ovColorPicker') && /^#[0-9a-f]{6}$/.test(col)) $('ovColorPicker').value = col;
     if ($('ovPickerWrap')) $('ovPickerWrap').style.borderColor = col;
     const pal = $('ovColorPalette'); if (pal) pal.querySelectorAll('.ov-swatch').forEach((b) => b.classList.toggle('active', (b.dataset.color || '').toLowerCase() === col));
   }
@@ -974,8 +972,10 @@
     const shCnt = ovs.filter((x) => x.kind === 'shape').length, txCnt = ovs.filter((x) => x.kind === 'text').length;
     if (shCnt) tags.push('도형' + shCnt);
     if (txCnt) tags.push('문자' + txCnt);
-    if (ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none') tags.push(BORDER_NAMES[ph.frameBorder.style] || '테두리');
-    if (window.FilterEngine && window.FilterEngine.hasActive(ph.filterCfg)) tags.push(window.FilterEngine.summarize(ph.filterCfg).replace('필터 ', ''));
+    if (window.ProEffects && window.ProEffects.hasBorderActive(ph.frameBorder)) tags.push((window.ProEffects.BORDER_NAME_MAP && window.ProEffects.BORDER_NAME_MAP[ph.frameBorder.style]) || '테두리');
+    if (window.ProFilters && window.ProFilters.hasActive(ph.filterCfg)) tags.push(window.ProFilters.summarize(ph.filterCfg));
+    else if (window.FilterEngine && window.FilterEngine.hasActive(ph.filterCfg)) tags.push(window.FilterEngine.summarize(ph.filterCfg).replace('필터 ', ''));
+    if (window.ProEffects && window.ProEffects.hasFxActive(ph.filterCfg)) tags.push(window.ProEffects.summarize(ph.filterCfg, null));
     return tags.join(' · ');
   }
 
@@ -1654,10 +1654,8 @@
       if (window.OverlayEditor) window.OverlayEditor.updateSelected({ color: col }, recordUndo);
     };
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });
-    /* PICBOX_PROCOLOR_V210 */
-    on('ovColorPicker', 'click', (e) => { if (window.ProStudio && window.ProStudio.openColorPicker) { e.preventDefault(); e.stopPropagation(); if (!isUnlocked()) return; window.ProStudio.openColorPicker(state.ovStyle.color, (hx) => applyColorChange(hx, true)); } });
-    on('ovPickerWrap', 'click', (e) => { if (window.ProStudio && window.ProStudio.openColorPicker) { e.preventDefault(); if (!isUnlocked()) return; window.ProStudio.openColorPicker(state.ovStyle.color, (hx) => applyColorChange(hx, true)); } });
-    on('ovColorPicker', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; applyColorChange(e.target.value, false); });
+    /* PICBOX_PROCOLOR_V213 */
+    on('ovPickerWrap', 'click', (e) => { e.preventDefault(); e.stopPropagation(); if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; window.ProStudio.openColorPicker(state.ovStyle.color, (hx) => applyColorChange(hx, true)); });
     on('btnOvExpand', 'click', () => { if (!isUnlocked()) return; const st = $('ovStage'), b = $('btnOvExpand'); if (!st || !b) return; const big = st.classList.toggle('expanded'); b.textContent = big ? '기본⤡' : '크게⤢'; b.classList.toggle('on', big); if (window.OverlayEditor && window.OverlayEditor.forceResize) setTimeout(() => window.OverlayEditor.forceResize(), 230); });
     on('ovOpacitySlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 100; state.ovStyle.opacity = v; if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${v}%`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ opacity: v }, false); });
 
@@ -1759,24 +1757,25 @@
 
     async function runSaveAction(mode) {
       closeSaveOptModal();
+      const markSaveStat = () => { if (window.AppGate && window.AppGate.trackEvent) window.AppGate.trackEvent('save'); };
       if ($('btnQuickSave')) $('btnQuickSave').disabled = true;
       try {
         if (mode === 'file') {
           const files = await buildFinalFiles(); if (!files || !files.length) return;
           if (files.length === 1) {
             await saveViaPickerOrDownload(files[0].blob, files[0].name);
-            if ($('statusText')) $('statusText').textContent = '파일 저장 완료';
+            if ($('statusText')) $('statusText').textContent = '파일 저장 완료'; markSaveStat();
           } else {
             if ($('statusText')) $('statusText').textContent = 'ZIP 압축 중 (' + files.length + '장)…'; await nextTick();
             const zip = await window.ImageConverter.toZipBlob(files);
             await saveViaPickerOrDownload(zip, '사진변환_' + files.length + '장.zip');
-            if ($('statusText')) $('statusText').textContent = '통합 파일 저장 완료';
+            if ($('statusText')) $('statusText').textContent = '통합 파일 저장 완료'; markSaveStat();
           }
         } else if (mode === 'each') {
           const files = await buildIndividualImageFiles(); if (!files || !files.length) return;
           if (files.length === 1) {
             await saveViaPickerOrDownload(files[0].blob, files[0].name);
-            if ($('statusText')) $('statusText').textContent = '이미지 저장 완료';
+            if ($('statusText')) $('statusText').textContent = '이미지 저장 완료'; markSaveStat();
           } else {
             const isMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent);
             if (!isMobile && window.showDirectoryPicker) {
@@ -1788,7 +1787,7 @@
                   const wr = await fh.createWritable(); await wr.write(files[i].blob); await wr.close();
                 }
                 if ($('statusText')) $('statusText').textContent = '개별 이미지 ' + files.length + '장 저장 완료';
-                toast('선택 폴더에 ' + files.length + '장 각각 저장 완료');
+                toast('선택 폴더에 ' + files.length + '장 각각 저장 완료'); markSaveStat();
                 return;
               } catch (e) { if (e && e.name === 'AbortError') return; }
             }
@@ -1798,13 +1797,13 @@
               await new Promise((r) => setTimeout(r, 280));
             }
             if ($('statusText')) $('statusText').textContent = '개별 이미지 ' + files.length + '장 저장 완료';
-            toast('이미지 ' + files.length + '장 각각 저장 완료');
+            toast('이미지 ' + files.length + '장 각각 저장 완료'); markSaveStat();
           }
         } else if (mode === 'kakao') {
           const files = await buildIndividualImageFiles(); if (!files || !files.length) return;
           const shared = await runOsShare(files);
           if (shared) {
-            if ($('statusText')) $('statusText').textContent = '카톡/공유 전송 완료';
+            if ($('statusText')) $('statusText').textContent = '카톡/공유 전송 완료'; markSaveStat();
           } else {
             toast('PC에서는 저장된 이미지를 카톡 대화창으로 드래그해 전송하세요');
             if (files.length === 1) await saveViaPickerOrDownload(files[0].blob, files[0].name);
@@ -1812,7 +1811,7 @@
               const zip = await window.ImageConverter.toZipBlob(files);
               await saveViaPickerOrDownload(zip, '카톡전송용_' + files.length + '장.zip');
             }
-            if ($('statusText')) $('statusText').textContent = '공유용 파일 저장 완료';
+            if ($('statusText')) $('statusText').textContent = '공유용 파일 저장 완료'; markSaveStat();
           }
         }
       } catch (err) {
