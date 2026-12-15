@@ -19,6 +19,8 @@ window.OverlayEditor = (function () {
   let canvasMode = { mode: 'normal' };
   let doubleExpImg = null;
   const stickerImgCache = new Map();
+  /* PICBOX_OV_LOGOUT_CLEAN_V220 */
+  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; });
 
   let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
   let rafId = 0, dirty = false, ready = false, resizeObs = null;

@@ -1668,3 +1668,117 @@ body.is-mobile-kb .login-credit {
 .ov-picker-ico { font-size: 13.5px; line-height: 1; pointer-events: none; }
 @media (max-width: 360px) { .ov-picker-wrap { width: 22px; height: 18px; flex: 0 0 22px; } .ov-picker-ico { font-size: 12px; } }
 /* === PICBOX_V213_END === */
+/* === PICBOX_V220_START === */
+/* PicBox v2.2.0 · 02 환한 썸네일 + 05 2-트랙 원터치 저장 UI */
+.slot-btn.filled {
+  height: 54px;
+  justify-content: flex-end;
+  background-color: #334155;
+  filter: brightness(1.04);
+}
+.slot-btn.filled .slot-info {
+  height: auto;
+  min-height: 18px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 5px 3px 2px;
+  background: linear-gradient(180deg, rgba(15,23,42,0) 0%, rgba(15,23,42,.74) 100%);
+}
+.slot-btn.filled .slot-row1 { gap: 2px; font-size: 9.5px; }
+.slot-btn.filled .slot-num  { font-size: 9.5px; color: #fde047; }
+.slot-btn.filled .slot-ext  { font-size: 8.5px; color: #ffffff; }
+.slot-btn.filled .slot-row2 { font-size: 8px; color: #e2e8f0; margin-left: auto; }
+.slot-more-btn {
+  grid-column: 1 / -1; height: 28px; border-radius: 6px;
+  border: 1px dashed var(--s2-acc, var(--pb-acc, #047857));
+  background: var(--pb-ctrl-bg, #fff); color: var(--s2-acc, var(--pb-acc-hi, #047857));
+  font-size: 11px; font-weight: 800; cursor: pointer;
+}
+
+/* 05번 2-트랙 모드 전환 탭 */
+.pv-mode-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin-bottom: 8px;
+  border-radius: 9px;
+  background: var(--pb-acc-soft, rgba(194,65,12,.08));
+  border: 1.5px solid var(--s5-bd, var(--pb-bd, #fdba74));
+}
+.pv-mtab {
+  height: 32px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--pb-sub, var(--sub)); font-size: 11.5px; font-weight: 900; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background .15s ease, color .15s ease;
+}
+.pv-mtab.active {
+  background: var(--s5-acc, var(--pb-acc, #c2410c));
+  color: var(--pb-acc-txt, #ffffff);
+  box-shadow: 0 2px 6px rgba(15,23,42,.15);
+}
+.pv-mtab-cnt {
+  padding: 1px 6px; border-radius: 99px; font-size: 9.5px; font-weight: 900;
+  background: rgba(100,116,139,.18); color: inherit;
+}
+.pv-mtab.active .pv-mtab-cnt { background: rgba(255,255,255,.24); }
+.pv-th-work.spec { color: #86efac; }
+.pv-left-col .pv-thumb-wrap.is-multi { max-height: 186px; overflow-y: auto; }
+
+/* 모두저장 출력 방식 칩바 & 아이폰 10장 분할 배너 & 스트리밍 진행률 바 */
+.pv-batch-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 6px; padding: 5px 8px; border-radius: 8px;
+  border: 1px solid var(--s5-bd, var(--pb-bd)); background: var(--pb-ctrl-bg, #fff);
+}
+.pv-batch-lbl { font-size: 10.5px; font-weight: 800; color: var(--pb-sub, var(--sub)); overflow: hidden; text-overflow: ellipsis; }
+.pv-batch-seg {
+  display: inline-flex; flex: 0 0 auto; border-radius: 7px; overflow: hidden;
+  border: 1px solid var(--s5-bd, var(--pb-bd));
+}
+.pv-bseg {
+  height: 24px; padding: 0 8px; border: 0; background: transparent;
+  color: var(--pb-sub, var(--sub)); font-size: 10.5px; font-weight: 800; cursor: pointer;
+}
+.pv-bseg.active { background: var(--s5-acc, var(--pb-acc, #c2410c)); color: var(--pb-acc-txt, #fff); }
+
+.pv-ios-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 6px; padding: 6px 8px; border-radius: 8px;
+  border: 1.5px solid #0284c7; background: rgba(14,165,233,.10);
+  color: var(--pb-txt, var(--text)); font-size: 10.5px; font-weight: 800;
+}
+.pv-ios-txt { overflow: hidden; text-overflow: ellipsis; }
+.pv-ios-pill {
+  flex: 0 0 auto; padding: 2px 7px; border-radius: 99px;
+  background: #0284c7; color: #fff; font-size: 9.5px; font-weight: 900;
+}
+
+.pv-prog-wrap {
+  margin-top: 6px; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--s5-bd, var(--pb-bd)); background: var(--pb-ctrl-bg, #fff);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.pv-prog-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; color: var(--pb-txt, var(--text)); }
+.pv-abort-btn {
+  height: 22px; padding: 0 9px; border-radius: 6px; border: 1px solid #fca5a5;
+  background: #fef2f2; color: #dc2626; font-size: 10.5px; font-weight: 800; cursor: pointer;
+}
+.pv-prog-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(148,163,184,.28); overflow: hidden; }
+.pv-prog-bar { height: 100%; width: 0%; border-radius: 99px; background: var(--s5-acc, var(--pb-acc, #1d4ed8)); transition: width .12s linear; }
+
+/* 원터치 저장 액션바 (중복 모달 없음) */
+.save-action-stack { display: flex; flex-direction: column; gap: 6px; margin-top: 7px; }
+.btn-save-main {
+  max-width: 100%; width: 100%; height: 41px; border-radius: 10px;
+  font-size: 13.5px; font-weight: 900;
+  box-shadow: 0 3px 10px rgba(15,23,42,.13);
+}
+.save-sub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.save-sub-btn {
+  height: 33px; border-radius: 8px;
+  border: 1.5px solid var(--s5-bd, var(--pb-bd, #cbd5e1));
+  background: var(--pb-ctrl-bg, #fff); color: var(--pb-txt, var(--text));
+  font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.save-sub-btn.kakao { border-color: #eab308; background: rgba(250,204,21,.18); }
+.save-sub-btn:disabled { opacity: .42; cursor: not-allowed; }
+/* === PICBOX_V220_END === */

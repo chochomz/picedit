@@ -84,7 +84,30 @@ window.ImageConverter = (function () {
     return { ext, w, h };
   }
 
+  function detectDeviceProfile() {
+    const ua = navigator.userAgent || '';
+    const isIPad = /ipad/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+    const isIOS = /iphone|ipod/i.test(ua) || isIPad;
+    const isAndroid = /android/i.test(ua);
+    const isSamsung = /SamsungBrowser/i.test(ua) || /SM-|Galaxy/i.test(ua);
+    const minSide = Math.min((window.screen && window.screen.width) || window.innerWidth || 0, (window.screen && window.screen.height) || window.innerHeight || 0);
+    const isTablet = isIPad || (isAndroid && !/mobile/i.test(ua)) || (minSide >= 600 && (navigator.maxTouchPoints || 0) > 1);
+    const isPhone = (isIOS && !isIPad) || (isAndroid && !isTablet);
+    const isDesktop = !isPhone && !isTablet;
+    const memGb = Math.max(2, Number(navigator.deviceMemory) || (isDesktop ? 8 : (isTablet ? 4 : 3)));
+    const kind = isDesktop ? 'pc' : (isTablet ? 'tablet' : 'phone');
+    const maxPhotosAbs = isDesktop ? Math.min(1000, Math.max(300, Math.round(memGb * 100)))
+      : (isTablet ? Math.min(350, Math.max(80, Math.round(memGb * 40))) : MOBILE_LIMITS.MAX_PHOTOS_ABS);
+    return {
+      kind, isDesktop, isTablet, isPhone, isIOS, isIPad, isAndroid, isSamsung,
+      isMobile: isPhone || isTablet,
+      memGb, maxPhotosAbs,
+      useStreaming: isDesktop || isTablet
+    };
+  }
+
   function calcMobileLimits(dims, opts, photos) {
+    const dev = detectDeviceProfile();
     const w = Math.max(1, Number(dims && dims.w) || 800);
     const h = Math.max(1, Number(dims && dims.h) || 800);
     const fmt = (opts && opts.fmt) || 'jpg';
@@ -92,15 +115,23 @@ window.ImageConverter = (function () {
     const gifMode = (opts && opts.gifMode) || 'single';
     const px = w * h;
     const mp = px / 1000000;
-    const dimExceeded = w > MOBILE_LIMITS.MAX_OUT_DIM || h > MOBILE_LIMITS.MAX_OUT_DIM || px > MOBILE_LIMITS.MAX_OUT_PIXELS;
+    const maxOutDim = dev.isDesktop ? 8192 : MOBILE_LIMITS.MAX_OUT_DIM;
+    const maxOutPx = dev.isDesktop ? 25000000 : MOBILE_LIMITS.MAX_OUT_PIXELS;
+    const dimExceeded = w > maxOutDim || h > maxOutDim || px > maxOutPx;
 
     const frameBytes = px * 4;
-    const gifAnimAllowed = !dimExceeded && px <= MOBILE_LIMITS.MAX_GIF_ANIM_PIXELS && frameBytes <= MOBILE_LIMITS.MAX_GIF_ANIM_BYTES;
-    const gifAnimMax = gifAnimAllowed ? Math.max(1, Math.min(MOBILE_LIMITS.MAX_GIF_PHOTOS, Math.floor(MOBILE_LIMITS.MAX_GIF_ANIM_BYTES / Math.max(1, frameBytes)))) : 0;
+    const gifAnimAllowed = !dimExceeded && px <= (dev.isDesktop ? 2100000 : MOBILE_LIMITS.MAX_GIF_ANIM_PIXELS) && frameBytes <= MOBILE_LIMITS.MAX_GIF_ANIM_BYTES;
+    const gifAnimMaxCap = dev.isDesktop ? 30 : (dev.isTablet ? 15 : MOBILE_LIMITS.MAX_GIF_PHOTOS);
+    const gifAnimMax = gifAnimAllowed ? Math.max(1, Math.min(gifAnimMaxCap, Math.floor((dev.isDesktop ? 96 : 32) * 1048576 / Math.max(1, frameBytes)))) : 0;
 
-    let specMax = MOBILE_LIMITS.MAX_PHOTOS_ABS;
+    let specMax = dev.maxPhotosAbs;
     if (dimExceeded) {
       specMax = 0;
+    } else if (dev.useStreaming) {
+      /* PC/태블릿: 스트리밍 지연 디코드 기반 메모리 허용치 동적 계산 */
+      if (fmt === 'pdf') specMax = Math.min(dev.isDesktop ? 100 : 50, dev.maxPhotosAbs);
+      else if (fmt === 'gif') specMax = gifMode !== 'single' ? gifAnimMax : Math.min(dev.isDesktop ? 100 : 40, dev.maxPhotosAbs);
+      else specMax = dev.maxPhotosAbs;
     } else if (fmt === 'jpg') {
       const kbFactor = maxKb > 0 ? Math.min(mp * 1.6, (maxKb / 1024) * 2.5) : mp * 1.6;
       const workMb = 2.6 + kbFactor;
@@ -112,28 +143,22 @@ window.ImageConverter = (function () {
       const workMb = 3.4 + mp * 2.8;
       specMax = Math.max(1, Math.min(MOBILE_LIMITS.MAX_PDF_PHOTOS, Math.floor(90 / workMb)));
     } else if (fmt === 'gif') {
-      if (gifMode !== 'single') {
-        specMax = gifAnimMax;
-      } else {
-        const workMb = 3.0 + mp * 3.2;
-        specMax = Math.max(1, Math.min(15, Math.floor(90 / workMb)));
-      }
+      if (gifMode !== 'single') specMax = gifAnimMax;
+      else { const workMb = 3.0 + mp * 3.2; specMax = Math.max(1, Math.min(15, Math.floor(90 / workMb))); }
     }
 
     const list = Array.isArray(photos) ? photos : [];
     let effectiveMax = specMax;
-    if (list.length > 0 && specMax > 0) {
-      const usedOrigMb = list.reduce((s, p) => s + ((p && p.origBytes) || 0), 0) / 1048576;
+    if (!dev.useStreaming && list.length > 0 && specMax > 0) {
+      const usedOrigMb = list.reduce((acc, p) => acc + ((p && p.origBytes) || 0), 0) / 1048576;
       const avgOrigMb = Math.max(1.5, usedOrigMb / list.length);
-      if (usedOrigMb >= MOBILE_LIMITS.MAX_TOTAL_ORIG_MB) {
-        effectiveMax = Math.min(specMax, list.length);
-      } else {
+      if (usedOrigMb >= MOBILE_LIMITS.MAX_TOTAL_ORIG_MB) effectiveMax = Math.min(specMax, list.length);
+      else {
         const extraSlots = Math.floor((MOBILE_LIMITS.MAX_TOTAL_ORIG_MB - usedOrigMb) / avgOrigMb);
         effectiveMax = Math.min(specMax, Math.max(1, list.length + extraSlots));
       }
     }
-
-    return { dimExceeded, gifAnimAllowed, gifAnimMax, specMax, maxPhotos: effectiveMax };
+    return { dimExceeded, gifAnimAllowed, gifAnimMax, specMax, maxPhotos: effectiveMax, device: dev };
   }
 
   async function injectJpegDpi(blob, dpi) {
@@ -219,32 +244,75 @@ window.ImageConverter = (function () {
     } catch (e) { URL.revokeObjectURL(url); throw e; }
   }
 
-  async function renderPhotoCanvas(photo, targetW, targetH, fillWhite) {
-    const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = photo.safeUrl; });
-    const out = document.createElement('canvas'); out.width = targetW; out.height = targetH;
-    const ctx = out.getContext('2d');
-    if (fillWhite) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, targetW, targetH); }
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    const d = photo.cropData;
-    const natW = img.naturalWidth, natH = img.naturalHeight;
-    if (d && d.width > 0 && d.height > 0) {
-      const localCx = d.x + d.width * 0.5 - natW * 0.5;
-      const localCy = d.y + d.height * 0.5 - natH * 0.5;
-      ctx.save();
-      ctx.translate(targetW * 0.5, targetH * 0.5);
-      ctx.scale(targetW / d.width, targetH / d.height);
-      if (d.rotate) ctx.rotate((d.rotate * Math.PI) / 180);
-      ctx.translate(-localCx, -localCy);
-      ctx.drawImage(img, -natW * 0.5, -natH * 0.5, natW, natH);
-      ctx.restore();
-    } else {
-      const sr = natW / natH, dr = targetW / targetH;
-      let sx = 0, sy = 0, sw = natW, sh = natH;
-      if (sr > dr) { sw = natH * dr; sx = (natW - sw) / 2; }
-      else { sh = natW / dr; sy = (natH - sh) / 2; }
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+  async function loadLazyMeta(file, makeThumb) {
+    if (!file || file.size > MOBILE_LIMITS.MAX_FILE_BYTES) throw new Error('FILE_TOO_LARGE');
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) throw new Error('INVALID_MAGIC');
+    const hdr = await inspectImageHeader(file);
+    const nameMatch = (file.name || '').match(/\.([a-zA-Z0-9]{2,4})$/);
+    const origExt = (nameMatch ? nameMatch[1].toLowerCase() : hdr.ext).replace('jpeg', 'jpg');
+    let width = hdr.w || 0, height = hdr.h || 0, thumbUrl = '';
+    if (makeThumb !== false || !(width > 0 && height > 0)) {
+      const tmpUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = tmpUrl; });
+        width = img.naturalWidth; height = img.naturalHeight;
+        if (width > MOBILE_LIMITS.MAX_IN_DIM || height > MOBILE_LIMITS.MAX_IN_DIM || (width * height) > MOBILE_LIMITS.MAX_IN_PIXELS) throw new Error('ULTRA_RES_BLOCKED');
+        if (makeThumb !== false) thumbUrl = await makeThumbUrl(img);
+      } finally { URL.revokeObjectURL(tmpUrl); }
     }
-    return out;
+    return { url: '', thumbUrl, width: width || 800, height: height || 800, origBytes: file.size, origExt, lazy: true };
+  }
+
+  async function ensurePhotoDecoded(photo) {
+    if (!photo) return '';
+    if (photo.safeUrl) return photo.safeUrl;
+    if (!photo.rawFile) return '';
+    const safe = await loadSafeImage(photo.rawFile);
+    photo.safeUrl = safe.url;
+    if (!photo.thumbUrl && safe.thumbUrl) photo.thumbUrl = safe.thumbUrl;
+    photo.width = safe.width; photo.height = safe.height; photo.lazy = false;
+    return photo.safeUrl;
+  }
+
+  async function renderPhotoCanvas(photo, targetW, targetH, fillWhite, autoMode) {
+    let srcUrl = photo.safeUrl, tempUrl = '';
+    if (!srcUrl && photo.rawFile) { tempUrl = URL.createObjectURL(photo.rawFile); srcUrl = tempUrl; }
+    try {
+      const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = srcUrl; });
+      const out = document.createElement('canvas'); out.width = targetW; out.height = targetH;
+      const ctx = out.getContext('2d');
+      if (fillWhite) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, targetW, targetH); }
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      const d = photo.cropData;
+      const natW = img.naturalWidth, natH = img.naturalHeight;
+      if (d && d.width > 0 && d.height > 0 && photo.edited03) {
+        const localCx = d.x + d.width * 0.5 - natW * 0.5;
+        const localCy = d.y + d.height * 0.5 - natH * 0.5;
+        ctx.save();
+        ctx.translate(targetW * 0.5, targetH * 0.5);
+        ctx.scale(targetW / d.width, targetH / d.height);
+        if (d.rotate) ctx.rotate((d.rotate * Math.PI) / 180);
+        ctx.translate(-localCx, -localCy);
+        ctx.drawImage(img, -natW * 0.5, -natH * 0.5, natW, natH);
+        ctx.restore();
+      } else {
+        const sr = natW / natH, dr = targetW / targetH;
+        let sx = 0, sy = 0, sw = natW, sh = natH;
+        if (sr > dr) {
+          sw = natH * dr;
+          const cxRatio = (autoMode === 'portrait' && photo.snapMap && photo.snapMap.portrait && photo.snapMap.portrait.found) ? photo.snapMap.portrait.cx : 0.5;
+          sx = Math.max(0, Math.min(natW - sw, natW * cxRatio - sw * 0.5));
+        } else {
+          sh = natW / dr;
+          const cyRatio = (autoMode === 'portrait' && photo.snapMap && photo.snapMap.portrait && photo.snapMap.portrait.found) ? Math.max(0.28, photo.snapMap.portrait.eyeY) : 0.5;
+          sy = Math.max(0, Math.min(natH - sh, natH * cyRatio - sh * 0.5));
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+      }
+      return out;
+    } finally {
+      if (tempUrl) URL.revokeObjectURL(tempUrl);
+    }
   }
 
   async function toRasterBlob(canvas, fmt, dpi, maxKb) {
@@ -343,8 +411,11 @@ window.ImageConverter = (function () {
 
   return {
     MOBILE_LIMITS,
+    detectDeviceProfile,
     calcMobileLimits,
     loadSafeImage,
+    loadLazyMeta,
+    ensurePhotoDecoded,
     renderPhotoCanvas,
     toRasterBlob,
     toPdfBlob,
