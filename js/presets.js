@@ -5,6 +5,7 @@ window.AppPresets = [
   { id: 'id57',     name: '대형 증명사진',  cm: '5×7cm',   w: 591, h: 827, mmW: 50, mmH: 70, isId: true,  recKb: 0,   mode: 'id',        snapMode: 'portrait',  guide: 'face' },
   { id: 'small',    name: '소형 자격/사원', cm: '2.5×3cm', w: 295, h: 354, mmW: 25, mmH: 30, isId: true,  recKb: 0,   mode: 'id',        snapMode: 'portrait',  guide: 'face' },
 
+  { id: 'portrait_orig', name: '원본 지정',      cm: '원본화질',  w: 0,    h: 0,    mmW: 0, mmH: 0, isId: false, isOrig: true, recKb: 0, mode: 'portrait',  snapMode: 'portrait',  guide: 'grid' },
   { id: 'portrait_bust', name: '인물 상반신',    cm: '3:4 비율',  w: 900,  h: 1200, mmW: 0, mmH: 0, isId: false, recKb: 0, mode: 'portrait',  snapMode: 'portrait',  guide: 'face' },
   { id: 'portrait_sns',  name: '인물 포트레이트', cm: '4:5 비율',  w: 1080, h: 1350, mmW: 0, mmH: 0, isId: false, recKb: 0, mode: 'portrait',  snapMode: 'portrait',  guide: 'grid' },
   { id: 'portrait_full', name: '인물 전신',      cm: '9:16 비율', w: 1080, h: 1920, mmW: 0, mmH: 0, isId: false, recKb: 0, mode: 'portrait',  snapMode: 'portrait',  guide: 'grid' },

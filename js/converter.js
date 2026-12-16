@@ -8,6 +8,8 @@ window.ImageConverter = (function () {
     THUMB_SIDE: 160,
     MAX_OUT_DIM: 4096,
     MAX_OUT_PIXELS: 8300000,
+    ORIG_MAX_OUT_DIM: 4096,
+    ORIG_MAX_OUT_PIXELS: 16777216,
     MAX_GIF_ANIM_PIXELS: 1050000,
     MAX_GIF_ANIM_BYTES: 32 * 1024 * 1024,
     MAX_TOTAL_ORIG_MB: 120,
@@ -232,7 +234,7 @@ window.ImageConverter = (function () {
       }
       const thumbUrl = await makeThumbUrl(img);
       if (img.naturalWidth * img.naturalHeight <= MOBILE_LIMITS.SAFE_DECODE_PIXELS) {
-        return { url, thumbUrl: thumbUrl || url, width: img.naturalWidth, height: img.naturalHeight, origBytes: file.size, origExt };
+        return { url, thumbUrl: thumbUrl || url, width: img.naturalWidth, height: img.naturalHeight, origWidth: img.naturalWidth, origHeight: img.naturalHeight, origBytes: file.size, origExt };
       }
       const sc = MOBILE_LIMITS.SAFE_DECODE_SIDE / Math.max(img.naturalWidth, img.naturalHeight);
       const nw = Math.round(img.naturalWidth * sc), nh = Math.round(img.naturalHeight * sc);
@@ -240,7 +242,7 @@ window.ImageConverter = (function () {
       const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, nw, nh);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.92); c.width = 0; c.height = 0; URL.revokeObjectURL(url);
       const safeUrl = URL.createObjectURL(blob);
-      return { url: safeUrl, thumbUrl: thumbUrl || safeUrl, width: nw, height: nh, origBytes: file.size, origExt };
+      return { url: safeUrl, thumbUrl: thumbUrl || safeUrl, width: nw, height: nh, origWidth: img.naturalWidth, origHeight: img.naturalHeight, origBytes: file.size, origExt };
     } catch (e) { URL.revokeObjectURL(url); throw e; }
   }
 
@@ -260,7 +262,7 @@ window.ImageConverter = (function () {
         if (makeThumb !== false) thumbUrl = await makeThumbUrl(img);
       } finally { URL.revokeObjectURL(tmpUrl); }
     }
-    return { url: '', thumbUrl, width: width || 800, height: height || 800, origBytes: file.size, origExt, lazy: true };
+    return { url: '', thumbUrl, width: width || 800, height: height || 800, origWidth: width || 800, origHeight: height || 800, origBytes: file.size, origExt, lazy: true };
   }
 
   async function ensurePhotoDecoded(photo) {
@@ -270,13 +272,13 @@ window.ImageConverter = (function () {
     const safe = await loadSafeImage(photo.rawFile);
     photo.safeUrl = safe.url;
     if (!photo.thumbUrl && safe.thumbUrl) photo.thumbUrl = safe.thumbUrl;
-    photo.width = safe.width; photo.height = safe.height; photo.lazy = false;
+    photo.width = safe.width; photo.height = safe.height; photo.origWidth = safe.origWidth || safe.width; photo.origHeight = safe.origHeight || safe.height; photo.lazy = false;
     return photo.safeUrl;
   }
 
-  async function renderPhotoCanvas(photo, targetW, targetH, fillWhite, autoMode) {
+  async function renderPhotoCanvas(photo, targetW, targetH, fillWhite, autoMode, preferOriginal) {
     let srcUrl = photo.safeUrl, tempUrl = '';
-    if (!srcUrl && photo.rawFile) { tempUrl = URL.createObjectURL(photo.rawFile); srcUrl = tempUrl; }
+    if ((preferOriginal && photo.rawFile) || (!srcUrl && photo.rawFile)) { tempUrl = URL.createObjectURL(photo.rawFile); srcUrl = tempUrl; }
     try {
       const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = srcUrl; });
       const out = document.createElement('canvas'); out.width = targetW; out.height = targetH;
@@ -286,11 +288,15 @@ window.ImageConverter = (function () {
       const d = photo.cropData;
       const natW = img.naturalWidth, natH = img.naturalHeight;
       if (d && d.width > 0 && d.height > 0 && photo.edited03) {
-        const localCx = d.x + d.width * 0.5 - natW * 0.5;
-        const localCy = d.y + d.height * 0.5 - natH * 0.5;
+        const refW = (photo.width > 0) ? photo.width : natW;
+        const refH = (photo.height > 0) ? photo.height : natH;
+        const sxMap = natW / refW, syMap = natH / refH;
+        const dx = d.x * sxMap, dy = d.y * syMap, dw = d.width * sxMap, dh = d.height * syMap;
+        const localCx = dx + dw * 0.5 - natW * 0.5;
+        const localCy = dy + dh * 0.5 - natH * 0.5;
         ctx.save();
         ctx.translate(targetW * 0.5, targetH * 0.5);
-        ctx.scale(targetW / d.width, targetH / d.height);
+        ctx.scale(targetW / dw, targetH / dh);
         if (d.rotate) ctx.rotate((d.rotate * Math.PI) / 180);
         ctx.translate(-localCx, -localCy);
         ctx.drawImage(img, -natW * 0.5, -natH * 0.5, natW, natH);
@@ -315,12 +321,13 @@ window.ImageConverter = (function () {
     }
   }
 
-  async function toRasterBlob(canvas, fmt, dpi, maxKb) {
+  async function toRasterBlob(canvas, fmt, dpi, maxKb, qualityOpt) {
     if (fmt === 'png') { const pngBlob = await canvasToBlob(canvas, 'image/png'); if (!pngBlob) throw new Error('BLOB_ENCODE_FAILED'); return await injectPngDpi(pngBlob, dpi); }
+    const initQ = (typeof qualityOpt === 'number' && qualityOpt > 0.1 && qualityOpt <= 1) ? qualityOpt : 0.92;
     const maxBytes = maxKb > 0 ? maxKb * 1024 : 0;
-    let blob = await canvasToBlob(canvas, 'image/jpeg', 0.92); if (!blob) throw new Error('BLOB_ENCODE_FAILED');
+    let blob = await canvasToBlob(canvas, 'image/jpeg', initQ); if (!blob) throw new Error('BLOB_ENCODE_FAILED');
     if (maxBytes && blob.size > maxBytes) {
-      let lo = 0.08, hi = 0.92, best = null;
+      let lo = 0.08, hi = initQ, best = null;
       for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2, b = await canvasToBlob(canvas, 'image/jpeg', mid); if (b && b.size <= maxBytes) { best = b; lo = mid; } else hi = mid; }
       blob = best || (await canvasToBlob(canvas, 'image/jpeg', 0.08)) || blob;
     }

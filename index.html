@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.3.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.3.0" />
+  <link rel="stylesheet" href="./css/app.css?v=2.3.1" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.3.1" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -187,14 +187,14 @@
             <span class="card-title">용도·규격 선택</span>
             <span class="step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="tint-fill" x="2.5" y="5.5" width="19" height="13" rx="1.8"/><path d="M6.5 5.5v3M10.5 5.5v2.2M14.5 5.5v2.2M18 5.5v3"/><path class="m-ruler" d="M12 10.5v5.5M10.2 13.2h3.6"/></svg></span>
             <span class="acc-arrow" aria-hidden="true">▾</span>
-            <span id="presetBadge" class="badge">413×531</span>
+            <span id="presetBadge" class="badge">원본유지</span>
           </div>
           <div class="acc-body">
             <div class="acc-body-inner">
               <div class="acc-pad">
                 <div class="mode-bar" id="modeBar" role="tablist" aria-label="촬영 모드 선택">
-                  <button type="button" class="mode-chip active" data-mode="id" role="tab" aria-selected="true">증명</button>
-                  <button type="button" class="mode-chip" data-mode="portrait" role="tab" aria-selected="false">인물</button>
+                  <button type="button" class="mode-chip" data-mode="id" role="tab" aria-selected="false">증명</button>
+                  <button type="button" class="mode-chip active" data-mode="portrait" role="tab" aria-selected="true">인물</button>
                   <button type="button" class="mode-chip" data-mode="object" role="tab" aria-selected="false">사물·기계</button>
                   <button type="button" class="mode-chip" data-mode="landscape" role="tab" aria-selected="false">풍경</button>
                 </div>
@@ -202,8 +202,8 @@
                 <div class="dd-wrap" id="ddPreset">
                   <button type="button" class="dd-trigger dd-trigger-main" id="presetTrigger" data-dd="preset" aria-expanded="false" aria-controls="presetPanel">
                     <span class="dd-main-info">
-                      <strong id="presetCurName">여권/운전/민증</strong>
-                      <span id="presetCurSub" class="dd-sub">3.5×4.5</span>
+                      <strong id="presetCurName">원본 지정</strong>
+                      <span id="presetCurSub" class="dd-sub">원본화질</span>
                     </span>
                     <span class="dd-arrow" aria-hidden="true">▾</span>
                   </button>
@@ -310,7 +310,7 @@
                     <button type="button" class="seg" data-gif="anim1000">움짤1초</button>
                   </div>
                 </div>
-                <div id="sumCard1" class="card-summary">증명-여권/운전/민증(413×531)-jpg-300dpi-기본</div>
+                <div id="sumCard1" class="card-summary">인물-원본 지정(원본화질)-jpg-300dpi-기본</div>
               </div>
             </div>
           </div>
@@ -391,7 +391,7 @@
                   <span id="adjVal" class="sl-val">100%</span>
                 </div>
                 <div id="cropFrameBar" class="crop-frame-bar" aria-label="크롭 규격 빠른 선택"></div>
-                <div id="sumCard3" class="card-summary">여권(413×531) · 확대 100% · 회전 0.0° · 자석ON · 지능선ON</div>
+                <div id="sumCard3" class="card-summary">원본지정 · 확대 100% · 회전 0.0° · 자석ON · 지능선ON</div>
               </div>
             </div>
           </div>
@@ -630,17 +630,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.3.0"></script>
-  <script src="./js/skin.js?v=2.3.0"></script>
-  <script src="./js/presets.js?v=2.3.0"></script>
-  <script src="./js/gif-encoder.js?v=2.3.0"></script>
-  <script src="./js/crop-snap.js?v=2.3.0"></script>
-  <script src="./js/filter-engine.js?v=2.3.0"></script>
-  <script src="./js/pro-filters.js?v=2.3.0"></script>
-  <script src="./js/pro-effects.js?v=2.3.0"></script>
-  <script src="./js/pro-studio.js?v=2.3.0"></script>
-  <script src="./js/overlay-editor.js?v=2.3.0"></script>
-  <script src="./js/converter.js?v=2.3.0"></script>
-  <script src="./js/app.js?v=2.3.0"></script>
+  <script src="./js/gate.js?v=2.3.1"></script>
+  <script src="./js/skin.js?v=2.3.1"></script>
+  <script src="./js/presets.js?v=2.3.1"></script>
+  <script src="./js/gif-encoder.js?v=2.3.1"></script>
+  <script src="./js/crop-snap.js?v=2.3.1"></script>
+  <script src="./js/filter-engine.js?v=2.3.1"></script>
+  <script src="./js/pro-filters.js?v=2.3.1"></script>
+  <script src="./js/pro-effects.js?v=2.3.1"></script>
+  <script src="./js/pro-studio.js?v=2.3.1"></script>
+  <script src="./js/overlay-editor.js?v=2.3.1"></script>
+  <script src="./js/converter.js?v=2.3.1"></script>
+  <script src="./js/app.js?v=2.3.1"></script>
 </body>
 </html>
