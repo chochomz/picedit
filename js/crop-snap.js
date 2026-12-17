@@ -215,7 +215,8 @@ window.CropSnapEngine = (function () {
   let cb = { left: 0, top: 0, width: 100, height: 100 };
   let imgCx = 0, imgCy = 0, scale = 1, baseScale = 1, rotateDeg = 0;
 
-  let snapEnabled = true, smartLines = true, lastTone = 'dark';
+  /* v2.5.0: 자석OFF 기본값 */
+  let snapEnabled = false, smartLines = true, lastTone = 'dark';
   let guideMode = 'face', snapMode = 'portrait', snapMap = null;
   let activeSnapLines = [], lastSnapKey = '';
   let presetFrames = [], activeFrameId = '', showPresetFrames = true, focusedFrame = false, computedFrames = [];
@@ -438,7 +439,7 @@ window.CropSnapEngine = (function () {
       badgeEl.classList.remove('hidden');
       return;
     }
-    if (snapMap) {
+    if (snapEnabled && snapMap) {
       badgeEl.textContent = snapMode === 'portrait' ? (snapMap.portrait && snapMap.portrait.found ? '인물 경계 인식됨' : '인물 모드')
         : (snapMode === 'object' ? (snapMap.object && snapMap.object.found ? '사물 외곽 인식됨' : '사물·기계 모드')
           : (snapMap.landscape && snapMap.landscape.found ? '지평선 인식됨' : '풍경 모드'));

@@ -1,8 +1,8 @@
 /* =========================================================================
- * PicBox v2.4.0 · OverlayEditor (js/overlay-editor.js)
- * - 문자 배경 5종 (none / stroke / rectBg / roundBg / pill)
- * - 원터치 팝업 트리거 제거
- * - 3D 구부림(말림/접기/들뜸) 테두리·문자·스티커 전체 합성 후 최종 적용
+ * PicBox v2.5.0 · OverlayEditor (js/overlay-editor.js)
+ * - 15종+천조각 내접/확장 테두리 통합 렌더링 + 네온 미리보기 펄스
+ * - 문자 배경 5종 + 자동 연번(isAutoNum) 개체 지원
+ * - 테두리·문자·번호·스티커 전체 합성 후 3D 구부림(말림/접기/들뜸) 최종 실행
  * ========================================================================= */
 window.OverlayEditor = (function () {
   let stageEl = null, canvas = null, ctx = null;
@@ -11,7 +11,7 @@ window.OverlayEditor = (function () {
   let imgRect = { x: 0, y: 0, w: 100, h: 100 };
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
-  const defBorder = () => (window.ProEffects ? window.ProEffects.defaultBorder() : { style: 'none', color: '#ffffff', color2: '#f59e0b', width: 6, radius: 0, shadow: 0, stampPos: 'none', stampText: '', stampColor: '#ff7b24' });
+  const defBorder = () => (window.ProEffects ? window.ProEffects.defaultBorder() : { style: 'none', color: '#ffffff', color2: '#f59e0b', width: 12, radius: 0, shadow: 0, stampPos: 'none', stampText: '', stampColor: '#ff7b24' });
 
   let items = [];
   let frameBorder = defBorder();
@@ -19,8 +19,9 @@ window.OverlayEditor = (function () {
   let compareOrig = false, selectedId = null, editingId = null;
   let canvasMode = { mode: 'normal' };
   let doubleExpImg = null;
+  let blinkTimer = null, blinkPhase = 0;
   const stickerImgCache = new Map();
-  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; });
+  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; stopBlinkTimer(); });
 
   let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
   let rafId = 0, dirty = false, ready = false, resizeObs = null;
@@ -35,6 +36,16 @@ window.OverlayEditor = (function () {
   const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
   const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'blockArrow']);
   const isBendableArrow = (it) => !!(it && it.kind === 'shape' && BENDABLE_ARROWS.has(it.shape || ''));
+
+  function stopBlinkTimer() { if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; } }
+  function syncBlinkTimer() {
+    const need = !!(ready && !compareOrig && frameBorder && frameBorder.style === 'neonGlow' && frameBorder.ngBlink);
+    if (need && !blinkTimer) {
+      blinkTimer = setInterval(() => { blinkPhase = (blinkPhase + 0.55) % (Math.PI * 2); requestDraw(); }, 110);
+    } else if (!need && blinkTimer) {
+      stopBlinkTimer();
+    }
+  }
 
   function getArrowCurveGeom(it, box) {
     const hw = box.w * 0.5;
@@ -56,25 +67,15 @@ window.OverlayEditor = (function () {
   }
   function buildBentBlockArrowPath(c, box, g) {
     const hh = box.h * 0.5, steps = 12, sEnd = 0.72;
-    const shaftH = Math.min(hh * 0.42, box.w * 0.12);
-    const headH = Math.min(hh * 0.92, shaftH * 2.25);
+    const shaftH = Math.min(hh * 0.42, box.w * 0.12), headH = Math.min(hh * 0.92, shaftH * 2.25);
     const evalPt = (u) => ({ x: (1 - u) * (1 - u) * g.p0x + 2 * (1 - u) * u * g.cpx + u * u * g.p2x, y: 2 * (1 - u) * u * g.cpy });
-    const evalN = (u) => {
-      const dx = 2 * (1 - u) * (g.cpx - g.p0x) + 2 * u * (g.p2x - g.cpx), dy = 2 * (1 - 2 * u) * g.cpy;
-      const L = Math.max(0.001, Math.hypot(dx, dy)); return { nx: -dy / L, ny: dx / L };
-    };
+    const evalN = (u) => { const dx = 2 * (1 - u) * (g.cpx - g.p0x) + 2 * u * (g.p2x - g.cpx), dy = 2 * (1 - 2 * u) * g.cpy, L = Math.max(0.001, Math.hypot(dx, dy)); return { nx: -dy / L, ny: dx / L }; };
     const top = [], bot = [];
-    for (let i = 0; i <= steps; i++) {
-      const u = (i / steps) * sEnd, p = evalPt(u), n = evalN(u);
-      top.push([p.x + n.nx * shaftH, p.y + n.ny * shaftH]);
-      bot.push([p.x - n.nx * shaftH, p.y - n.ny * shaftH]);
-    }
+    for (let i = 0; i <= steps; i++) { const u = (i / steps) * sEnd, p = evalPt(u), n = evalN(u); top.push([p.x + n.nx * shaftH, p.y + n.ny * shaftH]); bot.push([p.x - n.nx * shaftH, p.y - n.ny * shaftH]); }
     const pE = evalPt(sEnd), nE = evalN(sEnd);
     c.beginPath(); c.moveTo(top[0][0], top[0][1]);
     for (let i = 1; i < top.length; i++) c.lineTo(top[i][0], top[i][1]);
-    c.lineTo(pE.x + nE.nx * headH, pE.y + nE.ny * headH);
-    c.lineTo(g.p2x, g.p2y);
-    c.lineTo(pE.x - nE.nx * headH, pE.y - nE.ny * headH);
+    c.lineTo(pE.x + nE.nx * headH, pE.y + nE.ny * headH); c.lineTo(g.p2x, g.p2y); c.lineTo(pE.x - nE.nx * headH, pE.y - nE.ny * headH);
     for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
     c.closePath();
   }
@@ -128,12 +129,8 @@ window.OverlayEditor = (function () {
       : filterCfg.geo;
 
     let work = null;
-    if (window.ProEffects && window.ProEffects.hasGeoActive(geoForPrev)) {
-      work = window.ProEffects.applyGeometry(baseCanvas, geoForPrev, false);
-    } else {
-      work = document.createElement('canvas'); work.width = baseW; work.height = baseH;
-      work.getContext('2d').drawImage(baseCanvas, 0, 0, baseW, baseH);
-    }
+    if (window.ProEffects && window.ProEffects.hasGeoActive(geoForPrev)) work = window.ProEffects.applyGeometry(baseCanvas, geoForPrev, false);
+    else { work = document.createElement('canvas'); work.width = baseW; work.height = baseH; work.getContext('2d').drawImage(baseCanvas, 0, 0, baseW, baseH); }
     if (window.ProFilters) window.ProFilters.applyAll(work, filterCfg);
     if (window.ProEffects) window.ProEffects.applyEffects(work, filterCfg, false, doubleExpImg);
     filteredCanvas = work;
@@ -207,10 +204,7 @@ window.OverlayEditor = (function () {
       const padY = (it.bgStyle === 'pill' || it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg') ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56;
       return { w: Math.max(24, m.maxW + padX), h: Math.max(16, m.totalH + padY), rich: m };
     }
-    if (it.kind === 'emoji') {
-      const sz = Math.max(22, (it.sizeRatio || 0.22) * refMin);
-      return { w: sz, h: sz };
-    }
+    if (it.kind === 'emoji') { const sz = Math.max(22, (it.sizeRatio || 0.22) * refMin); return { w: sz, h: sz }; }
     return { w: Math.max(20, (it.w || 0.28) * refW), h: Math.max(18, (it.h || 0.22) * refH) };
   }
 
@@ -227,24 +221,15 @@ window.OverlayEditor = (function () {
     const x1 = -hw + tL, x2 = hw - tR, y1 = -hh + tT, y2 = hh - tB;
     const bw = Math.max(8, x2 - x1), bh = Math.max(8, y2 - y1), bCx = (x1 + x2) * 0.5, bCy = (y1 + y2) * 0.5;
     if (sh === 'bubbleOval') {
-      const rx = bw * 0.5, ry = bh * 0.5;
-      const tailAng = d === 'bottom' ? Math.PI * 0.62 : (d === 'top' ? -Math.PI * 0.38 : (d === 'left' ? Math.PI * 0.88 : Math.PI * 0.12));
-      const a1 = tailAng - 0.18, a2 = tailAng + 0.18;
-      const tx = d === 'left' ? -hw : (d === 'right' ? hw : bCx + Math.cos(tailAng) * rx * 1.15);
-      const ty = d === 'top' ? -hh : (d === 'bottom' ? hh : bCy + Math.sin(tailAng) * ry * 1.15);
-      c.beginPath();
-      for (let i = 0; i <= 40; i++) { const ang = a2 + (i / 40) * (Math.PI * 2 - (a2 - a1)); const px = bCx + Math.cos(ang) * rx, py = bCy + Math.sin(ang) * ry; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
-      c.lineTo(tx, ty); c.closePath();
+      const rx = bw * 0.5, ry = bh * 0.5, tailAng = d === 'bottom' ? Math.PI * 0.62 : (d === 'top' ? -Math.PI * 0.38 : (d === 'left' ? Math.PI * 0.88 : Math.PI * 0.12));
+      const a1 = tailAng - 0.18, a2 = tailAng + 0.18, tx = d === 'left' ? -hw : (d === 'right' ? hw : bCx + Math.cos(tailAng) * rx * 1.15), ty = d === 'top' ? -hh : (d === 'bottom' ? hh : bCy + Math.sin(tailAng) * ry * 1.15);
+      c.beginPath(); for (let i = 0; i <= 40; i++) { const ang = a2 + (i / 40) * (Math.PI * 2 - (a2 - a1)), px = bCx + Math.cos(ang) * rx, py = bCy + Math.sin(ang) * ry; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); } c.lineTo(tx, ty); c.closePath();
       return { cx: bCx, cy: bCy, bw, bh };
     }
     if (sh === 'bubbleShout') {
-      const rx = bw * 0.5, ry = bh * 0.5, spikes = 14;
-      const targetAng = d === 'bottom' ? Math.PI * 0.5 : (d === 'top' ? -Math.PI * 0.5 : (d === 'left' ? Math.PI : 0));
-      let bestK = 0, bestDiff = 99;
-      for (let k = 0; k < spikes * 2; k += 2) { const a = -Math.PI * 0.5 + (k * Math.PI) / spikes; const diff = Math.abs(Math.atan2(Math.sin(a - targetAng), Math.cos(a - targetAng))); if (diff < bestDiff) { bestDiff = diff; bestK = k; } }
-      c.beginPath();
-      for (let k = 0; k < spikes * 2; k++) { const a = -Math.PI * 0.5 + (k * Math.PI) / spikes; const mult = (k === bestK) ? 1.32 : (k % 2 === 0 ? 1.0 : 0.72); const px = bCx + Math.cos(a) * rx * mult, py = bCy + Math.sin(a) * ry * mult; if (k === 0) c.moveTo(px, py); else c.lineTo(px, py); }
-      c.closePath();
+      const rx = bw * 0.5, ry = bh * 0.5, spikes = 14, targetAng = d === 'bottom' ? Math.PI * 0.5 : (d === 'top' ? -Math.PI * 0.5 : (d === 'left' ? Math.PI : 0));
+      let bestK = 0, bestDiff = 99; for (let k = 0; k < spikes * 2; k += 2) { const a = -Math.PI * 0.5 + (k * Math.PI) / spikes, diff = Math.abs(Math.atan2(Math.sin(a - targetAng), Math.cos(a - targetAng))); if (diff < bestDiff) { bestDiff = diff; bestK = k; } }
+      c.beginPath(); for (let k = 0; k < spikes * 2; k++) { const a = -Math.PI * 0.5 + (k * Math.PI) / spikes, mult = (k === bestK) ? 1.32 : (k % 2 === 0 ? 1.0 : 0.72), px = bCx + Math.cos(a) * rx * mult, py = bCy + Math.sin(a) * ry * mult; if (k === 0) c.moveTo(px, py); else c.lineTo(px, py); } c.closePath();
       return { cx: bCx, cy: bCy, bw: bw * 0.72, bh: bh * 0.72 };
     }
     const r = (sh === 'bubbleRect') ? 0 : Math.min(bw, bh) * 0.22;
@@ -284,10 +269,7 @@ window.OverlayEditor = (function () {
     else if (sh === 'cloudBurst') { c.beginPath(); for (let i = 0; i < 12; i++) { const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2, am = (a0 + a1) * 0.5; const x0 = Math.cos(a0) * hw * 0.78, y0 = Math.sin(a0) * hh * 0.78, x1 = Math.cos(a1) * hw * 0.78, y1 = Math.sin(a1) * hh * 0.78; if (i === 0) c.moveTo(x0, y0); c.quadraticCurveTo(Math.cos(am) * hw * 1.12, Math.sin(am) * hh * 1.12, x1, y1); } c.closePath(); }
     else if (sh === 'ribbon') { const n = Math.min(hw * 0.28, hh * 0.85); c.beginPath(); c.moveTo(-hw, -hh); c.lineTo(hw, -hh); c.lineTo(hw - n, 0); c.lineTo(hw, hh); c.lineTo(-hw, hh); c.lineTo(-hw + n, 0); c.closePath(); }
     else if (sh === 'cross') { const ax = hw * 0.34, ay = hh * 0.34; c.beginPath(); c.moveTo(-ax, -hh); c.lineTo(ax, -hh); c.lineTo(ax, -ay); c.lineTo(hw, -ay); c.lineTo(hw, ay); c.lineTo(ax, ay); c.lineTo(ax, hh); c.lineTo(-ax, hh); c.lineTo(-ax, ay); c.lineTo(-hw, ay); c.lineTo(-hw, -ay); c.lineTo(-ax, -ay); c.closePath(); }
-    else if (sh === 'labelTag') {
-      c.beginPath(); c.moveTo(-hw + hw * 0.25, -hh); c.lineTo(hw, -hh); c.lineTo(hw, hh); c.lineTo(-hw + hw * 0.25, hh); c.lineTo(-hw, 0); c.closePath();
-      textBox = { cx: hw * 0.14, cy: 0, bw: box.w * 0.72, bh: box.h * 0.78 };
-    }
+    else if (sh === 'labelTag') { c.beginPath(); c.moveTo(-hw + hw * 0.25, -hh); c.lineTo(hw, -hh); c.lineTo(hw, hh); c.lineTo(-hw + hw * 0.25, hh); c.lineTo(-hw, 0); c.closePath(); textBox = { cx: hw * 0.14, cy: 0, bw: box.w * 0.72, bh: box.h * 0.78 }; }
     return textBox;
   }
 
@@ -295,104 +277,69 @@ window.OverlayEditor = (function () {
     const hw = box.w * 0.5, hh = box.h * 0.5;
     if (sh === 'tape' || sh === 'tapeDot') {
       c.save(); c.globalAlpha *= 0.82;
-      c.beginPath();
-      c.moveTo(-hw, -hh * 0.58); c.lineTo(hw, -hh * 0.58);
+      c.beginPath(); c.moveTo(-hw, -hh * 0.58); c.lineTo(hw, -hh * 0.58);
       for (let i = 0; i < 6; i++) c.lineTo(hw - (i % 2 ? 4 : 0), -hh * 0.58 + (i / 5) * hh * 1.16);
       c.lineTo(-hw, hh * 0.58);
       for (let i = 5; i >= 0; i--) c.lineTo(-hw + (i % 2 ? 4 : 0), -hh * 0.58 + (i / 5) * hh * 1.16);
-      c.closePath();
-      c.fillStyle = col; c.fill();
-      if (sh === 'tapeDot') {
-        c.clip(); c.fillStyle = 'rgba(255,255,255,0.55)';
-        const step = Math.max(6, hh * 0.55);
-        for (let x = -hw; x <= hw; x += step) for (let y = -hh * 0.5; y <= hh * 0.5; y += step) { c.beginPath(); c.arc(x, y, step * 0.2, 0, Math.PI * 2); c.fill(); }
-      }
-      c.restore();
-      return true;
+      c.closePath(); c.fillStyle = col; c.fill();
+      if (sh === 'tapeDot') { c.clip(); c.fillStyle = 'rgba(255,255,255,0.55)'; const step = Math.max(6, hh * 0.55); for (let x = -hw; x <= hw; x += step) for (let y = -hh * 0.5; y <= hh * 0.5; y += step) { c.beginPath(); c.arc(x, y, step * 0.2, 0, Math.PI * 2); c.fill(); } }
+      c.restore(); return true;
     }
     if (sh === 'pin') {
-      const r = Math.min(hw, hh) * 0.42;
-      c.save();
+      const r = Math.min(hw, hh) * 0.42; c.save();
       c.strokeStyle = '#64748b'; c.lineWidth = Math.max(2, lw); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, hh * 0.9); c.stroke();
       c.beginPath(); c.arc(0, -hh * 0.15, r, 0, Math.PI * 2); c.fillStyle = col; c.fill();
       c.beginPath(); c.arc(-r * 0.3, -hh * 0.15 - r * 0.3, r * 0.28, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.65)'; c.fill();
-      c.restore();
-      return true;
+      c.restore(); return true;
     }
     if (sh === 'clip') {
       c.save(); c.strokeStyle = col; c.lineWidth = Math.max(2.2, lw * 1.1);
-      c.beginPath(); c.moveTo(-hw * 0.32, hh * 0.5); c.lineTo(-hw * 0.32, -hh * 0.55);
-      c.arc(0, -hh * 0.55, hw * 0.32, Math.PI, 0);
-      c.lineTo(hw * 0.32, hh * 0.45);
-      c.arc(0, hh * 0.45, hw * 0.22, 0, Math.PI);
-      c.lineTo(-hw * 0.12, -hh * 0.35); c.stroke(); c.restore();
-      return true;
+      c.beginPath(); c.moveTo(-hw * 0.32, hh * 0.5); c.lineTo(-hw * 0.32, -hh * 0.55); c.arc(0, -hh * 0.55, hw * 0.32, Math.PI, 0); c.lineTo(hw * 0.32, hh * 0.45); c.arc(0, hh * 0.45, hw * 0.22, 0, Math.PI); c.lineTo(-hw * 0.12, -hh * 0.35); c.stroke(); c.restore(); return true;
     }
     if (sh === 'button4' || sh === 'button2') {
-      const r = Math.min(hw, hh) * 0.88;
-      c.save();
-      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = col; c.fill();
-      c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = Math.max(1.5, r * 0.08); c.stroke();
+      const r = Math.min(hw, hh) * 0.88; c.save();
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = Math.max(1.5, r * 0.08); c.stroke();
       c.beginPath(); c.arc(0, 0, r * 0.74, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,255,255,0.38)'; c.stroke();
-      const hr = r * 0.13, off = r * 0.26;
-      const holes = sh === 'button4' ? [[-off, -off], [off, -off], [-off, off], [off, off]] : [[-off, 0], [off, 0]];
+      const hr = r * 0.13, off = r * 0.26, holes = sh === 'button4' ? [[-off, -off], [off, -off], [-off, off], [off, off]] : [[-off, 0], [off, 0]];
       c.fillStyle = isLightColor(col) ? 'rgba(30,41,59,0.75)' : 'rgba(255,255,255,0.85)';
       holes.forEach(([hx, hy]) => { c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill(); });
       c.strokeStyle = isLightColor(col) ? '#8b6f4e' : '#fef08a'; c.lineWidth = Math.max(1.4, r * 0.08);
       if (sh === 'button4') { c.beginPath(); c.moveTo(-off, -off); c.lineTo(off, off); c.moveTo(off, -off); c.lineTo(-off, off); c.stroke(); }
       else { c.beginPath(); c.moveTo(-off, 0); c.lineTo(off, 0); c.stroke(); }
-      c.restore();
-      return true;
+      c.restore(); return true;
     }
     if (sh === 'laceStrip') {
-      c.save(); c.fillStyle = col; c.strokeStyle = col;
-      const r = Math.max(4, hh * 0.36);
+      c.save(); c.fillStyle = col; c.strokeStyle = col; const r = Math.max(4, hh * 0.36);
       c.fillRect(-hw, -hh * 0.35, box.w, hh * 0.7);
-      for (let x = -hw + r; x <= hw - r; x += r * 1.9) {
-        c.beginPath(); c.arc(x, -hh * 0.35, r * 0.62, Math.PI, 0); c.fill();
-        c.beginPath(); c.arc(x, hh * 0.35, r * 0.62, 0, Math.PI); c.fill();
-      }
-      c.restore();
-      return true;
+      for (let x = -hw + r; x <= hw - r; x += r * 1.9) { c.beginPath(); c.arc(x, -hh * 0.35, r * 0.62, Math.PI, 0); c.fill(); c.beginPath(); c.arc(x, hh * 0.35, r * 0.62, 0, Math.PI); c.fill(); }
+      c.restore(); return true;
     }
     return false;
   }
 
   function renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box) {
     if (!srcImgCanvas || !(srcImgCanvas.width > 0 && srcImgCanvas.height > 0)) return;
-    const amt = Math.max(1, Math.min(100, Number(it.maskAmt) || 0));
-    const mode = it.maskMode === 'blur' ? 'blur' : 'mosaic', refMin = Math.min(refW, refH);
+    const amt = Math.max(1, Math.min(100, Number(it.maskAmt) || 0)), mode = it.maskMode === 'blur' ? 'blur' : 'mosaic', refMin = Math.min(refW, refH);
     const radius = Math.hypot(box.w * 0.5, box.h * 0.5) + 4;
-    const x0 = Math.max(originX, cx - radius), y0 = Math.max(originY, cy - radius);
-    const x1 = Math.min(originX + refW, cx + radius), y1 = Math.min(originY + refH, cy + radius);
-    const dw = x1 - x0, dh = y1 - y0;
-    if (dw < 2 || dh < 2) return;
-    const sx = ((x0 - originX) / refW) * srcImgCanvas.width, sy = ((y0 - originY) / refH) * srcImgCanvas.height;
-    const sw = (dw / refW) * srcImgCanvas.width, sh = (dh / refH) * srcImgCanvas.height;
+    const x0 = Math.max(originX, cx - radius), y0 = Math.max(originY, cy - radius), x1 = Math.min(originX + refW, cx + radius), y1 = Math.min(originY + refH, cy + radius);
+    const dw = x1 - x0, dh = y1 - y0; if (dw < 2 || dh < 2) return;
+    const sx = ((x0 - originX) / refW) * srcImgCanvas.width, sy = ((y0 - originY) / refH) * srcImgCanvas.height, sw = (dw / refW) * srcImgCanvas.width, sh = (dh / refH) * srcImgCanvas.height;
     if (sw < 1 || sh < 1) return;
     const tmp = document.createElement('canvas');
     if (mode === 'mosaic') {
       const blockPx = Math.max(3, refMin * (0.011 + (amt / 100) * 0.056));
       tmp.width = Math.max(2, Math.round(dw / blockPx)); tmp.height = Math.max(2, Math.round(dh / blockPx));
-      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'medium';
-      tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'medium'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
     } else {
       const factor = 1.6 + (amt / 100) * 18;
       tmp.width = Math.max(3, Math.round(dw / factor)); tmp.height = Math.max(3, Math.round(dh / factor));
-      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high';
-      tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
     }
     c.save(); buildClosedShapePath(c, it.shape || 'rect', box, it.tailDir); c.clip();
     if (rotRad) c.rotate(-rotRad); c.translate(-cx, -cy);
     c.imageSmoothingEnabled = (mode === 'blur'); if (mode === 'blur') c.imageSmoothingQuality = 'high';
     c.drawImage(tmp, 0, 0, tmp.width, tmp.height, x0, y0, dw, dh); c.restore();
     tmp.width = 0; tmp.height = 0;
-  }
-
-  function renderFrameBorder(c, b, x, y, w, h) {
-    if (window.ProEffects && window.ProEffects.drawProBorderOnCtx) {
-      window.ProEffects.drawProBorderOnCtx(c, b, x, y, w, h);
-    }
   }
 
   function renderItemToCtx(c, it, originX, originY, refW, refH, skipTextIfEditing, srcImgCanvas) {
@@ -408,26 +355,17 @@ window.OverlayEditor = (function () {
       if (!isEditingThis) {
         const col = it.color || '#ffffff', light = isLightColor(col), bgs = it.bgStyle || 'stroke';
         const bgFill = light ? 'rgba(15,23,42,0.78)' : 'rgba(255,255,255,0.88)';
-        if (bgs === 'rectBg') {
-          c.fillStyle = bgFill;
-          c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h);
-        } else if (bgs === 'roundBg') {
-          drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, Math.min(12, box.h * 0.24));
-          c.fillStyle = bgFill; c.fill();
-        } else if (bgs === 'pill') {
-          drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5);
-          c.fillStyle = bgFill; c.fill();
-        }
+        if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
+        else if (bgs === 'roundBg') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, Math.min(12, box.h * 0.24)); c.fillStyle = bgFill; c.fill(); }
+        else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
         drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow);
       }
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
       c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(it.emoji || '😊', 0, sz * 0.04);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
     } else if (it.kind === 'stickerImg') {
-      const img = stickerImgCache.get(it.imgUrl);
-      const hw = box.w * 0.5, hh = box.h * 0.5;
+      const img = stickerImgCache.get(it.imgUrl), hw = box.w * 0.5, hh = box.h * 0.5;
       c.save();
       if (it.clipShape === 'circle') { c.beginPath(); c.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2); }
       else drawRoundRectPath(c, -hw, -hh, box.w, box.h, Math.min(box.w, box.h) * 0.12);
@@ -439,13 +377,11 @@ window.OverlayEditor = (function () {
         c.drawImage(img, sx, sy, sw, sh, -hw, -hh, box.w, box.h);
       } else { c.fillStyle = '#334155'; c.fillRect(-hw, -hh, box.w, box.h); }
       c.restore();
-      c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2, refMin * 0.01); c.stroke();
-      c.restore();
+      c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2, refMin * 0.01); c.stroke(); c.restore();
     } else {
       const hw = box.w * 0.5, hh = box.h * 0.5, lw = Math.max(1.5, (it.strokeWidth || 3) * (refMin / 320)), col = it.color || '#ef4444';
       c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
-      const sh = it.shape || 'rect';
-      const hasMask = isClosedShape(it) && (it.maskAmt || 0) > 0 && srcImgCanvas;
+      const sh = it.shape || 'rect', hasMask = isClosedShape(it) && (it.maskAmt || 0) > 0 && srcImgCanvas;
       let textBox = { cx: 0, cy: 0, bw: box.w, bh: box.h };
 
       if (drawSpecialVectorShape(c, sh, box, col, lw)) {
@@ -453,46 +389,29 @@ window.OverlayEditor = (function () {
         else if (sh === 'button4' || sh === 'button2') textBox = { cx: 0, cy: 0, bw: box.w * 0.68, bh: box.h * 0.68 };
       } else if (sh === 'line') { c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke(); }
       else if (sh === 'arrow' || sh === 'curveArrow') {
-        const g = getArrowCurveGeom(it, box);
-        const head = Math.max(lw * 3.4, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52));
+        const g = getArrowCurveGeom(it, box), head = Math.max(lw * 3.4, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52));
         const angEnd = (Math.abs(g.p2x - g.cpx) < 0.01 && Math.abs(g.p2y - g.cpy) < 0.01) ? 0 : Math.atan2(g.p2y - g.cpy, g.p2x - g.cpx);
-        c.beginPath(); c.moveTo(g.p0x, g.p0y);
-        c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62);
-        c.stroke();
+        c.beginPath(); c.moveTo(g.p0x, g.p0y); c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62); c.stroke();
         drawArrowHead(c, g.p2x, g.p2y, angEnd, head);
       } else if (sh === 'dblArrow') {
-        const g = getArrowCurveGeom(it, box);
-        const head = Math.max(lw * 3.2, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5));
+        const g = getArrowCurveGeom(it, box), head = Math.max(lw * 3.2, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5));
         const angEnd = (Math.abs(g.p2x - g.cpx) < 0.01 && Math.abs(g.p2y - g.cpy) < 0.01) ? 0 : Math.atan2(g.p2y - g.cpy, g.p2x - g.cpx);
         const angStart = (Math.abs(g.p0x - g.cpx) < 0.01 && Math.abs(g.p0y - g.cpy) < 0.01) ? Math.PI : Math.atan2(g.p0y - g.cpy, g.p0x - g.cpx);
-        c.beginPath();
-        c.moveTo(g.p0x - Math.cos(angStart) * head * 0.62, g.p0y - Math.sin(angStart) * head * 0.62);
-        c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62);
-        c.stroke();
-        drawArrowHead(c, g.p2x, g.p2y, angEnd, head);
-        drawArrowHead(c, g.p0x, g.p0y, angStart, head);
+        c.beginPath(); c.moveTo(g.p0x - Math.cos(angStart) * head * 0.62, g.p0y - Math.sin(angStart) * head * 0.62); c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62); c.stroke();
+        drawArrowHead(c, g.p2x, g.p2y, angEnd, head); drawArrowHead(c, g.p0x, g.p0y, angStart, head);
       } else if (sh === 'blockArrow' && Math.abs(getArrowCurveGeom(it, box).my) >= 1.5) {
-        const g = getArrowCurveGeom(it, box);
-        buildBentBlockArrowPath(c, box, g);
-        if (it.fill) c.fill(); else c.stroke();
+        const g = getArrowCurveGeom(it, box); buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke();
         textBox = { cx: g.mx, cy: g.my, bw: box.w * 0.58, bh: box.h * 0.48 };
       } else {
         if (hasMask) {
-          c.save(); c.globalAlpha = 1;
-          renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box);
-          c.restore();
+          c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore();
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
         } else {
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
           if (sh === 'patchRect' || sh === 'patchHeart' || sh === 'labelTag') {
-            c.fillStyle = col; c.fill();
-            c.save(); c.strokeStyle = isLightColor(col) ? '#785e43' : '#f8fafc';
-            c.lineWidth = Math.max(1.3, lw * 0.65); c.setLineDash([4, 3]);
-            c.scale(0.88, 0.88); buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); c.restore();
+            c.fillStyle = col; c.fill(); c.save(); c.strokeStyle = isLightColor(col) ? '#785e43' : '#f8fafc'; c.lineWidth = Math.max(1.3, lw * 0.65); c.setLineDash([4, 3]); c.scale(0.88, 0.88); buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); c.restore();
             if (sh === 'labelTag') { c.beginPath(); c.arc(-hw * 0.64, 0, Math.min(hw, hh) * 0.14, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); }
-          } else {
-            if (it.fill) c.fill(); else c.stroke();
-          }
+          } else { if (it.fill) c.fill(); else c.stroke(); }
           if (sh === 'cloudThought') {
             const d = it.tailDir || 'bottom', r1 = Math.min(hw, hh) * 0.14, r2 = r1 * 0.62;
             const p1 = d === 'bottom' ? [-hw * 0.25, hh * 0.66] : (d === 'top' ? [-hw * 0.25, -hh * 0.66] : (d === 'left' ? [-hw * 0.72, hh * 0.20] : [hw * 0.72, hh * 0.20]));
@@ -521,27 +440,12 @@ window.OverlayEditor = (function () {
     if (!stageEl) return;
     const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
     const dw = src ? src.width : baseW, dh = src ? src.height : baseH;
-    if (!(dw > 0 && dh > 0)) {
-      stageEl.style.removeProperty('--ov-fit-h');
-      stageEl.style.removeProperty('--ov-fit-h-exp');
-      delete stageEl.dataset.fitKey;
-      return;
-    }
-    const wNow = Math.max(220, Math.round(stageEl.clientWidth || stageW || 320));
-    const ratio = dw / dh;
-    const vh = window.innerHeight || 700;
-    const isDesk = window.innerWidth >= 880;
-    const maxNorm = Math.min(isDesk ? 320 : 276, Math.round(vh * (isDesk ? 0.42 : 0.38)));
-    const maxExp  = Math.min(isDesk ? 440 : 390, Math.round(vh * (isDesk ? 0.58 : 0.54)));
-    const idealH  = Math.round((wNow - 8) / ratio) + 8;
-    const fitNorm = Math.max(148, Math.min(maxNorm, idealH));
-    const fitExp  = Math.max(Math.min(maxExp, fitNorm + 60), Math.min(maxExp, idealH));
+    if (!(dw > 0 && dh > 0)) { stageEl.style.removeProperty('--ov-fit-h'); stageEl.style.removeProperty('--ov-fit-h-exp'); delete stageEl.dataset.fitKey; return; }
+    const wNow = Math.max(220, Math.round(stageEl.clientWidth || stageW || 320)), ratio = dw / dh, vh = window.innerHeight || 700, isDesk = window.innerWidth >= 880;
+    const maxNorm = Math.min(isDesk ? 320 : 276, Math.round(vh * (isDesk ? 0.42 : 0.38))), maxExp = Math.min(isDesk ? 440 : 390, Math.round(vh * (isDesk ? 0.58 : 0.54)));
+    const idealH = Math.round((wNow - 8) / ratio) + 8, fitNorm = Math.max(148, Math.min(maxNorm, idealH)), fitExp = Math.max(Math.min(maxExp, fitNorm + 60), Math.min(maxExp, idealH));
     const fKey = fitNorm + '_' + fitExp;
-    if (stageEl.dataset.fitKey !== fKey) {
-      stageEl.dataset.fitKey = fKey;
-      stageEl.style.setProperty('--ov-fit-h', fitNorm + 'px');
-      stageEl.style.setProperty('--ov-fit-h-exp', fitExp + 'px');
-    }
+    if (stageEl.dataset.fitKey !== fKey) { stageEl.dataset.fitKey = fKey; stageEl.style.setProperty('--ov-fit-h', fitNorm + 'px'); stageEl.style.setProperty('--ov-fit-h-exp', fitExp + 'px'); }
   }
   function computeImgRect() {
     const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
@@ -552,8 +456,7 @@ window.OverlayEditor = (function () {
     imgRect = { x: (stageW - w) * 0.5, y: (stageH - h) * 0.5, w, h };
   }
   function resizeStage() {
-    if (!stageEl || !canvas) return;
-    fitStageToImage();
+    if (!stageEl || !canvas) return; fitStageToImage();
     const rect = stageEl.getBoundingClientRect(); if (rect.width < 40 || rect.height < 40) return;
     stageW = Math.max(160, Math.round(rect.width)); stageH = Math.max(120, Math.round(rect.height));
     dpr = Math.min(3, window.devicePixelRatio || 1); canvas.width = Math.round(stageW * dpr); canvas.height = Math.round(stageH * dpr);
@@ -562,11 +465,10 @@ window.OverlayEditor = (function () {
 
   function drawSelectionUI(it) {
     const cx = imgRect.x + it.x * imgRect.w, cy = imgRect.y + it.y * imgRect.h;
-    const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
-    const hw = box.w * 0.5 + 6, hh = box.h * 0.5 + 6, rotRad = ((it.rot || 0) * Math.PI) / 180;
+    const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), hw = box.w * 0.5 + 6, hh = box.h * 0.5 + 6, rotRad = ((it.rot || 0) * Math.PI) / 180;
     ctx.save(); ctx.translate(cx, cy); if (rotRad) ctx.rotate(rotRad);
     ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 3]); ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
-    ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 1.4; ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.setLineDash([]);
+    ctx.strokeStyle = it.isAutoNum ? '#f59e0b' : '#0ea5e9'; ctx.lineWidth = 1.4; ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - ROT_OFFSET); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, HANDLE_R - 1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
@@ -586,12 +488,8 @@ window.OverlayEditor = (function () {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(hw - 3.5, -hh - 3.5); ctx.lineTo(hw + 3.5, -hh + 3.5); ctx.moveTo(hw + 3.5, -hh - 3.5); ctx.lineTo(hw - 3.5, -hh + 3.5); ctx.stroke();
     if (isBendableArrow(it)) {
       const g = getArrowCurveGeom(it, box);
-      if (Math.abs(g.my) > 2) {
-        ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.3; ctx.setLineDash([3, 2]);
-        ctx.beginPath(); ctx.moveTo(g.mx, 0); ctx.lineTo(g.mx, g.my); ctx.stroke(); ctx.restore();
-      }
-      ctx.beginPath(); ctx.arc(g.mx, g.my, HANDLE_R - 0.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      if (Math.abs(g.my) > 2) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.3; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(g.mx, 0); ctx.lineTo(g.mx, g.my); ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(g.mx, g.my, HANDLE_R - 0.5, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.arc(g.mx, g.my, 2.8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
     }
     ctx.restore();
@@ -599,24 +497,12 @@ window.OverlayEditor = (function () {
 
   function drawCropOverlay() {
     const cr = (filterCfg.geo && filterCfg.geo.cropRect) || { x: 0, y: 0, w: 1, h: 1 };
-    const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h;
-    const cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
-    ctx.save();
-    ctx.fillStyle = 'rgba(15,23,42,0.58)';
-    ctx.beginPath(); ctx.rect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); ctx.rect(cx, cy, cw, ch); ctx.fill('evenodd');
+    const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
+    ctx.save(); ctx.fillStyle = 'rgba(15,23,42,0.58)'; ctx.beginPath(); ctx.rect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); ctx.rect(cx, cy, cw, ch); ctx.fill('evenodd');
     ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, cw, ch);
     ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.moveTo(cx + cw / 3, cy); ctx.lineTo(cx + cw / 3, cy + ch);
-    ctx.moveTo(cx + (cw * 2) / 3, cy); ctx.lineTo(cx + (cw * 2) / 3, cy + ch);
-    ctx.moveTo(cx, cy + ch / 3); ctx.lineTo(cx + cw, cy + ch / 3);
-    ctx.moveTo(cx, cy + (ch * 2) / 3); ctx.lineTo(cx + cw, cy + (ch * 2) / 3);
-    ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#facc15';
-    [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(([hx, hy]) => {
-      ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
-    });
+    ctx.beginPath(); ctx.moveTo(cx + cw / 3, cy); ctx.lineTo(cx + cw / 3, cy + ch); ctx.moveTo(cx + (cw * 2) / 3, cy); ctx.lineTo(cx + (cw * 2) / 3, cy + ch); ctx.moveTo(cx, cy + ch / 3); ctx.lineTo(cx + cw, cy + ch / 3); ctx.moveTo(cx, cy + (ch * 2) / 3); ctx.lineTo(cx + cw, cy + (ch * 2) / 3); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#facc15'; [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(([hx, hy]) => { ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke(); });
     ctx.restore();
   }
 
@@ -624,13 +510,15 @@ window.OverlayEditor = (function () {
     if (!ctx || !canvas) return;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, stageW, stageH);
     if (baseCanvas && baseW > 0 && baseH > 0) {
-      const rVal = !compareOrig ? (Number(frameBorder.radius) || (frameBorder.style === 'round' ? (Number(frameBorder.width) || 16) : 0)) : 0;
-      const isRound = rVal > 0;
-      const rPx = isRound ? Math.min(imgRect.w, imgRect.h) * 0.5 * (Math.min(50, rVal) / 50) : 0;
+      const skipOuterRound = frameBorder.style === 'shadowCard' || (frameBorder.style === 'round' && frameBorder.roundShape === 'circle');
+      const rVal = (!compareOrig && !skipOuterRound) ? (Number(frameBorder.radius) || (frameBorder.style === 'round' ? 18 : 0)) : 0;
+      const isRound = rVal > 0, rPx = isRound ? Math.min(imgRect.w, imgRect.h) * 0.5 * (Math.min(50, rVal) / 50) : 0;
 
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 12;
-      if (isRound) { drawRoundRectPath(ctx, imgRect.x, imgRect.y, imgRect.w, imgRect.h, rPx); ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fill(); }
-      else { ctx.fillStyle = '#fff'; ctx.fillRect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); }
+      if (isRound) {
+        if (frameBorder.style === 'round' && frameBorder.roundBgMode === 'color') { ctx.fillStyle = frameBorder.bgColor || '#ffffff'; ctx.fillRect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); }
+        else { drawRoundRectPath(ctx, imgRect.x, imgRect.y, imgRect.w, imgRect.h, rPx); ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fill(); }
+      } else { ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fillRect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); }
       ctx.restore();
 
       ctx.save();
@@ -640,34 +528,29 @@ window.OverlayEditor = (function () {
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       const srcDraw = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       const hasPost = !compareOrig && window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(filterCfg);
+      const needOffscreen = hasPost || (!compareOrig && frameBorder.style === 'pattern' && frameBorder.patKind === 'stamp');
 
-      if (hasPost) {
-        /* v2.4.0: 테두리 + 문자 + 스티커 전체 합성 후 3D구부림(말림/접기/들뜸) 최종 실행 */
+      if (needOffscreen) {
         const pw = Math.max(16, Math.round(imgRect.w * dpr)), ph = Math.max(16, Math.round(imgRect.h * dpr));
         if (!postScratch) postScratch = document.createElement('canvas');
         if (postScratch.width !== pw || postScratch.height !== ph) { postScratch.width = pw; postScratch.height = ph; }
         const pctx = postScratch.getContext('2d');
-        pctx.clearRect(0, 0, pw, ph);
-        pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = 'high';
-        pctx.drawImage(srcDraw, 0, 0, pw, ph);
-        renderFrameBorder(pctx, frameBorder, 0, 0, pw, ph);
+        pctx.clearRect(0, 0, pw, ph); pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = 'high';
+        if (window.ProEffects && window.ProEffects.renderPhotoWithBorder) window.ProEffects.renderPhotoWithBorder(pctx, srcDraw, frameBorder, 0, 0, pw, ph, { isPng: false, blinkPhase });
+        else pctx.drawImage(srcDraw, 0, 0, pw, ph);
         for (let i = 0; i < items.length; i++) renderItemToCtx(pctx, items[i], 0, 0, pw, ph, true, srcDraw);
-        window.ProEffects.applyPostDecor(postScratch, filterCfg, false);
+        if (hasPost) window.ProEffects.applyPostDecor(postScratch, filterCfg, false);
         ctx.drawImage(postScratch, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+      } else if (!compareOrig && window.ProEffects && window.ProEffects.renderPhotoWithBorder) {
+        window.ProEffects.renderPhotoWithBorder(ctx, srcDraw, frameBorder, imgRect.x, imgRect.y, imgRect.w, imgRect.h, { isPng: false, blinkPhase });
+        for (let i = 0; i < items.length; i++) renderItemToCtx(ctx, items[i], imgRect.x, imgRect.y, imgRect.w, imgRect.h, true, srcDraw);
       } else {
         ctx.drawImage(srcDraw, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
-        if (!compareOrig) {
-          renderFrameBorder(ctx, frameBorder, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
-          for (let i = 0; i < items.length; i++) renderItemToCtx(ctx, items[i], imgRect.x, imgRect.y, imgRect.w, imgRect.h, true, srcDraw);
-        }
       }
 
       if (!compareOrig && canvasMode.mode === 'rotate') {
         ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.52)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-        for (let k = 1; k <= 3; k++) {
-          ctx.beginPath(); ctx.moveTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y); ctx.lineTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y + imgRect.h); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(imgRect.x, imgRect.y + (imgRect.h * k) / 4); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + (imgRect.h * k) / 4); ctx.stroke();
-        }
+        for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y); ctx.lineTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y + imgRect.h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(imgRect.x, imgRect.y + (imgRect.h * k) / 4); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + (imgRect.h * k) / 4); ctx.stroke(); }
         ctx.restore();
       }
       for (let i = 0; i < snapLines.length; i++) {
@@ -709,10 +592,7 @@ window.OverlayEditor = (function () {
       if (Math.abs(lx) <= box.w * 0.5 + 10 && Math.abs(ly) <= box.h * 0.5 + 10) return it;
       if (isBendableArrow(it)) {
         const g = getArrowCurveGeom(it, box);
-        for (let k = 0; k <= 8; k++) {
-          const u = k / 8, px = (1 - u) * (1 - u) * g.p0x + 2 * (1 - u) * u * g.cpx + u * u * g.p2x, py = 2 * (1 - u) * u * g.cpy;
-          if (Math.hypot(lx - px, ly - py) <= 16) return it;
-        }
+        for (let k = 0; k <= 8; k++) { const u = k / 8, px = (1 - u) * (1 - u) * g.p0x + 2 * (1 - u) * u * g.cpx + u * u * g.p2x, py = 2 * (1 - u) * u * g.cpy; if (Math.hypot(lx - px, ly - py) <= 16) return it; }
       }
     }
     return null;
@@ -729,8 +609,7 @@ window.OverlayEditor = (function () {
   function blockPinchCollision(e) { if (e.type === 'gesturestart' || e.type === 'gesturechange' || (e.touches && e.touches.length >= 2)) e.preventDefault(); }
 
   function flipSelectedAsym() {
-    const it = items.find((x) => x.id === selectedId);
-    if (!it || !isAsymShape(it)) return false;
+    const it = items.find((x) => x.id === selectedId); if (!it || !isAsymShape(it)) return false;
     compareOrig = false; pushUndo();
     if (TAIL_SHAPES.has(it.shape)) { const dirs = ['bottom', 'left', 'top', 'right']; it.tailDir = dirs[(dirs.indexOf(it.tailDir || 'bottom') + 1) % 4]; }
     else { let nr = (Math.round((it.rot || 0) / 90) * 90 + 90); nr = ((nr + 180) % 360 + 360) % 360 - 180; it.rot = nr === -180 ? 180 : nr; }
@@ -743,20 +622,9 @@ window.OverlayEditor = (function () {
     const pt = getLocalPt(e);
 
     if (canvasMode.mode === 'filterBrush' || canvasMode.mode === 'fxBrush') {
-      pushUndo();
-      const np = toNormPt(pt);
-      if (canvasMode.mode === 'filterBrush') {
-        if (!Array.isArray(filterCfg.filterBrush)) filterCfg.filterBrush = [];
-        const stroke = { erase: !!canvasMode.erase, r: canvasMode.r || 0.08, pts: [np] };
-        filterCfg.filterBrush.push(stroke);
-        drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true };
-      } else {
-        if (!filterCfg.fx) filterCfg.fx = window.ProEffects.defaultFx();
-        if (!Array.isArray(filterCfg.fx.brushStrokes)) filterCfg.fx.brushStrokes = [];
-        const stroke = { mode: canvasMode.brushMode || 'mosaic', r: canvasMode.r || 0.07, amt: filterCfg.fx.brushAmt || 55, pts: [np] };
-        filterCfg.fx.brushStrokes.push(stroke);
-        drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true };
-      }
+      pushUndo(); const np = toNormPt(pt);
+      if (canvasMode.mode === 'filterBrush') { if (!Array.isArray(filterCfg.filterBrush)) filterCfg.filterBrush = []; const stroke = { erase: !!canvasMode.erase, r: canvasMode.r || 0.08, pts: [np] }; filterCfg.filterBrush.push(stroke); drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true }; }
+      else { if (!filterCfg.fx) filterCfg.fx = window.ProEffects.defaultFx(); if (!Array.isArray(filterCfg.fx.brushStrokes)) filterCfg.fx.brushStrokes = []; const stroke = { mode: canvasMode.brushMode || 'mosaic', r: canvasMode.r || 0.07, amt: filterCfg.fx.brushAmt || 55, pts: [np] }; filterCfg.fx.brushStrokes.push(stroke); drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true }; }
       rebuildFilteredCache(); requestDraw(); return;
     }
 
@@ -765,15 +633,10 @@ window.OverlayEditor = (function () {
       const cr = Object.assign({ x: 0, y: 0, w: 1, h: 1 }, geo.cropRect || {});
       const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
       let handle = '';
-      if (Math.hypot(pt.x - cx, pt.y - cy) <= 20) handle = 'nw';
-      else if (Math.hypot(pt.x - (cx + cw), pt.y - cy) <= 20) handle = 'ne';
-      else if (Math.hypot(pt.x - cx, pt.y - (cy + ch)) <= 20) handle = 'sw';
-      else if (Math.hypot(pt.x - (cx + cw), pt.y - (cy + ch)) <= 20) handle = 'se';
+      if (Math.hypot(pt.x - cx, pt.y - cy) <= 20) handle = 'nw'; else if (Math.hypot(pt.x - (cx + cw), pt.y - cy) <= 20) handle = 'ne';
+      else if (Math.hypot(pt.x - cx, pt.y - (cy + ch)) <= 20) handle = 'sw'; else if (Math.hypot(pt.x - (cx + cw), pt.y - (cy + ch)) <= 20) handle = 'se';
       else if (pt.x >= cx && pt.x <= cx + cw && pt.y >= cy && pt.y <= cy + ch) handle = 'move';
-      if (handle) {
-        pushUndo();
-        drag = { kind: 'crop', handle, pointerId: e.pointerId, startX: pt.x, startY: pt.y, orig: Object.assign({}, cr), moved: false };
-      }
+      if (handle) { pushUndo(); drag = { kind: 'crop', handle, pointerId: e.pointerId, startX: pt.x, startY: pt.y, orig: Object.assign({}, cr), moved: false }; }
       return;
     }
 
@@ -795,68 +658,32 @@ window.OverlayEditor = (function () {
       const idx = items.indexOf(hit); if (idx >= 0 && idx < items.length - 1) { items.splice(idx, 1); items.push(hit); }
       pushUndo(); drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: pt.x, startY: pt.y, origX: hit.x, origY: hit.y, moved: false };
       notifySelect(); requestDraw();
-    } else {
-      selectedId = null; drag = null; notifySelect(); requestDraw();
-    }
+    } else { selectedId = null; drag = null; notifySelect(); requestDraw(); }
   }
 
   function onPointerMove(e) {
     if (!drag || e.pointerId !== drag.pointerId) return; e.preventDefault();
     const pt = getLocalPt(e);
-
-    if (drag.kind === 'brush') {
-      const np = toNormPt(pt);
-      const last = drag.stroke.pts[drag.stroke.pts.length - 1];
-      if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.015) {
-        drag.stroke.pts.push(np);
-        rebuildFilteredCache(); requestDraw();
-      }
-      return;
-    }
-
+    if (drag.kind === 'brush') { const np = toNormPt(pt), last = drag.stroke.pts[drag.stroke.pts.length - 1]; if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.015) { drag.stroke.pts.push(np); rebuildFilteredCache(); requestDraw(); } return; }
     if (drag.kind === 'crop') {
-      drag.moved = true;
-      const dx = (pt.x - drag.startX) / Math.max(1, imgRect.w), dy = (pt.y - drag.startY) / Math.max(1, imgRect.h);
-      const o = drag.orig; let x = o.x, y = o.y, w = o.w, h = o.h;
+      drag.moved = true; const dx = (pt.x - drag.startX) / Math.max(1, imgRect.w), dy = (pt.y - drag.startY) / Math.max(1, imgRect.h), o = drag.orig; let x = o.x, y = o.y, w = o.w, h = o.h;
       if (drag.handle === 'move') { x = Math.max(0, Math.min(1 - w, o.x + dx)); y = Math.max(0, Math.min(1 - h, o.y + dy)); }
-      else {
-        let l = o.x, t = o.y, r = o.x + o.w, b = o.y + o.h;
-        if (drag.handle.includes('w')) l = Math.max(0, Math.min(r - 0.12, o.x + dx));
-        if (drag.handle.includes('e')) r = Math.min(1, Math.max(l + 0.12, o.x + o.w + dx));
-        if (drag.handle.includes('n')) t = Math.max(0, Math.min(b - 0.12, o.y + dy));
-        if (drag.handle.includes('s')) b = Math.min(1, Math.max(t + 0.12, o.y + o.h + dy));
-        x = l; y = t; w = r - l; h = b - t;
-      }
-      if (!filterCfg.geo) filterCfg.geo = window.ProEffects.defaultGeo();
-      filterCfg.geo.cropRect = { x, y, w, h };
-      requestDraw(); return;
+      else { let l = o.x, t = o.y, r = o.x + o.w, b = o.y + o.h; if (drag.handle.includes('w')) l = Math.max(0, Math.min(r - 0.12, o.x + dx)); if (drag.handle.includes('e')) r = Math.min(1, Math.max(l + 0.12, o.x + o.w + dx)); if (drag.handle.includes('n')) t = Math.max(0, Math.min(b - 0.12, o.y + dy)); if (drag.handle.includes('s')) b = Math.min(1, Math.max(t + 0.12, o.y + o.h + dy)); x = l; y = t; w = r - l; h = b - t; }
+      if (!filterCfg.geo) filterCfg.geo = window.ProEffects.defaultGeo(); filterCfg.geo.cropRect = { x, y, w, h }; requestDraw(); return;
     }
-
     const it = items.find((x) => x.id === drag.id); if (!it) return;
     if (drag.kind === 'move') {
       if (Math.abs(pt.x - drag.startX) > 2 || Math.abs(pt.y - drag.startY) > 2) drag.moved = true;
-      let nx = Math.max(0.03, Math.min(0.97, drag.origX + (pt.x - drag.startX) / Math.max(1, imgRect.w)));
-      let ny = Math.max(0.03, Math.min(0.97, drag.origY + (pt.y - drag.startY) / Math.max(1, imgRect.h)));
+      let nx = Math.max(0.03, Math.min(0.97, drag.origX + (pt.x - drag.startX) / Math.max(1, imgRect.w))), ny = Math.max(0.03, Math.min(0.97, drag.origY + (pt.y - drag.startY) / Math.max(1, imgRect.h)));
       const sl = []; if (Math.abs(nx - 0.5) <= SNAP_PX / Math.max(1, imgRect.w)) { nx = 0.5; sl.push('v'); } if (Math.abs(ny - 0.5) <= SNAP_PX / Math.max(1, imgRect.h)) { ny = 0.5; sl.push('h'); }
       snapLines = sl; const key = sl.join('|'); if (key && key !== lastSnapKey && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} } lastSnapKey = key;
       it.x = nx; it.y = ny; requestDraw();
     } else if (drag.kind === 'resize') {
-      drag.moved = true;
-      const mult = Math.max(10, Math.hypot(pt.x - drag.cx, pt.y - drag.cy)) / drag.startDist;
-      if (it.kind === 'text') {
-        const clamped = Math.max(0.025, Math.min(0.25, drag.startFontRatio * mult)), ratio = clamped / Math.max(0.01, drag.startFontRatio);
-        it.fontRatio = clamped;
-        if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.025, Math.min(0.25, (r.sizeRatio || drag.startFontRatio) * ratio)) }));
-      } else if (it.kind === 'emoji') {
-        it.sizeRatio = Math.max(0.08, Math.min(0.65, drag.startSize * mult));
-      } else if (it.kind === 'stickerImg') {
-        it.w = Math.max(0.08, Math.min(0.92, drag.startW * mult));
-        it.h = Math.max(0.08, Math.min(0.92, drag.startH * mult));
-      } else {
-        const loc = toItemLocal(pt, it);
-        it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w)));
-        it.h = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow') ? Math.max(0.06, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h)));
-      }
+      drag.moved = true; const mult = Math.max(10, Math.hypot(pt.x - drag.cx, pt.y - drag.cy)) / drag.startDist;
+      if (it.kind === 'text') { const clamped = Math.max(0.025, Math.min(0.25, drag.startFontRatio * mult)), ratio = clamped / Math.max(0.01, drag.startFontRatio); it.fontRatio = clamped; if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.025, Math.min(0.25, (r.sizeRatio || drag.startFontRatio) * ratio)) })); }
+      else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, drag.startSize * mult)); }
+      else if (it.kind === 'stickerImg') { it.w = Math.max(0.08, Math.min(0.92, drag.startW * mult)); it.h = Math.max(0.08, Math.min(0.92, drag.startH * mult)); }
+      else { const loc = toItemLocal(pt, it); it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow') ? Math.max(0.06, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
       notifySelect(); requestDraw();
     } else if (drag.kind === 'rotate') {
       drag.moved = true; let deg = drag.startRot + ((Math.atan2(pt.y - drag.cy, pt.x - drag.cx) - drag.startAng) * 180) / Math.PI;
@@ -864,14 +691,9 @@ window.OverlayEditor = (function () {
       const snaps = [-180, -90, 0, 90, 180]; for (let i = 0; i < snaps.length; i++) if (Math.abs(deg - snaps[i]) <= 3.5) { deg = snaps[i] === -180 ? 180 : snaps[i]; break; }
       it.rot = Math.round(deg * 10) / 10; requestDraw();
     } else if (drag.kind === 'bend') {
-      drag.moved = true;
-      const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(pt, it), hw = box.w * 0.5;
-      const clX = Math.max(-hw * 0.82, Math.min(hw * 0.82, loc.lx));
-      let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
-      if (Math.abs(clY) <= 5) clY = 0;
-      it.bendX = Math.round((clX / Math.max(1, box.w)) * 1000) / 1000;
-      it.bendY = Math.round((clY / Math.max(1, box.w)) * 1000) / 1000;
-      requestDraw();
+      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(pt, it), hw = box.w * 0.5;
+      const clX = Math.max(-hw * 0.82, Math.min(hw * 0.82, loc.lx)); let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
+      if (Math.abs(clY) <= 5) clY = 0; it.bendX = Math.round((clX / Math.max(1, box.w)) * 1000) / 1000; it.bendY = Math.round((clY / Math.max(1, box.w)) * 1000) / 1000; requestDraw();
     }
   }
 
@@ -884,30 +706,25 @@ window.OverlayEditor = (function () {
 
   function init(stageNode, opts) {
     destroy(); if (!stageNode) return; stageEl = stageNode;
-    onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect;
-    onInlineEditCb = opts && opts.onInlineEdit;
+    onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect; onInlineEditCb = opts && opts.onInlineEdit;
     canvas = document.createElement('canvas'); canvas.className = 'ov-canvas'; ctx = canvas.getContext('2d');
     stageEl.insertBefore(canvas, stageEl.firstChild);
-    canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
-    canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: false }); canvas.addEventListener('pointermove', onPointerMove, { passive: false });
     canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp);
-    canvas.addEventListener('touchstart', blockPinchCollision, { passive: false });
-    canvas.addEventListener('gesturestart', blockPinchCollision, { passive: false });
-    canvas.addEventListener('gesturechange', blockPinchCollision, { passive: false });
+    canvas.addEventListener('touchstart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturestart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturechange', blockPinchCollision, { passive: false });
     if (typeof ResizeObserver !== 'undefined') { resizeObs = new ResizeObserver(() => resizeStage()); resizeObs.observe(stageEl); }
-    ready = true; resizeStage();
+    ready = true; resizeStage(); syncBlinkTimer();
   }
 
   function setBaseCanvas(srcCanvas) {
     if (baseCanvas) { baseCanvas.width = 0; baseCanvas.height = 0; baseCanvas = null; }
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
-    if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; requestDraw(); return; }
+    if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); requestDraw(); return; }
     const sc = Math.min(1, 640 / Math.max(srcCanvas.width, srcCanvas.height));
     baseW = Math.max(32, Math.round(srcCanvas.width * sc)); baseH = Math.max(32, Math.round(srcCanvas.height * sc));
     baseCanvas = document.createElement('canvas'); baseCanvas.width = baseW; baseCanvas.height = baseH;
-    const bctx = baseCanvas.getContext('2d'); bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
-    bctx.drawImage(srcCanvas, 0, 0, baseW, baseH);
-    rebuildFilteredCache(); fitStageToImage(); computeImgRect(); requestDraw();
+    const bctx = baseCanvas.getContext('2d'); bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high'; bctx.drawImage(srcCanvas, 0, 0, baseW, baseH);
+    rebuildFilteredCache(); fitStageToImage(); computeImgRect(); syncBlinkTimer(); requestDraw();
   }
 
   function loadState(list, border, filter) {
@@ -915,43 +732,23 @@ window.OverlayEditor = (function () {
     compareOrig = false; selectedId = null; editingId = null; undoStack = []; redoStack = [];
     items.forEach((it) => { if (it.kind === 'stickerImg' && it.imgUrl && !stickerImgCache.has(it.imgUrl)) loadStickerImage(it.imgUrl); });
     if (filterCfg.fx && filterCfg.fx.doubleExpUrl) setDoubleExpUrl(filterCfg.fx.doubleExpUrl);
-    rebuildFilteredCache(); notifySelect(); requestDraw();
+    rebuildFilteredCache(); syncBlinkTimer(); notifySelect(); requestDraw();
   }
 
-  function setCanvasMode(m) {
-    const prev = canvasMode.mode;
-    canvasMode = Object.assign({ mode: 'normal' }, m || {});
-    if (prev === 'crop' || canvasMode.mode === 'crop') rebuildFilteredCache();
-    requestDraw();
-  }
-
-  function setDoubleExpUrl(url) {
-    if (!url) { doubleExpImg = null; return; }
-    const im = new Image();
-    im.onload = () => { doubleExpImg = im; rebuildFilteredCache(); requestDraw(); notifyChange(true); };
-    im.src = url;
-  }
-
-  function loadStickerImage(url) {
-    if (!url) return;
-    const im = new Image();
-    im.onload = () => { stickerImgCache.set(url, im); requestDraw(); notifyChange(true); };
-    im.src = url;
-  }
+  function setCanvasMode(m) { const prev = canvasMode.mode; canvasMode = Object.assign({ mode: 'normal' }, m || {}); if (prev === 'crop' || canvasMode.mode === 'crop') rebuildFilteredCache(); requestDraw(); }
+  function setDoubleExpUrl(url) { if (!url) { doubleExpImg = null; return; } const im = new Image(); im.onload = () => { doubleExpImg = im; rebuildFilteredCache(); requestDraw(); notifyChange(true); }; im.src = url; }
+  function loadStickerImage(url) { if (!url) return; const im = new Image(); im.onload = () => { stickerImgCache.set(url, im); requestDraw(); notifyChange(true); }; im.src = url; }
 
   function addShape(shapeType, style) {
     if (!baseCanvas) return null; compareOrig = false; pushUndo();
     const isLine = (shapeType === 'line' || shapeType === 'arrow' || shapeType === 'dblArrow' || shapeType === 'tape' || shapeType === 'tapeDot' || shapeType === 'laceStrip');
     const isSq = (shapeType === 'button4' || shapeType === 'button2' || shapeType === 'pin' || shapeType === 'clip');
     const item = {
-      id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5,
+      id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5,
       w: isLine ? 0.44 : (isSq ? 0.18 : 0.34), h: isLine ? 0.12 : (isSq ? 0.18 : 0.26), rot: 0,
       tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0,
-      color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3,
-      fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100,
-      innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif",
-      textBold: style && style.bold !== undefined ? !!style.bold : true, textBgStyle: 'none', textSizeRatio: 0.08
+      color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100,
+      innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : true, textBgStyle: 'none', textSizeRatio: 0.08
     };
     items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
   }
@@ -970,11 +767,7 @@ window.OverlayEditor = (function () {
 
   function preloadRunFonts(runs) {
     if (!Array.isArray(runs)) return;
-    runs.forEach((r) => {
-      if (window.ProStudio && window.ProStudio.loadFontLazy) {
-        window.ProStudio.loadFontLazy(r.fontFamily).then(() => { requestDraw(); notifyChange(true); }).catch(() => {});
-      }
-    });
+    runs.forEach((r) => { if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(r.fontFamily).then(() => { requestDraw(); notifyChange(true); }).catch(() => {}); });
   }
 
   function addText(textOrRuns, style) {
@@ -984,8 +777,32 @@ window.OverlayEditor = (function () {
     const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : true, sizeRatio: baseRatio }];
     const plain = runs.map((r) => r.text).join(''); if (!plain.trim()) return null;
     pushUndo();
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: 0.5, y: 0.5, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : true, bgStyle: (style && style.bgStyle) || 'stroke', align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: 0, opacity: Number(style && style.opacity) || 100 };
+    const item = {
+      id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs,
+      x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5,
+      fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : true,
+      bgStyle: (style && style.bgStyle) || 'stroke', align: (style && style.align) || 'center',
+      shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff',
+      rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100,
+      isAutoNum: !!(style && style.isAutoNum)
+    };
     items.push(item); selectedId = item.id; preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
+  }
+
+  /* v2.5.0: 자동 번호 개체 조회 / 생성·업데이트 */
+  function getAutoNumItem() {
+    const it = items.find((x) => x.kind === 'text' && x.isAutoNum);
+    return it ? cloneItems([it])[0] : null;
+  }
+  function upsertAutoNum(text, style) {
+    const existing = items.find((x) => x.kind === 'text' && x.isAutoNum);
+    if (existing) {
+      compareOrig = false; pushUndo();
+      existing.text = String(text);
+      existing.runs = [{ text: String(text), fontFamily: existing.fontFamily || "'Noto Sans KR', sans-serif", color: existing.color || '#ffffff', bold: !!existing.bold, sizeRatio: existing.fontRatio || 0.12 }];
+      selectedId = existing.id; notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0];
+    }
+    return addText(String(text), Object.assign({ x: 0.14, y: 0.12, fontSize: 24, bgStyle: 'pill', bold: true, isAutoNum: true }, style || {}));
   }
 
   function updateItem(id, patch, recordUndo) {
@@ -1009,37 +826,26 @@ window.OverlayEditor = (function () {
 
   function scaleItem(id, mult) {
     const it = items.find((x) => x.id === (id || selectedId)); if (!it || !(mult > 0)) return null;
-    if (it.kind === 'text') {
-      const nextR = Math.max(0.025, Math.min(0.25, (it.fontRatio || 0.10) * mult)), realM = nextR / Math.max(0.01, it.fontRatio || 0.10);
-      it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * realM)); });
-    } else if (it.kind === 'emoji') {
-      it.sizeRatio = Math.max(0.08, Math.min(0.65, (it.sizeRatio || 0.22) * mult));
-    } else {
-      it.w = Math.max(0.08, Math.min(0.95, (it.w || 0.3) * mult)); it.h = Math.max(0.08, Math.min(0.95, (it.h || 0.24) * mult));
-      it.textSizeRatio = Math.max(0.025, Math.min(0.25, (it.textSizeRatio || 0.08) * mult));
-      if (Array.isArray(it.innerRuns)) it.innerRuns.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || 0.08) * mult)); });
-    }
+    if (it.kind === 'text') { const nextR = Math.max(0.025, Math.min(0.25, (it.fontRatio || 0.10) * mult)), realM = nextR / Math.max(0.01, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * realM)); }); }
+    else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, (it.sizeRatio || 0.22) * mult)); }
+    else { it.w = Math.max(0.08, Math.min(0.95, (it.w || 0.3) * mult)); it.h = Math.max(0.08, Math.min(0.95, (it.h || 0.24) * mult)); it.textSizeRatio = Math.max(0.025, Math.min(0.25, (it.textSizeRatio || 0.08) * mult)); if (Array.isArray(it.innerRuns)) it.innerRuns.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || 0.08) * mult)); }); }
     requestDraw(); notifyChange(true); return getItemScreenBox(it.id);
   }
 
   function duplicateSelected() {
     const it = items.find((x) => x.id === selectedId); if (!it) return null;
     compareOrig = false; pushUndo();
-    const copy = cloneItems([it])[0];
-    copy.id = 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const copy = cloneItems([it])[0]; copy.id = 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000); copy.isAutoNum = false;
     copy.x = Math.min(0.9, (copy.x || 0.5) + 0.05); copy.y = Math.min(0.9, (copy.y || 0.5) + 0.05);
     items.push(copy); selectedId = copy.id; notifySelect(); notifyChange(true); requestDraw(); return copy;
   }
-
   function reorderSelected(dir) {
     const idx = items.findIndex((x) => x.id === selectedId); if (idx < 0) return false;
-    const next = Math.max(0, Math.min(items.length - 1, idx + (dir > 0 ? 1 : -1)));
-    if (next === idx) return false;
-    pushUndo(); const [moved] = items.splice(idx, 1); items.splice(next, 0, moved);
-    notifyChange(true); requestDraw(); return true;
+    const next = Math.max(0, Math.min(items.length - 1, idx + (dir > 0 ? 1 : -1))); if (next === idx) return false;
+    pushUndo(); const [moved] = items.splice(idx, 1); items.splice(next, 0, moved); notifyChange(true); requestDraw(); return true;
   }
 
-  function setBorder(patch, recordUndo) { if (!patch) return; compareOrig = false; if (recordUndo) pushUndo(); frameBorder = Object.assign(cloneBorder(frameBorder), patch); requestDraw(); notifyChange(true); }
+  function setBorder(patch, recordUndo) { if (!patch) return; compareOrig = false; if (recordUndo) pushUndo(); frameBorder = Object.assign(cloneBorder(frameBorder), patch); syncBlinkTimer(); requestDraw(); notifyChange(true); }
   function setFilter(patch, recordUndo) {
     if (!patch) return; compareOrig = false; if (recordUndo) pushUndo();
     const next = cloneFilter(filterCfg);
@@ -1049,40 +855,31 @@ window.OverlayEditor = (function () {
       else if (k === 'fx' && patch.fx) next.fx = Object.assign(next.fx || {}, patch.fx);
       else next[k] = patch[k];
     });
-    filterCfg = next;
-    rebuildFilteredCache(); requestDraw(); notifyChange(true);
+    filterCfg = next; rebuildFilteredCache(); requestDraw(); notifyChange(true);
   }
-  function setCompareOrig(on) { compareOrig = !!on; computeImgRect(); requestDraw(); return compareOrig; }
-
-  function deleteSelected() {
-    const idx = items.findIndex((x) => x.id === selectedId); if (idx < 0) return false;
-    compareOrig = false; pushUndo(); items.splice(idx, 1); selectedId = null; editingId = null; notifySelect(); notifyChange(true); requestDraw(); return true;
-  }
-
+  function setCompareOrig(on) { compareOrig = !!on; syncBlinkTimer(); computeImgRect(); requestDraw(); return compareOrig; }
+  function deleteSelected() { const idx = items.findIndex((x) => x.id === selectedId); if (idx < 0) return false; compareOrig = false; pushUndo(); items.splice(idx, 1); selectedId = null; editingId = null; notifySelect(); notifyChange(true); requestDraw(); return true; }
   function clearAll() {
     const hasBd = window.ProEffects ? window.ProEffects.hasBorderActive(frameBorder) : (frameBorder && frameBorder.style !== 'none');
     if (!items.length && !hasBd && !hasAnyFilterOrGeo(filterCfg)) return false;
     compareOrig = false; pushUndo(); items = []; frameBorder = defBorder(); filterCfg = defFilter();
-    selectedId = null; editingId = null; rebuildFilteredCache(); notifySelect(); notifyChange(true); requestDraw(); return true;
+    selectedId = null; editingId = null; rebuildFilteredCache(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
   }
-
   function undo() {
     if (!undoStack.length) return false;
     redoStack.push(snapshotState()); if (redoStack.length > 25) redoStack.shift();
     const prev = undoStack.pop(); items = cloneItems(prev.items); frameBorder = cloneBorder(prev.border); filterCfg = cloneFilter(prev.filter);
     compareOrig = false; if (!items.some((x) => x.id === selectedId)) selectedId = null; editingId = null;
-    rebuildFilteredCache(); notifySelect(); notifyChange(true); requestDraw(); return true;
+    rebuildFilteredCache(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
   }
-
   function redo() {
     if (!redoStack.length) return false;
     undoStack.push(snapshotState()); if (undoStack.length > 25) undoStack.shift();
     const next = redoStack.pop(); items = cloneItems(next.items); frameBorder = cloneBorder(next.border); filterCfg = cloneFilter(next.filter);
     compareOrig = false; if (!items.some((x) => x.id === selectedId)) selectedId = null; editingId = null;
-    rebuildFilteredCache(); notifySelect(); notifyChange(true); requestDraw(); return true;
+    rebuildFilteredCache(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
   }
 
-  /* 05 최종 출력 합성: 7단계 비파괴 파이프라인 (3D구부림·찢김은 테두리/문자 전체 합성 후 적용!) */
   function compositeToCanvas(targetCanvas, overlayList, borderOpt, filterOpt, isPng) {
     if (!targetCanvas) return targetCanvas;
     const fOpt = cloneFilter(filterOpt), bOpt = cloneBorder(borderOpt);
@@ -1094,11 +891,7 @@ window.OverlayEditor = (function () {
 
     if (hasGeo) {
       const geoC = window.ProEffects.applyGeometry(targetCanvas, fOpt.geo, !isPng);
-      if (geoC && geoC !== targetCanvas) {
-        targetCanvas.width = geoC.width; targetCanvas.height = geoC.height;
-        targetCanvas.getContext('2d').drawImage(geoC, 0, 0);
-        geoC.width = 0; geoC.height = 0;
-      }
+      if (geoC && geoC !== targetCanvas) { targetCanvas.width = geoC.width; targetCanvas.height = geoC.height; targetCanvas.getContext('2d').drawImage(geoC, 0, 0); geoC.width = 0; geoC.height = 0; }
     }
 
     const tctx = targetCanvas.getContext('2d'); if (!tctx) return targetCanvas;
@@ -1107,32 +900,41 @@ window.OverlayEditor = (function () {
     if (window.ProFilters) window.ProFilters.applyAll(targetCanvas, fOpt);
     if (window.ProEffects) window.ProEffects.applyEffects(targetCanvas, fOpt, !!isPng, doubleExpImg);
 
-    let snapForMask = null;
+    let snapForBorder = null, snapForMask = null;
     try {
+      if (hasBorder && window.ProEffects && window.ProEffects.renderPhotoWithBorder) {
+        snapForBorder = document.createElement('canvas'); snapForBorder.width = w; snapForBorder.height = h;
+        snapForBorder.getContext('2d').drawImage(targetCanvas, 0, 0, w, h);
+        tctx.clearRect(0, 0, w, h);
+        window.ProEffects.renderPhotoWithBorder(tctx, snapForBorder, bOpt, 0, 0, w, h, { isPng: !!isPng });
+      }
       if (hasItems && overlayList.some((it) => isClosedShape(it) && (it.maskAmt || 0) > 0)) {
         snapForMask = document.createElement('canvas'); snapForMask.width = w; snapForMask.height = h;
         snapForMask.getContext('2d').drawImage(targetCanvas, 0, 0, w, h);
       }
-      if (hasItems || hasBorder) {
+      if (hasItems) {
         tctx.save(); tctx.beginPath(); tctx.rect(0, 0, w, h); tctx.clip();
-        if (hasBorder) renderFrameBorder(tctx, bOpt, 0, 0, w, h);
-        if (hasItems) for (let i = 0; i < overlayList.length; i++) renderItemToCtx(tctx, overlayList[i], 0, 0, w, h, false, snapForMask);
+        for (let i = 0; i < overlayList.length; i++) renderItemToCtx(tctx, overlayList[i], 0, 0, w, h, false, snapForMask);
         tctx.restore();
       }
-      /* v2.4.0: 테두리·날짜스탬프·도형·문자·스티커 전체가 적용된 완성본 위에 3D구부림·찢김 실행 */
       if (window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(fOpt)) {
         window.ProEffects.applyPostDecor(targetCanvas, fOpt, !!isPng);
       }
-      const radVal = Number(bOpt.radius) || (bOpt.style === 'round' ? (Number(bOpt.width) || 16) : 0);
-      if (radVal > 0 && window.ProEffects) window.ProEffects.applyRoundClipToCanvas(targetCanvas, radVal, !!isPng);
+      const skipOuterRound = bOpt.style === 'shadowCard' || (bOpt.style === 'round' && bOpt.roundShape === 'circle');
+      const radVal = skipOuterRound ? 0 : (Number(bOpt.radius) || (bOpt.style === 'round' ? 18 : 0));
+      if (radVal > 0 && window.ProEffects) {
+        const bgCol = (bOpt.style === 'round' && bOpt.roundBgMode === 'color') ? (bOpt.bgColor || '#ffffff') : '';
+        window.ProEffects.applyRoundClipToCanvas(targetCanvas, radVal, !!isPng && !bgCol, bgCol);
+      }
     } finally {
+      if (snapForBorder) { snapForBorder.width = 0; snapForBorder.height = 0; }
       if (snapForMask) { snapForMask.width = 0; snapForMask.height = 0; }
     }
     return targetCanvas;
   }
 
   function destroy() {
-    ready = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    ready = false; stopBlinkTimer(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (resizeObs) { try { resizeObs.disconnect(); } catch (_) {} resizeObs = null; }
     if (canvas) {
       canvas.removeEventListener('pointerdown', onPointerDown); canvas.removeEventListener('pointermove', onPointerMove);
@@ -1149,13 +951,11 @@ window.OverlayEditor = (function () {
 
   return {
     init, destroy, forceResize: resizeStage, setBaseCanvas, loadState, setCanvasMode, setDoubleExpUrl,
-    getRawBaseCanvas: () => baseCanvas,
-    getDisplayBaseCanvas: () => filteredCanvas || baseCanvas,
+    getRawBaseCanvas: () => baseCanvas, getDisplayBaseCanvas: () => filteredCanvas || baseCanvas,
     getItems: () => cloneItems(items), getBorder: () => cloneBorder(frameBorder), setBorder,
-    getFilter: () => cloneFilter(filterCfg), setFilter,
-    setCompareOrig, getCompareOrig: () => compareOrig,
+    getFilter: () => cloneFilter(filterCfg), setFilter, setCompareOrig, getCompareOrig: () => compareOrig,
     getSelected: () => { const s = items.find((x) => x.id === selectedId); return s ? cloneItems([s])[0] : null; },
-    getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
+    getAutoNumItem, upsertAutoNum, getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
     isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
     addShape, addEmoji, addPhotoSticker, addText,
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,

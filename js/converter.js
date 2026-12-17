@@ -108,7 +108,6 @@ window.ImageConverter = (function () {
     };
   }
 
-  /* v2.4.0: 원본 지정(portrait_orig) 16.77MP 상한 동기화 + 순차 저장 현실 메모리 모델 */
   function calcMobileLimits(dims, opts, photos) {
     const dev = detectDeviceProfile();
     const w = Math.max(1, Number(dims && dims.w) || 800);
@@ -137,7 +136,6 @@ window.ImageConverter = (function () {
       else if (fmt === 'gif') specMax = gifMode !== 'single' ? gifAnimMax : Math.min(dev.isDesktop ? 100 : 40, dev.maxPhotosAbs);
       else specMax = dev.maxPhotosAbs;
     } else {
-      /* 스마트폰: 출력 시 1장씩 순차 디코드·즉시 해제하므로 상주 메모리 기준 산정 */
       const effMp = Math.min(mp, 4.0);
       if (fmt === 'jpg') {
         const kbFactor = maxKb > 0 ? Math.min(effMp * 0.45, (maxKb / 1024) * 1.4) : effMp * 0.45;
@@ -219,9 +217,7 @@ window.ImageConverter = (function () {
       const tb = await canvasToBlob(tc, 'image/jpeg', 0.78);
       tc.width = 0; tc.height = 0;
       return tb ? URL.createObjectURL(tb) : '';
-    } catch (_) {
-      return '';
-    }
+    } catch (_) { return ''; }
   }
 
   async function loadSafeImage(file) {
@@ -322,9 +318,7 @@ window.ImageConverter = (function () {
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
       }
       return out;
-    } finally {
-      if (tempUrl) URL.revokeObjectURL(tempUrl);
-    }
+    } finally { if (tempUrl) URL.revokeObjectURL(tempUrl); }
   }
 
   async function toRasterBlob(canvas, fmt, dpi, maxKb, qualityOpt) {
@@ -375,11 +369,9 @@ window.ImageConverter = (function () {
       const dataUrls = [];
       let baseW = 0, baseH = 0;
       for (let i = 0; i < count; i++) {
-        const c = await getCanvasAt(i);
-        if (!c) continue;
+        const c = await getCanvasAt(i); if (!c) continue;
         if (!baseW) { baseW = c.width; baseH = c.height; }
-        dataUrls.push(c.toDataURL('image/jpeg', 0.92));
-        c.width = 0; c.height = 0;
+        dataUrls.push(c.toDataURL('image/jpeg', 0.92)); c.width = 0; c.height = 0;
       }
       if (!dataUrls.length) return null;
       const itemW = mmW || Math.min(80, (baseW / dpi) * 25.4), itemH = mmH || Math.min(100, (baseH / dpi) * 25.4);
@@ -396,11 +388,9 @@ window.ImageConverter = (function () {
     }
     let doc = null;
     for (let i = 0; i < count; i++) {
-      const c = await getCanvasAt(i);
-      if (!c) continue;
+      const c = await getCanvasAt(i); if (!c) continue;
       const pw = Math.max(10, (c.width / dpi) * 25.4), ph = Math.max(10, (c.height / dpi) * 25.4), o = pw > ph ? 'landscape' : 'portrait';
-      const url = c.toDataURL('image/jpeg', 0.92);
-      c.width = 0; c.height = 0;
+      const url = c.toDataURL('image/jpeg', 0.92); c.width = 0; c.height = 0;
       if (!doc) doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); else doc.addPage([pw, ph], o);
       doc.addImage(url, 'JPEG', 0, 0, pw, ph);
     }
@@ -411,11 +401,7 @@ window.ImageConverter = (function () {
     const w = canvases[0].width, h = canvases[0].height;
     return window.SimpleGifEncoder.encode(canvases.map((c) => c.getContext('2d').getImageData(0, 0, w, h)), w, h, delayMs);
   }
-
-  function toGifBlobFromFrames(frames, w, h, delayMs) {
-    return window.SimpleGifEncoder.encode(frames, w, h, delayMs);
-  }
-
+  function toGifBlobFromFrames(frames, w, h, delayMs) { return window.SimpleGifEncoder.encode(frames, w, h, delayMs); }
   async function toZipBlob(fileList) {
     const entries = {};
     for (let i = 0; i < fileList.length; i++) entries[fileList[i].name] = new Uint8Array(await fileList[i].blob.arrayBuffer());
@@ -423,18 +409,7 @@ window.ImageConverter = (function () {
   }
 
   return {
-    MOBILE_LIMITS,
-    detectDeviceProfile,
-    calcMobileLimits,
-    loadSafeImage,
-    loadLazyMeta,
-    ensurePhotoDecoded,
-    renderPhotoCanvas,
-    toRasterBlob,
-    toPdfBlob,
-    toPdfBlobSequential,
-    toGifBlob,
-    toGifBlobFromFrames,
-    toZipBlob
+    MOBILE_LIMITS, detectDeviceProfile, calcMobileLimits, loadSafeImage, loadLazyMeta, ensurePhotoDecoded,
+    renderPhotoCanvas, toRasterBlob, toPdfBlob, toPdfBlobSequential, toGifBlob, toGifBlobFromFrames, toZipBlob
   };
 })();

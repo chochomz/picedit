@@ -1,12 +1,12 @@
-
 (function () {
-  window.__PICBOX_VER = '2.4.0';
+  window.__PICBOX_VER = '2.5.0';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
 
+  /* v2.5.0: 기본 규격 'daily' (일상 고화질 1080px) */
   const state = {
-    mode: 'portrait', presetId: 'portrait_orig', fmt: 'jpg', dpi: 300, maxKb: 0,
+    mode: 'portrait', presetId: 'daily', fmt: 'jpg', dpi: 300, maxKb: 0,
     pdfMode: 'fit', gifMode: 'single', swapped: false, userDimsDirty: false,
     adjMode: 'zoom', curZoom: 1, curRot: 0, maxPhotos: 30, dimBlocked: false, overCount: false,
     photos: [], activeIdx: -1, editIdx: -1, pvViewIdx: -1, openAcc: null, inlineEditId: null,
@@ -15,7 +15,7 @@
     ovStyle: {
       tab: 'shape', color: '#ef4444', strokeWidth: 3, fill: false,
       fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: true,
-      bgStyle: 'stroke', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 6, maskMode: 'mosaic', maskAmt: 0
+      bgStyle: 'stroke', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 12, maskMode: 'mosaic', maskAmt: 0
     }
   };
 
@@ -31,7 +31,7 @@
   let customLockRatio = 413 / 531, syncingCustom = false, syncingOvUI = false, openDd = null, isComposing = false, savedRichRange = null;
   let inlineAnchor = null;
 
-  const getPresets = () => (Array.isArray(window.AppPresets) && window.AppPresets.length ? window.AppPresets : [{ id: 'passport', name: '여권/운전/민증', cm: '3.5×4.5', w: 413, h: 531, mmW: 35, mmH: 45, isId: true, mode: 'id' }]);
+  const getPresets = () => (Array.isArray(window.AppPresets) && window.AppPresets.length ? window.AppPresets : [{ id: 'daily', name: '일상 고화질', cm: '1080px', w: 1080, h: 0, mmW: 0, mmH: 0, isId: false, mode: 'all' }]);
   const getPreset = () => { const list = getPresets(); return list.find((p) => p.id === state.presetId) || list[0]; };
   const clampDim = (v) => Math.max(50, Math.min(9999, Math.round(v)));
   const isDimOverLimit = (w, h, allowOrigCap) => {
@@ -52,9 +52,7 @@
   const formatFileBytes = (bytes) => (!(bytes > 0) ? '0KB' : (bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(bytes / 1024)) + 'KB'));
   const isSameOpts = (a, b) => a && b && a.fmt === b.fmt && a.dpi === b.dpi && a.maxKb === b.maxKb && a.pdfMode === b.pdfMode && a.gifMode === b.gifMode;
 
-  function blurActiveBeforeSave() {
-    try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
-  }
+  function blurActiveBeforeSave() { try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {} }
 
   const getEditPhoto = () => (state.editIdx >= 0 && state.photos[state.editIdx] ? state.photos[state.editIdx] : null);
   const isPhotoWorked = (ph) => !!(ph && (ph.edited03 || ph.edited04));
@@ -65,11 +63,7 @@
   const getTabPhotoIndices = () => (state.pvTab === 'batch' ? getBatchIndices() : getWorkedIndices());
   const getTabSelectedIndices = () => {
     const ids = getTabPhotoIndices(), out = [];
-    for (let i = 0; i < ids.length; i++) {
-      const ph = state.photos[ids[i]];
-      if (!ph) continue;
-      if (state.pvTab === 'batch' ? ph.batchSelected !== false : ph.selected !== false) out.push(ids[i]);
-    }
+    for (let i = 0; i < ids.length; i++) { const ph = state.photos[ids[i]]; if (!ph) continue; if (state.pvTab === 'batch' ? ph.batchSelected !== false : ph.selected !== false) out.push(ids[i]); }
     return out;
   };
   const getWorkBadgeText = (ph) => (!ph ? '' : (ph.edited03 && ph.edited04 ? '03+04' : (ph.edited03 ? '03' : (ph.edited04 ? '04' : (ph.batchReady ? '01규격' : '')))));
@@ -91,34 +85,28 @@
   function markEdited03(ph) {
     if (!ph) return;
     const changed = !ph.edited03;
-    ph.edited03 = true; ph.pvBytes = 0;
-    syncWorkedSelection(ph);
+    ph.edited03 = true; ph.pvBytes = 0; syncWorkedSelection(ph);
     if (changed) { renderEditorNavBars(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); }
     else renderEditorNavBars();
   }
 
   function syncEditorEmptyMessages() {
     const hasEdit = !!getEditPhoto();
-    const msg = state.photos.length === 0
-      ? '02번 [사진선택/불러오기]에서\n사진을 불러온 뒤 [선택적용]을 눌러주세요'
-      : '02번에서 작업할 사진을 선택(✓)한 뒤\n[선택적용] 또는 [모두적용]을 눌러주세요';
+    const msg = state.photos.length === 0 ? '02번 [사진선택/불러오기]에서\n사진을 불러온 뒤 [선택적용]을 눌러주세요' : '02번에서 작업할 사진을 선택(✓)한 뒤\n[선택적용] 또는 [모두적용]을 눌러주세요';
     const cEmp = $('cropEmpty'), oEmp = $('ovEmpty');
     if (cEmp) { cEmp.textContent = msg; cEmp.classList.toggle('hidden', hasEdit); }
     if (oEmp) { oEmp.textContent = msg; oEmp.classList.toggle('hidden', hasEdit); }
   }
 
   function renderEditorNavBars() {
-    const appIds = getAppliedIndices();
-    const hasApp = appIds.length > 0 && state.editIdx >= 0 && !!state.photos[state.editIdx];
-    const pos = hasApp ? appIds.indexOf(state.editIdx) : -1;
-    const ph = hasApp ? state.photos[state.editIdx] : null;
+    const appIds = getAppliedIndices(), hasApp = appIds.length > 0 && state.editIdx >= 0 && !!state.photos[state.editIdx];
+    const pos = hasApp ? appIds.indexOf(state.editIdx) : -1, ph = hasApp ? state.photos[state.editIdx] : null;
     const specPid = (ph && ph.presetSpec && ph.presetSpec.presetId) ? ph.presetSpec.presetId : state.presetId;
     const specLbl = FRAME_LABELS[specPid] || (getPresets().find((x) => x.id === specPid) || getPreset()).name;
     const infoTxt = hasApp ? `적용 ${pos + 1}/${appIds.length} · #${state.editIdx + 1}번(${specLbl})` : '적용 0/0';
     const tagTxt = !ph ? '미작업' : (ph.edited03 && ph.edited04 ? '03+04 완료' : (ph.edited03 ? '03 조정됨' : (ph.edited04 ? '04 꾸밈' : '미작업')));
     const worked = isPhotoWorked(ph);
-    [['cropNavBar', 'cropNavInfo', 'cropNavTag', 'btnCropPrev', 'btnCropNext'],
-     ['ovNavBar', 'ovNavInfo', 'ovNavTag', 'btnOvPrev', 'btnOvNext']].forEach(([barId, infoId, tagId, prevId, nextId]) => {
+    [['cropNavBar', 'cropNavInfo', 'cropNavTag', 'btnCropPrev', 'btnCropNext'], ['ovNavBar', 'ovNavInfo', 'ovNavTag', 'btnOvPrev', 'btnOvNext']].forEach(([barId, infoId, tagId, prevId, nextId]) => {
       if ($(barId)) $(barId).classList.toggle('hidden', !hasApp);
       if ($(infoId)) $(infoId).textContent = infoTxt;
       if ($(tagId)) { $(tagId).textContent = tagTxt; $(tagId).classList.toggle('worked', worked); }
@@ -129,42 +117,16 @@
 
   function stepAppliedPhoto(dir) {
     if (!isUnlocked()) return;
-    const appIds = getAppliedIndices();
-    if (appIds.length <= 1) return;
-    const curPos = appIds.indexOf(state.editIdx);
-    const nextPos = ((curPos < 0 ? 0 : curPos) + dir + appIds.length) % appIds.length;
+    const appIds = getAppliedIndices(); if (appIds.length <= 1) return;
+    const curPos = appIds.indexOf(state.editIdx), nextPos = ((curPos < 0 ? 0 : curPos) + dir + appIds.length) % appIds.length;
     loadToEditors(appIds[nextPos]);
   }
 
-  const DD_MAP = {
-    preset: { btn: 'presetTrigger', panel: 'presetPanel' },
-    fmt: { btn: 'btnDdFmt', panel: 'panelFmt' },
-    dpi: { btn: 'btnDdDpi', panel: 'panelDpi' },
-    kb: { btn: 'btnDdKb', panel: 'panelKb' }
-  };
+  const DD_MAP = { preset: { btn: 'presetTrigger', panel: 'presetPanel' }, fmt: { btn: 'btnDdFmt', panel: 'panelFmt' }, dpi: { btn: 'btnDdDpi', panel: 'panelDpi' }, kb: { btn: 'btnDdKb', panel: 'panelKb' } };
 
-  function closeAllDropdowns() {
-    openDd = null;
-    Object.keys(DD_MAP).forEach((k) => {
-      const b = $(DD_MAP[k].btn), p = $(DD_MAP[k].panel);
-      if (b) { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }
-      if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
-    });
-  }
-  function toggleDropdown(key) {
-    if (!isUnlocked()) return;
-    const willOpen = openDd !== key; closeAllDropdowns();
-    if (willOpen && DD_MAP[key]) {
-      openDd = key; const b = $(DD_MAP[key].btn), p = $(DD_MAP[key].panel);
-      if (b) { b.classList.add('open'); b.setAttribute('aria-expanded', 'true'); }
-      if (p) { p.classList.add('open'); p.setAttribute('aria-hidden', 'false'); }
-    }
-  }
-  function closeAllAccordions() {
-    state.openAcc = null;
-    document.querySelectorAll('.acc-card').forEach((card) => { card.classList.remove('open'); const h = card.querySelector('.acc-head'); if (h) h.setAttribute('aria-expanded', 'false'); });
-    closeAllDropdowns(); closeInlineEdit(false);
-  }
+  function closeAllDropdowns() { openDd = null; Object.keys(DD_MAP).forEach((k) => { const b = $(DD_MAP[k].btn), p = $(DD_MAP[k].panel); if (b) { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); } if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); } }); }
+  function toggleDropdown(key) { if (!isUnlocked()) return; const willOpen = openDd !== key; closeAllDropdowns(); if (willOpen && DD_MAP[key]) { openDd = key; const b = $(DD_MAP[key].btn), p = $(DD_MAP[key].panel); if (b) { b.classList.add('open'); b.setAttribute('aria-expanded', 'true'); } if (p) { p.classList.add('open'); p.setAttribute('aria-hidden', 'false'); } } }
+  function closeAllAccordions() { state.openAcc = null; document.querySelectorAll('.acc-card').forEach((card) => { card.classList.remove('open'); const h = card.querySelector('.acc-head'); if (h) h.setAttribute('aria-expanded', 'false'); }); closeAllDropdowns(); closeInlineEdit(false); }
   function toggleAccordion(step) {
     if (!isUnlocked()) return;
     const next = (state.openAcc === step) ? null : step; closeAllAccordions(); if (!next) return;
@@ -173,10 +135,7 @@
     if (card) { card.classList.add('open'); const h = card.querySelector('.acc-head'); if (h) h.setAttribute('aria-expanded', 'true'); }
     if (next === '3') {
       syncEditorEmptyMessages(); renderEditorNavBars();
-      if (state.editIdx >= 0 && window.CropSnapEngine && window.CropSnapEngine.forceResize) {
-        requestAnimationFrame(() => window.CropSnapEngine.forceResize());
-        setTimeout(() => { if (state.openAcc === '3') window.CropSnapEngine.forceResize(); }, 280);
-      }
+      if (state.editIdx >= 0 && window.CropSnapEngine && window.CropSnapEngine.forceResize) { requestAnimationFrame(() => window.CropSnapEngine.forceResize()); setTimeout(() => { if (state.openAcc === '3') window.CropSnapEngine.forceResize(); }, 280); }
     } else if (next === '4') {
       syncEditorEmptyMessages(); renderEditorNavBars();
       if ($('ovToolsScroll')) $('ovToolsScroll').scrollTop = 0;
@@ -184,8 +143,7 @@
       setTimeout(() => { if (state.openAcc === '4' && card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} } }, 160);
       if (state.editIdx >= 0 && window.OverlayEditor) {
         const sync4 = () => { if (state.openAcc !== '4') return; if (window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); if (state.editIdx >= 0) updateLivePreview(false); };
-        requestAnimationFrame(sync4);
-        setTimeout(() => { if (state.openAcc === '4' && window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); }, 280);
+        requestAnimationFrame(sync4); setTimeout(() => { if (state.openAcc === '4' && window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); }, 280);
       }
     } else if (next === '5') {
       autoSelectBestPvTab();
@@ -193,72 +151,41 @@
     }
   }
 
-  function autoSelectBestPvTab() {
-    const wk = getWorkedIndices().length, bt = getBatchIndices().length;
-    if (state.pvTab === 'worked' && wk === 0 && bt > 0) state.pvTab = 'batch';
-    else if (state.pvTab === 'batch' && bt === 0 && wk > 0) state.pvTab = 'worked';
-  }
+  function autoSelectBestPvTab() { const wk = getWorkedIndices().length, bt = getBatchIndices().length; if (state.pvTab === 'worked' && wk === 0 && bt > 0) state.pvTab = 'batch'; else if (state.pvTab === 'batch' && bt === 0 && wk > 0) state.pvTab = 'worked'; }
 
   const MODE_LABELS = { id: '증명', portrait: '인물', object: '사물·기계', landscape: '풍경' };
-  const FRAME_LABELS = { passport: '여권', half: '반명함', id45: '4×5', id57: '5×7', small: '소형', portrait_orig: '원본', portrait_bust: '3:4', portrait_sns: '4:5', portrait_full: '9:16', obj_square: '1:1', obj_std: '4:3', obj_detail: '4:5', land_wide: '16:9', land_cinema: '21:9', land_pano: '3:1' };
+  const FRAME_LABELS = { passport: '여권', half: '반명함', id45: '4×5', id57: '5×7', small: '소형', daily: '일상', portrait_orig: '원본', portrait_bust: '3:4', portrait_sns: '4:5', portrait_full: '9:16', obj_square: '1:1', obj_std: '4:3', obj_detail: '4:5', land_wide: '16:9', land_cinema: '21:9', land_pano: '3:1' };
 
   function revokePhotoUrls(ph) {
     if (!ph) return;
     if (ph.thumbUrl && ph.thumbUrl !== ph.safeUrl) { try { URL.revokeObjectURL(ph.thumbUrl); } catch (_) {} }
     if (ph.safeUrl) { try { URL.revokeObjectURL(ph.safeUrl); } catch (_) {} }
     if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; }
-    ph.rawFile = null; ph.snapMap = null; ph.overlays = []; ph.frameBorder = { style: 'none', color: '#ffffff', width: 6 }; ph.filterCfg = defFilter();
+    ph.rawFile = null; ph.snapMap = null; ph.overlays = []; ph.frameBorder = { style: 'none', color: '#ffffff', width: 12 }; ph.filterCfg = defFilter();
   }
 
   function syncAdjUI() {
     const sl = $('adjSlider'), valEl = $('adjVal'), chk = $('adjModeChk');
-    if (chk) chk.checked = (state.adjMode === 'rot');
-    if (!sl || !valEl) return;
+    if (chk) chk.checked = (state.adjMode === 'rot'); if (!sl || !valEl) return;
     if (state.adjMode === 'rot') { sl.min = '-15'; sl.max = '15'; sl.step = '0.5'; sl.value = String(state.curRot); valEl.textContent = `${state.curRot.toFixed(1)}°`; }
     else { sl.min = '0.2'; sl.max = '3'; sl.step = '0.01'; sl.value = String(Math.max(0.2, Math.min(3, state.curZoom))); valEl.textContent = `${Math.round(state.curZoom * 100)}%`; }
   }
 
-  function rgbToHex(col) {
-    if (!col) return ''; const s = String(col).trim(); if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
-    const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i); if (!m) return '';
-    return '#' + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')).join('');
-  }
-  function getFontLabelByFam(fam) {
-    const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : [];
-    for (let g = 0; g < grps.length; g++) { const f = grps[g].items.find((x) => x.fam === fam); if (f) return f.name; }
-    return '본고딕';
-  }
-
-  function srToEditorPx(sr, isInline) {
-    const sz = Math.max(5, Math.min(50, Math.round((sr || 0.10) * 200)));
-    return isInline ? Math.max(12, Math.min(30, Math.round(11 + sz * 0.38))) : Math.max(12, Math.min(18, Math.round(10 + sz * 0.2)));
-  }
+  function rgbToHex(col) { if (!col) return ''; const s = String(col).trim(); if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase(); const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i); if (!m) return ''; return '#' + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')).join(''); }
+  function getFontLabelByFam(fam) { const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : []; for (let g = 0; g < grps.length; g++) { const f = grps[g].items.find((x) => x.fam === fam); if (f) return f.name; } return '본고딕'; }
+  function srToEditorPx(sr, isInline) { const sz = Math.max(5, Math.min(50, Math.round((sr || 0.10) * 200))); return isInline ? Math.max(12, Math.min(30, Math.round(11 + sz * 0.38))) : Math.max(12, Math.min(18, Math.round(10 + sz * 0.2))); }
 
   function extractRunsFromRichEl(rootEl, fallbackStyle) {
     const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
     const runs = [];
-    const pushSeg = (text, st) => {
-      if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return;
-      const last = runs[runs.length - 1];
-      if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean;
-      else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, sizeRatio: st.sizeRatio });
-    };
+    const pushSeg = (text, st) => { if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return; const last = runs[runs.length - 1]; if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean; else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, sizeRatio: st.sizeRatio }); };
     const walk = (node, curSt, isFirst) => {
       if (!node) return; if (node.nodeType === 3) { pushSeg(node.nodeValue || '', curSt); return; }
       if (node.nodeType !== 1) return; if (node.tagName === 'BR') { pushSeg('\n', curSt); return; }
       if ((node.tagName === 'DIV' || node.tagName === 'P') && !isFirst && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) pushSeg('\n', curSt);
       const nextSt = Object.assign({}, curSt);
-      if (node.dataset) {
-        if (node.dataset.font) nextSt.fontFamily = node.dataset.font;
-        if (node.dataset.color) nextSt.color = node.dataset.color;
-        if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1');
-        if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.025, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio));
-      }
-      if (node.style) {
-        if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily;
-        if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; }
-        if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600);
-      }
+      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.025, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
+      if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily; if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); }
       for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], nextSt, i === 0);
     };
     if (rootEl) for (let i = 0; i < rootEl.childNodes.length; i++) walk(rootEl.childNodes[i], fb, i === 0);
@@ -267,12 +194,9 @@
 
   function createStyledSpan(text, st, isInline) {
     const sp = document.createElement('span');
-    sp.dataset.font = st.fontFamily || state.ovStyle.fontFamily;
-    sp.dataset.color = st.color || state.ovStyle.color;
-    sp.dataset.bold = st.bold ? '1' : '0';
-    sp.dataset.sr = String(st.sizeRatio || (state.ovStyle.fontSize / 200));
-    sp.style.fontFamily = sp.dataset.font; sp.style.color = sp.dataset.color;
-    sp.style.fontWeight = st.bold ? '700' : '400';
+    sp.dataset.font = st.fontFamily || state.ovStyle.fontFamily; sp.dataset.color = st.color || state.ovStyle.color;
+    sp.dataset.bold = st.bold ? '1' : '0'; sp.dataset.sr = String(st.sizeRatio || (state.ovStyle.fontSize / 200));
+    sp.style.fontFamily = sp.dataset.font; sp.style.color = sp.dataset.color; sp.style.fontWeight = st.bold ? '700' : '400';
     sp.style.fontSize = srToEditorPx(st.sizeRatio || (state.ovStyle.fontSize / 200), !!isInline) + 'px';
     sp.style.lineHeight = '1.34'; sp.textContent = text; return sp;
   }
@@ -280,12 +204,7 @@
   function renderRunsToRichEl(el, runs, fallbackText, isInline) {
     if (!el) return; el.textContent = '';
     const list = (Array.isArray(runs) && runs.length) ? runs : (fallbackText ? [{ text: fallbackText, fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: state.ovStyle.fontSize / 200 }] : []);
-    list.forEach((r) => {
-      String(r.text || '').split('\n').forEach((part, idx) => {
-        if (idx > 0) el.appendChild(document.createElement('br'));
-        if (part.length > 0) el.appendChild(createStyledSpan(part, r, isInline));
-      });
-    });
+    list.forEach((r) => { String(r.text || '').split('\n').forEach((part, idx) => { if (idx > 0) el.appendChild(document.createElement('br')); if (part.length > 0) el.appendChild(createStyledSpan(part, r, isInline)); }); });
   }
 
   function getActiveRichTarget() { return (state.inlineEditId && $('ovInlineEditor') && !$('ovInlineWrap').classList.contains('hidden')) ? $('ovInlineEditor') : $('ovRichEditor'); }
@@ -305,25 +224,18 @@
     const nr = document.createRange(); nr.setStart(sp.firstChild, 1); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); return true;
   }
 
+  /* v2.5.0: 글꼴 모달 가로 1줄 슬림 (간격 축소 + 한글18/영문10 탭) */
   function renderFontModal() {
-    const body = $('fontModalBody'), tabs = $('fontTabBar');
-    if (!body) return; body.textContent = '';
+    const body = $('fontModalBody'), tabs = $('fontTabBar'); if (!body) return; body.textContent = '';
     const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : [];
-    const tabIdx = (state.fontTab === 1 && grps[1]) ? 1 : 0;
-    state.fontTab = tabIdx;
-    if (tabs) {
-      tabs.querySelectorAll('.font-tab-btn').forEach((b) => {
-        const onT = Number(b.dataset.ftab) === tabIdx;
-        b.classList.toggle('active', onT); b.setAttribute('aria-selected', onT ? 'true' : 'false');
-      });
-    }
+    const tabIdx = (state.fontTab === 1 && grps[1]) ? 1 : 0; state.fontTab = tabIdx;
+    if (tabs) tabs.querySelectorAll('.font-tab-btn').forEach((b) => { const onT = Number(b.dataset.ftab) === tabIdx; b.classList.toggle('active', onT); b.setAttribute('aria-selected', onT ? 'true' : 'false'); });
     if (window.ProStudio && window.ProStudio.preloadFontGroup) window.ProStudio.preloadFontGroup(tabIdx);
     const grp = grps[tabIdx]; if (!grp) return;
-    const grid = document.createElement('div'); grid.className = 'font-grid cols-2';
+    const grid = document.createElement('div'); grid.className = 'font-grid';
     grp.items.forEach((f) => {
       const btn = document.createElement('button'); btn.type = 'button';
-      btn.className = 'font-opt-btn' + (state.ovStyle.fontFamily === f.fam ? ' active' : '');
-      btn.dataset.fam = f.fam;
+      btn.className = 'font-opt-btn' + (state.ovStyle.fontFamily === f.fam ? ' active' : ''); btn.dataset.fam = f.fam;
       const sm = document.createElement('span'); sm.className = 'font-sample'; sm.style.fontFamily = f.fam; sm.textContent = f.sample;
       const nm = document.createElement('span'); nm.className = 'font-name-sub'; nm.textContent = f.name;
       btn.append(sm, nm); grid.appendChild(btn);
@@ -331,165 +243,81 @@
     body.appendChild(grid);
   }
 
-  function captureRichRange(ed) {
-    if (!ed) return;
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange();
-  }
+  function captureRichRange(ed) { if (!ed) return; const sel = window.getSelection(); if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange(); }
 
-  /* v2.4.0: 커서가 위치한 현재 문단(줄)의 정확한 노드 목록 추출 (<br> 및 <div>/<p> 모두 호환) */
   function getCursorParagraphNodes(ed) {
     if (!ed) return [];
-    const sel = window.getSelection();
-    let rng = null;
+    const sel = window.getSelection(); let rng = null;
     if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) rng = sel.getRangeAt(0);
     else if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer)) rng = savedRichRange;
-
-    const topNodes = Array.from(ed.childNodes);
-    if (!topNodes.length) return [];
-    if (!rng) return topNodes;
-
+    const topNodes = Array.from(ed.childNodes); if (!topNodes.length) return []; if (!rng) return topNodes;
     let cur = rng.startContainer;
-    if (cur === ed) {
-      const idx = Math.max(0, Math.min(topNodes.length - 1, rng.startOffset >= topNodes.length ? topNodes.length - 1 : rng.startOffset));
-      cur = topNodes[idx];
-    }
-    while (cur && cur.parentNode !== ed) cur = cur.parentNode;
-    if (!cur) return topNodes;
+    if (cur === ed) { const idx = Math.max(0, Math.min(topNodes.length - 1, rng.startOffset >= topNodes.length ? topNodes.length - 1 : rng.startOffset)); cur = topNodes[idx]; }
+    while (cur && cur.parentNode !== ed) cur = cur.parentNode; if (!cur) return topNodes;
     if (cur.nodeType === 1 && (cur.tagName === 'DIV' || cur.tagName === 'P')) return [cur];
-
-    let idx = topNodes.indexOf(cur);
-    if (idx < 0) idx = topNodes.length - 1;
+    let idx = topNodes.indexOf(cur); if (idx < 0) idx = topNodes.length - 1;
     if (topNodes[idx] && topNodes[idx].nodeType === 1 && topNodes[idx].tagName === 'BR' && idx > 0) idx--;
-
     const isBreak = (n) => n && n.nodeType === 1 && (n.tagName === 'BR' || n.tagName === 'DIV' || n.tagName === 'P');
-    let s = idx, e = idx;
-    while (s > 0 && !isBreak(topNodes[s - 1])) s--;
-    while (e < topNodes.length - 1 && !isBreak(topNodes[e + 1])) e++;
+    let s = idx, e = idx; while (s > 0 && !isBreak(topNodes[s - 1])) s--; while (e < topNodes.length - 1 && !isBreak(topNodes[e + 1])) e++;
     return topNodes.slice(s, e + 1).filter((n) => !(n.nodeType === 1 && n.tagName === 'BR'));
   }
 
   function getCurrentParagraphSize(ed) {
     const nodes = getCursorParagraphNodes(ed);
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (n.nodeType === 1) {
-        if (n.dataset && n.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(n.dataset.sr) * 200)));
-        const sp = n.querySelector && n.querySelector('span[data-sr]');
-        if (sp && sp.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(sp.dataset.sr) * 200)));
-      }
-    }
+    for (let i = 0; i < nodes.length; i++) { const n = nodes[i]; if (n.nodeType === 1) { if (n.dataset && n.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(n.dataset.sr) * 200))); const sp = n.querySelector && n.querySelector('span[data-sr]'); if (sp && sp.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(sp.dataset.sr) * 200))); } }
     return state.ovStyle.fontSize || 20;
   }
-
-  function syncInlineSizeReadout() {
-    if (!state.inlineEditId) return;
-    const ed = $('ovInlineEditor'), valEl = $('ovInlineSizeVal');
-    if (!ed || !valEl) return;
-    valEl.textContent = String(getCurrentParagraphSize(ed));
-  }
-
+  function syncInlineSizeReadout() { if (!state.inlineEditId) return; const ed = $('ovInlineEditor'), valEl = $('ovInlineSizeVal'); if (ed && valEl) valEl.textContent = String(getCurrentParagraphSize(ed)); }
   function setNodeTreeSize(node, nextSr, isInline) {
     if (!node) return;
-    if (node.nodeType === 3) {
-      if (!node.nodeValue) return;
-      const sp = createStyledSpan(node.nodeValue, { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: nextSr }, isInline);
-      if (node.parentNode) node.parentNode.replaceChild(sp, node);
-      return;
-    }
+    if (node.nodeType === 3) { if (!node.nodeValue) return; const sp = createStyledSpan(node.nodeValue, { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: nextSr }, isInline); if (node.parentNode) node.parentNode.replaceChild(sp, node); return; }
     if (node.nodeType !== 1 || node.tagName === 'BR') return;
-    if (node.tagName === 'SPAN') {
-      node.dataset.sr = String(nextSr);
-      node.style.fontSize = srToEditorPx(nextSr, isInline) + 'px';
-      return;
-    }
+    if (node.tagName === 'SPAN') { node.dataset.sr = String(nextSr); node.style.fontSize = srToEditorPx(nextSr, isInline) + 'px'; return; }
     Array.from(node.childNodes).forEach((ch) => setNodeTreeSize(ch, nextSr, isInline));
   }
 
-  /* v2.4.0: 추천안 A · 커서 문단(줄) 크기 + / - 직관 조절 + 자동 창 크기 맞춤 */
   function stepInlineParagraphSize(delta) {
     const ed = $('ovInlineEditor'); if (!ed || !state.inlineEditId) return;
-    const curSz = getCurrentParagraphSize(ed);
-    const nextSz = Math.max(5, Math.min(50, curSz + delta));
-    const nextSr = nextSz / 200;
+    const curSz = getCurrentParagraphSize(ed), nextSz = Math.max(5, Math.min(50, curSz + delta)), nextSr = nextSz / 200;
     state.ovStyle.fontSize = nextSz;
     if ($('ovFontSizeSlider')) $('ovFontSizeSlider').value = String(nextSz);
     if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(nextSz);
     if ($('ovInlineSizeVal')) $('ovInlineSizeVal').textContent = String(nextSz);
-
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
-      applyStyleToRichSelection(ed, { fontSize: nextSz }, true);
-      captureRichRange(ed);
-    } else {
-      const pNodes = getCursorParagraphNodes(ed);
-      if (pNodes.length) {
-        pNodes.forEach((n) => setNodeTreeSize(n, nextSr, true));
-      } else if (window.OverlayEditor) {
-        window.OverlayEditor.updateItem(state.inlineEditId, { fontSize: nextSz }, false);
-      }
-    }
-    commitInlineEditToItem();
-    autoFitInlineBox();
+    if (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) { applyStyleToRichSelection(ed, { fontSize: nextSz }, true); captureRichRange(ed); }
+    else { const pNodes = getCursorParagraphNodes(ed); if (pNodes.length) pNodes.forEach((n) => setNodeTreeSize(n, nextSr, true)); else if (window.OverlayEditor) window.OverlayEditor.updateItem(state.inlineEditId, { fontSize: nextSz }, false); }
+    commitInlineEditToItem(); autoFitInlineBox();
   }
 
   function applyFontToInlineParagraph(fam) {
     const ed = $('ovInlineEditor'); if (!ed || !state.inlineEditId) return;
     const sel = window.getSelection();
-    if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) && !savedRichRange.collapsed && sel) {
-      sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange());
-      applyStyleToRichSelection(ed, { fontFamily: fam }, true);
-    } else {
+    if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) && !savedRichRange.collapsed && sel) { sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange()); applyStyleToRichSelection(ed, { fontFamily: fam }, true); }
+    else {
       const pNodes = getCursorParagraphNodes(ed);
-      const applyF = (n) => {
-        if (!n) return;
-        if (n.nodeType === 3 && n.nodeValue) {
-          const sp = createStyledSpan(n.nodeValue, { fontFamily: fam, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: getCurrentParagraphSize(ed) / 200 }, true);
-          if (n.parentNode) n.parentNode.replaceChild(sp, n);
-        } else if (n.nodeType === 1 && n.tagName === 'SPAN') {
-          n.dataset.font = fam; n.style.fontFamily = fam;
-        } else if (n.nodeType === 1 && n.tagName !== 'BR') {
-          Array.from(n.childNodes).forEach(applyF);
-        }
-      };
+      const applyF = (n) => { if (!n) return; if (n.nodeType === 3 && n.nodeValue) { const sp = createStyledSpan(n.nodeValue, { fontFamily: fam, color: state.ovStyle.color, bold: state.ovStyle.bold, sizeRatio: getCurrentParagraphSize(ed) / 200 }, true); if (n.parentNode) n.parentNode.replaceChild(sp, n); } else if (n.nodeType === 1 && n.tagName === 'SPAN') { n.dataset.font = fam; n.style.fontFamily = fam; } else if (n.nodeType === 1 && n.tagName !== 'BR') Array.from(n.childNodes).forEach(applyF); };
       pNodes.forEach(applyF);
     }
-    commitInlineEditToItem();
-    autoFitInlineBox();
+    commitInlineEditToItem(); autoFitInlineBox();
   }
 
-  /* v2.4.0: 문자 길이에 따라 자동 확장 & 자동 축소되는 인라인 편집창 */
   function autoFitInlineBox() {
     const wrap = $('ovInlineWrap'), ed = $('ovInlineEditor'), stage = $('ovStage');
     if (!wrap || !ed || !stage || wrap.classList.contains('hidden')) return;
     const sRect = stage.getBoundingClientRect();
     const stageW = Math.max(180, Math.round(sRect.width || (inlineAnchor && inlineAnchor.stageW) || 300));
     const stageH = Math.max(140, Math.round(sRect.height || (inlineAnchor && inlineAnchor.stageH) || 220));
-    const minW = Math.min(206, stageW - 14), maxW = Math.max(minW, stageW - 14);
-    const minH = 74, maxH = Math.max(minH, stageH - 12);
-
-    wrap.style.width = 'max-content';
-    wrap.style.minWidth = minW + 'px';
-    wrap.style.maxWidth = maxW + 'px';
-    wrap.style.height = 'auto';
-    ed.style.height = 'auto';
-
-    const natW = Math.ceil(wrap.getBoundingClientRect().width);
-    const finalW = Math.max(minW, Math.min(maxW, natW + 12));
+    const minW = Math.min(206, stageW - 14), maxW = Math.max(minW, stageW - 14), minH = 74, maxH = Math.max(minH, stageH - 12);
+    wrap.style.width = 'max-content'; wrap.style.minWidth = minW + 'px'; wrap.style.maxWidth = maxW + 'px'; wrap.style.height = 'auto'; ed.style.height = 'auto';
+    const natW = Math.ceil(wrap.getBoundingClientRect().width), finalW = Math.max(minW, Math.min(maxW, natW + 12));
     wrap.style.width = finalW + 'px';
-
-    const tbH = ($('ovInlineTools') ? $('ovInlineTools').offsetHeight : 30) + 18;
-    const contentH = Math.ceil(ed.scrollHeight);
-    const finalH = Math.max(minH, Math.min(maxH, tbH + contentH));
+    const tbH = ($('ovInlineTools') ? $('ovInlineTools').offsetHeight : 30) + 18, finalH = Math.max(minH, Math.min(maxH, tbH + Math.ceil(ed.scrollHeight)));
     wrap.style.height = finalH + 'px';
-
-    const cx = inlineAnchor ? inlineAnchor.cx : stageW * 0.5;
-    const cy = inlineAnchor ? inlineAnchor.cy : stageH * 0.5;
+    const cx = inlineAnchor ? inlineAnchor.cx : stageW * 0.5, cy = inlineAnchor ? inlineAnchor.cy : stageH * 0.5;
     wrap.style.left = Math.max(7, Math.min(stageW - finalW - 7, Math.round(cx - finalW * 0.5))) + 'px';
     wrap.style.top = Math.max(6, Math.min(stageH - finalH - 6, Math.round(cy - finalH * 0.5))) + 'px';
   }
 
-  /* 상단 말씀 디스플레이 (v2.4.0: updatedAt 타임스탬프 비교 + 0.1분~1440분 지원) */
   let logosTimer = null, logosList = [], logosIdx = 0;
   function renderVerseDom(item) {
     const el = $('mainVerseText'); if (!el || !item) return;
@@ -498,12 +326,10 @@
     if (refClean) { const sp = document.createElement('span'); sp.className = 'verse-ref'; sp.textContent = '(' + refClean + ')'; el.appendChild(sp); }
   }
   async function initLogosDisplay() {
-    clearInterval(logosTimer);
-    let srv = null, loc = null;
+    clearInterval(logosTimer); let srv = null, loc = null;
     try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) srv = await r.json(); } catch (_) {}
     try { const c = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); if (c && Array.isArray(c.items) && c.items.length) loc = c; } catch (_) {}
-    let cfg = srv;
-    if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) cfg = loc;
+    let cfg = srv; if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) cfg = loc;
     if (!cfg || !Array.isArray(cfg.items) || !cfg.items.length) return;
     logosList = cfg.items.filter((x) => x && x.text && String(x.text).trim()); if (!logosList.length) return;
     logosIdx = 0; renderVerseDom(logosList[0]);
@@ -517,29 +343,14 @@
         const pickNext = () => { let n = logosIdx; while (n === logosIdx) n = Math.floor(Math.random() * logosList.length); logosIdx = n; renderVerseDom(logosList[logosIdx]); };
         el.classList.remove('mist-out','mist-in','cross-out','cross-in','mosaic-out','mosaic-in','sweep-out','sweep-in','flip-out','flip-in');
         if (box) box.classList.remove('mosaic-fx','active'); if (spark) spark.classList.remove('flash');
-        if (fx === 'cross') {
-          el.classList.add('cross-out');
-          setTimeout(() => {
-            if (spark) { spark.classList.remove('flash'); void spark.offsetWidth; spark.classList.add('flash'); }
-            setTimeout(() => { pickNext(); el.classList.remove('cross-out'); el.classList.add('cross-in'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('cross-in'))); }, 340);
-          }, 820);
-        } else if (fx === 'mosaic') {
-          if (box) { box.classList.add('mosaic-fx'); requestAnimationFrame(() => box.classList.add('active')); }
-          el.classList.add('mosaic-out');
-          setTimeout(() => { pickNext(); el.classList.remove('mosaic-out'); el.classList.add('mosaic-in'); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('mosaic-in'); if (box) box.classList.remove('active'); setTimeout(() => { if (box) box.classList.remove('mosaic-fx'); }, 650); })); }, 760);
-        } else {
-          const outC = fx + '-out', inC = fx + '-in'; el.classList.add(outC);
-          setTimeout(() => { pickNext(); el.classList.remove(outC); el.classList.add(inC); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove(inC))); }, fx === 'mist' ? 1280 : 800);
-        }
+        if (fx === 'cross') { el.classList.add('cross-out'); setTimeout(() => { if (spark) { spark.classList.remove('flash'); void spark.offsetWidth; spark.classList.add('flash'); } setTimeout(() => { pickNext(); el.classList.remove('cross-out'); el.classList.add('cross-in'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('cross-in'))); }, 340); }, 820); }
+        else if (fx === 'mosaic') { if (box) { box.classList.add('mosaic-fx'); requestAnimationFrame(() => box.classList.add('active')); } el.classList.add('mosaic-out'); setTimeout(() => { pickNext(); el.classList.remove('mosaic-out'); el.classList.add('mosaic-in'); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('mosaic-in'); if (box) box.classList.remove('active'); setTimeout(() => { if (box) box.classList.remove('mosaic-fx'); }, 650); })); }, 760); }
+        else { const outC = fx + '-out', inC = fx + '-in'; el.classList.add(outC); setTimeout(() => { pickNext(); el.classList.remove(outC); el.classList.add(inC); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove(inC))); }, fx === 'mist' ? 1280 : 800); }
       }, ms);
     }
   }
 
-  function openFontModal() {
-    if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection();
-    savedRichRange = (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).cloneRange() : null;
-    renderFontModal(); const m = $('fontModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
-  }
+  function openFontModal() { if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection(); savedRichRange = (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).cloneRange() : null; renderFontModal(); const m = $('fontModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); } }
   function closeFontModal() { const m = $('fontModal'); if (m) { m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); } }
 
   function openInlineEdit(item, box) {
@@ -547,17 +358,9 @@
     state.inlineEditId = item.id; window.OverlayEditor.setEditingId(item.id);
     inlineAnchor = { cx: box.cx, cy: box.cy, stageW: box.stageW, stageH: box.stageH };
     const wrap = $('ovInlineWrap'), ed = $('ovInlineEditor'); if (!wrap || !ed) return;
-    if (item.kind === 'text') renderRunsToRichEl(ed, item.runs, item.text || '', true);
-    else renderRunsToRichEl(ed, item.innerRuns, item.innerText || '', true);
-    wrap.classList.remove('hidden');
-    syncInlineSizeReadout();
-    requestAnimationFrame(() => autoFitInlineBox());
-    setTimeout(() => {
-      ed.focus();
-      const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false);
-      const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(r); }
-      captureRichRange(ed); syncInlineSizeReadout(); autoFitInlineBox();
-    }, 30);
+    if (item.kind === 'text') renderRunsToRichEl(ed, item.runs, item.text || '', true); else renderRunsToRichEl(ed, item.innerRuns, item.innerText || '', true);
+    wrap.classList.remove('hidden'); syncInlineSizeReadout(); requestAnimationFrame(() => autoFitInlineBox());
+    setTimeout(() => { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(r); } captureRichRange(ed); syncInlineSizeReadout(); autoFitInlineBox(); }, 30);
   }
   function commitInlineEditToItem() {
     if (!state.inlineEditId || !window.OverlayEditor) return; const ed = $('ovInlineEditor'), it = window.OverlayEditor.getSelected(); if (!ed || !it || it.id !== state.inlineEditId) return;
@@ -566,23 +369,10 @@
   }
   function closeInlineEdit(commit) { if (commit) commitInlineEditToItem(); state.inlineEditId = null; inlineAnchor = null; if (window.OverlayEditor) window.OverlayEditor.setEditingId(null); if ($('ovInlineWrap')) $('ovInlineWrap').classList.add('hidden'); }
 
-  function syncOvColorUI(hex) {
-    const col = String(hex || '#ef4444').toLowerCase(); state.ovStyle.color = col;
-    if ($('ovPickerWrap')) $('ovPickerWrap').style.borderColor = col;
-    const pal = $('ovColorPalette'); if (pal) pal.querySelectorAll('.ov-swatch').forEach((b) => b.classList.toggle('active', (b.dataset.color || '').toLowerCase() === col));
-  }
-  function syncOvBoldBtnUI(bold) {
-    const grp = $('ovBoldGroup');
-    if (grp) grp.querySelectorAll('[data-bold]').forEach((b) => b.classList.toggle('active', (b.dataset.bold === '1') === !!bold));
-  }
-  function syncOvShadowBtnUI(shadow) {
-    const btn = $('ovTextShadow');
-    if (btn) btn.classList.toggle('on', !!shadow);
-  }
-  function syncOvBgBtnUI(bgStyle) {
-    const grp = $('ovTextBgGroup'), cur = bgStyle || 'stroke';
-    if (grp) grp.querySelectorAll('[data-bg]').forEach((b) => b.classList.toggle('active', b.dataset.bg === cur));
-  }
+  function syncOvColorUI(hex) { const col = String(hex || '#ef4444').toLowerCase(); state.ovStyle.color = col; if ($('ovPickerWrap')) $('ovPickerWrap').style.borderColor = col; const pal = $('ovColorPalette'); if (pal) pal.querySelectorAll('.ov-swatch').forEach((b) => b.classList.toggle('active', (b.dataset.color || '').toLowerCase() === col)); }
+  function syncOvBoldBtnUI(bold) { const grp = $('ovBoldGroup'); if (grp) grp.querySelectorAll('[data-bold]').forEach((b) => b.classList.toggle('active', (b.dataset.bold === '1') === !!bold)); }
+  function syncOvShadowBtnUI(shadow) { const btn = $('ovTextShadow'); if (btn) btn.classList.toggle('on', !!shadow); }
+  function syncOvBgBtnUI(bgStyle) { const grp = $('ovTextBgGroup'), cur = bgStyle || 'stroke'; if (grp) grp.querySelectorAll('[data-bg]').forEach((b) => b.classList.toggle('active', b.dataset.bg === cur)); }
 
   function syncMaskRowVisibility() {
     const row = $('ovMaskRow'); if (!row) return;
@@ -598,42 +388,32 @@
   }
 
   function syncOverlayButtons() {
-    const ph = getEditPhoto();
-    const list = (ph && Array.isArray(ph.overlays)) ? ph.overlays : [];
+    const ph = getEditPhoto(), list = (ph && Array.isArray(ph.overlays)) ? ph.overlays : [];
     const hasBorder = ph && (window.ProEffects ? window.ProEffects.hasBorderActive(ph.frameBorder) : (ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none'));
-    const hasFlt = ph && computeEdited04(ph);
-    const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
-    const hasAny = list.length > 0 || hasBorder || hasFlt;
+    const hasFlt = ph && computeEdited04(ph), sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null, hasAny = list.length > 0 || hasBorder || hasFlt;
     if ($('btnOvCompare')) { $('btnOvCompare').disabled = !ph || !hasAny; $('btnOvCompare').classList.toggle('on', !!(window.OverlayEditor && window.OverlayEditor.getCompareOrig && window.OverlayEditor.getCompareOrig())); }
     if ($('btnOvUndo')) $('btnOvUndo').disabled = !(window.OverlayEditor && window.OverlayEditor.canUndo());
     if ($('btnOvRedo')) $('btnOvRedo').disabled = !(window.OverlayEditor && window.OverlayEditor.canRedo && window.OverlayEditor.canRedo());
-    if ($('btnOvDel')) $('btnOvDel').disabled = !sel;
-    if ($('btnOvClear')) $('btnOvClear').disabled = !hasAny;
+    if ($('btnOvDel')) $('btnOvDel').disabled = !sel; if ($('btnOvClear')) $('btnOvClear').disabled = !hasAny;
     if ($('btnOvAddText')) $('btnOvAddText').textContent = '+ 추가';
     syncMaskRowVisibility();
   }
 
   function syncOverlayControlsFromItem(sel) {
     syncOverlayButtons(); if (!sel) return; syncingOvUI = true;
-    syncOvColorUI(sel.color || '#ef4444');
-    state.ovStyle.opacity = sel.opacity != null ? sel.opacity : 100;
-    if ($('ovOpacitySlider')) $('ovOpacitySlider').value = String(state.ovStyle.opacity);
-    if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${state.ovStyle.opacity}%`;
+    syncOvColorUI(sel.color || '#ef4444'); state.ovStyle.opacity = sel.opacity != null ? sel.opacity : 100;
+    if ($('ovOpacitySlider')) $('ovOpacitySlider').value = String(state.ovStyle.opacity); if ($('ovOpacityVal')) $('ovOpacityVal').textContent = `${state.ovStyle.opacity}%`;
     if (sel.kind === 'shape') {
       if (window.ProStudio && window.ProStudio.getTool() !== 'sticker') window.ProStudio.setTool('sticker');
       state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
-      if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill;
-      if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth);
-      if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
+      if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill; if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth); if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
       const sg = $('ovShapeGrid'); if (sg) sg.querySelectorAll('.ov-shape-btn').forEach((b) => b.classList.toggle('active', b.dataset.shape === sel.shape));
     } else if (sel.kind === 'text') {
       if (window.ProStudio && window.ProStudio.getTool() !== 'text') window.ProStudio.setTool('text');
-      state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif";
-      state.ovStyle.fontSize = Math.max(5, Math.min(50, Math.round((sel.fontRatio || 0.1) * 200)));
+      state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif"; state.ovStyle.fontSize = Math.max(5, Math.min(50, Math.round((sel.fontRatio || 0.1) * 200)));
       state.ovStyle.bold = !!sel.bold; state.ovStyle.bgStyle = sel.bgStyle || 'stroke'; state.ovStyle.shadow = !!sel.shadow;
       if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(state.ovStyle.fontFamily);
-      if ($('ovFontSizeSlider')) $('ovFontSizeSlider').value = String(state.ovStyle.fontSize);
-      if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(state.ovStyle.fontSize);
+      if ($('ovFontSizeSlider')) $('ovFontSizeSlider').value = String(state.ovStyle.fontSize); if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(state.ovStyle.fontSize);
       syncOvBoldBtnUI(state.ovStyle.bold); syncOvBgBtnUI(state.ovStyle.bgStyle); syncOvShadowBtnUI(state.ovStyle.shadow);
       if (window.ProStudio && window.ProStudio.getTool() === 'text') window.ProStudio.refresh();
     }
@@ -641,25 +421,22 @@
   }
 
   function getOriginalSafeDims(ph, swapped) {
-    let w = Math.max(50, Math.round((ph && (ph.origWidth || ph.width)) || 1080));
-    let h = Math.max(50, Math.round((ph && (ph.origHeight || ph.height)) || 1440));
+    let w = Math.max(50, Math.round((ph && (ph.origWidth || ph.width)) || 1080)), h = Math.max(50, Math.round((ph && (ph.origHeight || ph.height)) || 1440));
     if (swapped) [w, h] = [h, w];
-    const dev = getDev(), lim = getLimits();
-    const maxD = dev.isDesktop ? 8192 : (lim.ORIG_MAX_OUT_DIM || 4096);
-    const maxP = dev.isDesktop ? 36000000 : (lim.ORIG_MAX_OUT_PIXELS || 16777216);
+    const dev = getDev(), lim = getLimits(), maxD = dev.isDesktop ? 8192 : (lim.ORIG_MAX_OUT_DIM || 4096), maxP = dev.isDesktop ? 36000000 : (lim.ORIG_MAX_OUT_PIXELS || 16777216);
     if (w > maxD || h > maxD) { const sc = maxD / Math.max(w, h); w = Math.max(50, Math.round(w * sc)); h = Math.max(50, Math.round(h * sc)); }
     if (w * h > maxP) { const sc = Math.sqrt(maxP / (w * h)); w = Math.max(50, Math.round(w * sc)); h = Math.max(50, Math.round(h * sc)); }
     return { w, h };
   }
   function computeRawPresetDims(p, dpi, photo, swapped) {
-    if (p.id === 'portrait_orig') {
-      if (photo) return getOriginalSafeDims(photo, swapped);
-      let w = 1080, h = 1440; if (swapped) [w, h] = [h, w];
-      return { w, h, isPlaceholder: true };
-    }
+    if (p.id === 'portrait_orig') { if (photo) return getOriginalSafeDims(photo, swapped); let w = 1080, h = 1440; if (swapped) [w, h] = [h, w]; return { w, h, isPlaceholder: true }; }
     let w = p.w || 800, h = p.h || 800;
     if (p.isId) { const sc = (dpi || 300) / 300; w = clampDim(p.w * sc); h = clampDim(p.h * sc); }
-    else if (p.id === 'daily') { const rw = photo ? (photo.origWidth || photo.width) : 1080, rh = photo ? (photo.origHeight || photo.height) : 1440; if (rw >= rh) { w = 1080; h = clampDim((1080 * rh) / rw); } else { h = 1080; w = clampDim((1080 * rw) / rh); } }
+    else if (p.id === 'daily') {
+      const rw = photo ? (photo.origWidth || photo.width) : 1080, rh = photo ? (photo.origHeight || photo.height) : 1440;
+      if (rw >= rh) { w = 1080; h = clampDim((1080 * rh) / rw); } else { h = 1080; w = clampDim((1080 * rw) / rh); }
+      if (!photo) return { w: swapped ? h : w, h: swapped ? w : h, isPlaceholder: true };
+    }
     else if (p.id === 'custom') { w = clampDim(parseInt($('customW') ? $('customW').value : '800', 10) || 800); h = clampDim(parseInt($('customH') ? $('customH').value : '800', 10) || 800); }
     if (swapped) [w, h] = [h, w]; return { w, h };
   }
@@ -673,31 +450,22 @@
     return { w, h, aspect: free ? NaN : (w / h), mmW: usePhysicalMm ? (state.swapped ? p.mmH : p.mmW) : 0, mmH: usePhysicalMm ? (state.swapped ? p.mmW : p.mmH) : 0, p, isOrigPreset, isPlaceholder };
   }
   function captureCurrentPresetSpec(photo) {
-    const p = getPreset(), free = !!($('customFree') && $('customFree').checked);
-    const d = getTargetDims(photo, photo ? getPhotoOpts(photo) : snapshotOpts());
+    const p = getPreset(), free = !!($('customFree') && $('customFree').checked), d = getTargetDims(photo, photo ? getPhotoOpts(photo) : snapshotOpts());
     const focused = !!(window.CropSnapEngine && window.CropSnapEngine.isFocusedFrame && window.CropSnapEngine.isFocusedFrame());
     return { mode: state.mode, presetId: p.id, w: d.w, h: d.h, mmW: d.mmW || 0, mmH: d.mmH || 0, swapped: !!state.swapped, free, userDimsDirty: !!state.userDimsDirty, focusedFrame: focused };
   }
-  function syncActivePhotoPresetSpec() {
-    if (isRestoringSpec) return;
-    const ph = getEditPhoto(); if (!ph) return;
-    ph.presetSpec = captureCurrentPresetSpec(ph); ph.pvBytes = 0; renderEditorNavBars();
-  }
+  function syncActivePhotoPresetSpec() { if (isRestoringSpec) return; const ph = getEditPhoto(); if (!ph) return; ph.presetSpec = captureCurrentPresetSpec(ph); ph.pvBytes = 0; renderEditorNavBars(); }
   function resolveDimsFromSpec(spec, photo, optsOverride) {
     if (!spec) return getTargetDims(photo, optsOverride);
-    const p = getPresets().find((x) => x.id === spec.presetId) || getPreset();
-    const dpi = optsOverride ? optsOverride.dpi : (photo ? getPhotoOpts(photo).dpi : state.dpi);
+    const p = getPresets().find((x) => x.id === spec.presetId) || getPreset(), dpi = optsOverride ? optsOverride.dpi : (photo ? getPhotoOpts(photo).dpi : state.dpi);
     const isOrigPreset = (p.id === 'portrait_orig' && !spec.userDimsDirty);
     let w, h, isPlaceholder = false;
     if (spec.userDimsDirty || p.id === 'custom') { w = clampDim(spec.w || p.w || 800); h = clampDim(spec.h || p.h || 800); }
     else if (isOrigPreset) {
       if (photo && photo.edited03 && photo.cropData && spec.free && photo.cropData.width > 0 && photo.cropData.height > 0) {
-        const orig = getOriginalSafeDims(photo, false);
-        const refW = Math.max(1, photo.width || orig.w), refH = Math.max(1, photo.height || orig.h);
-        w = Math.max(50, Math.round(photo.cropData.width * (orig.w / refW)));
-        h = Math.max(50, Math.round(photo.cropData.height * (orig.h / refH)));
-        const dev = getDev(), lim = getLimits();
-        const maxD = dev.isDesktop ? 8192 : (lim.ORIG_MAX_OUT_DIM || 4096), maxP = dev.isDesktop ? 36000000 : (lim.ORIG_MAX_OUT_PIXELS || 16777216);
+        const orig = getOriginalSafeDims(photo, false), refW = Math.max(1, photo.width || orig.w), refH = Math.max(1, photo.height || orig.h);
+        w = Math.max(50, Math.round(photo.cropData.width * (orig.w / refW))); h = Math.max(50, Math.round(photo.cropData.height * (orig.h / refH)));
+        const dev = getDev(), lim = getLimits(), maxD = dev.isDesktop ? 8192 : (lim.ORIG_MAX_OUT_DIM || 4096), maxP = dev.isDesktop ? 36000000 : (lim.ORIG_MAX_OUT_PIXELS || 16777216);
         if (w > maxD || h > maxD) { const sc = maxD / Math.max(w, h); w = Math.max(50, Math.round(w * sc)); h = Math.max(50, Math.round(h * sc)); }
         if (w * h > maxP) { const sc = Math.sqrt(maxP / (w * h)); w = Math.max(50, Math.round(w * sc)); h = Math.max(50, Math.round(h * sc)); }
       } else { const d = computeRawPresetDims(p, dpi, photo, !!spec.swapped); w = d.w; h = d.h; isPlaceholder = !!d.isPlaceholder; }
@@ -726,35 +494,30 @@
     } finally { isRestoringSpec = false; }
   }
 
+  /* v2.5.0: 일상 고화질(daily) 선택 시 04 단독 꾸미기도 가벼운 1080px 비율유지로 출력 */
   function getEffectiveDims(ph, optsOverride, forceBatchSpec) {
     const useSpec = forceBatchSpec || (state.pvTab === 'batch' && ph && ph.batchReady);
     if (useSpec && ph && ph.batchSpec) {
       const bs = ph.batchSpec, bp = getPresets().find((x) => x.id === bs.presetId) || getPreset();
-      if (bs.presetId === 'portrait_orig' && !bs.userDimsDirty) {
-        const orig = getOriginalSafeDims(ph, !!bs.swapped);
-        return { w: orig.w, h: orig.h, mmW: 0, mmH: 0, p: bp, isOrigRatio: true, isOrigPreset: true, autoMode: bs.autoMode || 'center' };
-      }
-      if (bs.presetId === 'daily') {
-        const d = computeRawPresetDims({ id: 'daily', w: 1080, h: 0 }, (optsOverride || getPhotoOpts(ph)).dpi, ph, bs.swapped);
-        return { w: d.w, h: d.h, mmW: 0, mmH: 0, p: bp, isOrigRatio: false, isOrigPreset: false, autoMode: bs.autoMode || 'center' };
-      }
+      if (bs.presetId === 'portrait_orig' && !bs.userDimsDirty) { const orig = getOriginalSafeDims(ph, !!bs.swapped); return { w: orig.w, h: orig.h, mmW: 0, mmH: 0, p: bp, isOrigRatio: true, isOrigPreset: true, autoMode: bs.autoMode || 'center' }; }
+      if (bs.presetId === 'daily') { const d = computeRawPresetDims({ id: 'daily', w: 1080, h: 0 }, (optsOverride || getPhotoOpts(ph)).dpi, ph, bs.swapped); return { w: d.w, h: d.h, mmW: 0, mmH: 0, p: bp, isOrigRatio: true, isOrigPreset: false, autoMode: bs.autoMode || 'center' }; }
       return { w: bs.w, h: bs.h, mmW: bs.mmW || 0, mmH: bs.mmH || 0, p: bp, isOrigRatio: false, isOrigPreset: false, autoMode: bs.autoMode || 'center' };
     }
-    if (useSpec) {
-      const base = getTargetDims(ph, optsOverride);
-      return Object.assign({}, base, { isOrigRatio: !!base.isOrigPreset, autoMode: (state.mode === 'id' || state.mode === 'portrait') ? 'portrait' : 'center' });
-    }
-    if (ph && ph.presetSpec && ph.edited03) {
-      const sd = resolveDimsFromSpec(ph.presetSpec, ph, optsOverride);
-      return Object.assign({}, sd, { isOrigRatio: !!sd.isOrigPreset, autoMode: 'center' });
-    }
+    if (useSpec) { const base = getTargetDims(ph, optsOverride); return Object.assign({}, base, { isOrigRatio: !!(base.isOrigPreset || base.p.id === 'daily'), autoMode: (state.mode === 'id' || state.mode === 'portrait') ? 'portrait' : 'center' }); }
+    if (ph && ph.presetSpec && ph.edited03) { const sd = resolveDimsFromSpec(ph.presetSpec, ph, optsOverride); return Object.assign({}, sd, { isOrigRatio: !!(sd.isOrigPreset || sd.p.id === 'daily'), autoMode: 'center' }); }
     if (ph && !ph.edited03) {
+      const pid = (ph.presetSpec && ph.presetSpec.presetId) || state.presetId;
+      if (pid === 'daily' && !state.userDimsDirty) {
+        const d = computeRawPresetDims({ id: 'daily', w: 1080, h: 0 }, (optsOverride || getPhotoOpts(ph)).dpi, ph, false);
+        const dp = getPresets().find((x) => x.id === 'daily') || getPreset();
+        return { w: d.w, h: d.h, aspect: d.w / d.h, mmW: 0, mmH: 0, p: dp, isOrigRatio: true, isOrigPreset: false, autoMode: 'center' };
+      }
       const orig = getOriginalSafeDims(ph, false);
       const spP = (ph.presetSpec && getPresets().find((x) => x.id === ph.presetSpec.presetId)) || getPreset();
       return { w: orig.w, h: orig.h, aspect: orig.w / orig.h, mmW: 0, mmH: 0, p: spP, isOrigRatio: true, isOrigPreset: true, autoMode: 'center' };
     }
     const base = getTargetDims(ph, optsOverride);
-    return Object.assign({}, base, { isOrigRatio: !!base.isOrigPreset, autoMode: 'center' });
+    return Object.assign({}, base, { isOrigRatio: !!(base.isOrigPreset || base.p.id === 'daily'), autoMode: 'center' });
   }
 
   async function renderOriginalCanvas(ph, targetW, targetH, fillWhite, preferOriginal) {
@@ -763,10 +526,8 @@
     try {
       const img = await new Promise((res, rej) => { const el = new Image(); el.onload = () => res(el); el.onerror = rej; el.src = srcUrl; });
       const out = document.createElement('canvas'); out.width = targetW; out.height = targetH;
-      const ctx = out.getContext('2d');
-      if (fillWhite) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, targetW, targetH); }
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const ctx = out.getContext('2d'); if (fillWhite) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, targetW, targetH); }
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, targetW, targetH);
       return out;
     } finally { if (tmpUrl) URL.revokeObjectURL(tmpUrl); }
   }
@@ -777,18 +538,23 @@
     window.CropSnapEngine.setFrameMeta({ title: ($('customFree') && $('customFree').checked) ? `${dims.p.name}(자유)` : dims.p.name, mmW: dims.mmW, mmH: dims.mmH, targetW: dims.w, targetH: dims.h, dpi: opts.dpi });
   }
 
+  function formatBadge1(ph, dims) {
+    if (ph && ph.origWidth > 0 && ph.origHeight > 0 && dims.p && dims.p.id === 'daily' && !state.userDimsDirty) {
+      return `원본 ${ph.origWidth}×${ph.origHeight}`;
+    }
+    return (dims.isOrigPreset && dims.isPlaceholder) ? '원본유지' : (dims.p && dims.p.id === 'daily' && dims.isPlaceholder ? '1080px' : `${dims.w}×${dims.h}`);
+  }
+
   function enforceMobileLimits(silent) {
     const dev = getDev(), p = getPreset(), ph = getEditPhoto() || (state.activeIdx >= 0 ? state.photos[state.activeIdx] : null), dpiGrp = $('dpiGroup');
     if (dpiGrp) {
-      let bestAllowed = 300, curBlocked = false;
-      const allowOrig = (p.id === 'portrait_orig' && !state.userDimsDirty);
+      let bestAllowed = 300, curBlocked = false; const allowOrig = (p.id === 'portrait_orig' && !state.userDimsDirty);
       dpiGrp.querySelectorAll('.dd-opt-item').forEach((btn) => {
         const dVal = Number(btn.dataset.dpi), testDims = computeRawPresetDims(p, dVal, ph, state.swapped), over = isDimOverLimit(testDims.w, testDims.h, allowOrig);
         btn.disabled = over; if (!over && dVal <= state.dpi) bestAllowed = dVal; if (over && dVal === state.dpi) curBlocked = true;
       });
       if (curBlocked) {
-        state.dpi = bestAllowed;
-        dpiGrp.querySelectorAll('.dd-opt-item').forEach((b) => b.classList.toggle('active', Number(b.dataset.dpi) === state.dpi));
+        state.dpi = bestAllowed; dpiGrp.querySelectorAll('.dd-opt-item').forEach((b) => b.classList.toggle('active', Number(b.dataset.dpi) === state.dpi));
         if (!state.userDimsDirty) syncInputsFromPreset(false);
         if (!silent) toast(`기기 안전 한도 초과로 화질 ${state.dpi}dpi로 자동 조정`);
       }
@@ -807,55 +573,63 @@
     if ($('btnDelPhoto')) { $('btnDelPhoto').disabled = state.activeIdx < 0; $('btnDelPhoto').classList.toggle('suggest-del', state.overCount); }
     if (state.dimBlocked && $('statusText')) $('statusText').textContent = '초고해상도 차단';
     else if (state.overCount && $('statusText')) $('statusText').textContent = `한도 초과 · ${state.photos.length - state.maxPhotos}장 삭제 필요`;
+    if ($('presetBadge')) $('presetBadge').textContent = formatBadge1(ph, dims);
     updateDropdownLabels(); updateApplyUI(); syncCropFrameMeta();
   }
 
   function updateCardSummaries() {
-    const dev = getDev(), p = getPreset(), editPh = getEditPhoto(), dims = getTargetDims(editPh, editPh ? getPhotoOpts(editPh) : snapshotOpts());
+    const dev = getDev(), p = getPreset(), editPh = getEditPhoto() || (state.activeIdx >= 0 ? state.photos[state.activeIdx] : null);
+    const dims = getTargetDims(editPh, editPh ? getPhotoOpts(editPh) : snapshotOpts());
     const ratioTag = ($('customFree') && $('customFree').checked) ? '-자유' : '';
     const extraFmt = state.fmt === 'pdf' ? `(${state.pdfMode})` : (state.fmt === 'gif' ? `(${state.gifMode === 'single' ? '개별' : '움짤'})` : '');
     if ($('sumCard1')) {
       const s1 = $('sumCard1');
       if (state.dimBlocked) { s1.textContent = `차단: ${dims.w}×${dims.h}px (기기 해상도 상한 초과)`; s1.classList.add('warn'); }
-      else { const dTxt = (dims.isOrigPreset && dims.isPlaceholder) ? '원본화질' : `${dims.w}×${dims.h}${ratioTag}`; s1.textContent = `${MODE_LABELS[state.mode] || '인물'}-${p.name}(${dTxt})-${state.fmt}${extraFmt}-${state.dpi}dpi-${formatKbLabel(state.maxKb)}`; s1.classList.remove('warn'); }
+      else {
+        let dTxt = (dims.isOrigPreset && dims.isPlaceholder) ? '원본화질' : (p.id === 'daily' && dims.isPlaceholder ? '1080px 비율유지' : `${dims.w}×${dims.h}${ratioTag}`);
+        if (editPh && editPh.origWidth > 0 && p.id === 'daily' && !state.userDimsDirty) dTxt = `원본 ${editPh.origWidth}×${editPh.origHeight}·${formatFileBytes(editPh.origBytes)} → ${dims.w}×${dims.h}`;
+        s1.textContent = `${MODE_LABELS[state.mode] || '인물'}-${p.name}(${dTxt})-${state.fmt}${extraFmt}-${state.dpi}dpi-${formatKbLabel(state.maxKb)}`;
+        s1.classList.remove('warn');
+      }
     }
     if ($('sumCard2')) {
       const s2 = $('sumCard2'), chkCnt = getCheckedIndices().length, wkCnt = getWorkedIndices().length, btCnt = getBatchIndices().length;
       const devLabel = dev.isDesktop ? `PC 대량모드 최대 ${state.maxPhotos}장` : (dev.isTablet ? `태블릿 대량모드 최대 ${state.maxPhotos}장` : `최대 ${state.maxPhotos}장 가능`);
       if (state.overCount) { s2.textContent = `한도 초과(${state.photos.length}/${state.maxPhotos}장) · ${state.photos.length - state.maxPhotos}장 삭제 권장`; s2.classList.add('warn'); }
       else if (!state.photos.length) { s2.textContent = `사진 없음 (${devLabel})`; s2.classList.remove('warn'); }
-      else { s2.textContent = `총 ${state.photos.length}장 · 체크 ${chkCnt}장 · 꾸밈 ${wkCnt}장 · 모두적용 ${btCnt}장`; s2.classList.remove('warn'); }
-    }
-    if ($('sumCard3')) {
-      if (!editPh) $('sumCard3').textContent = '02번에서 사진 선택 후 [선택적용] 또는 [모두적용]을 눌러주세요';
       else {
-        const snapTxt = (window.CropSnapEngine && !window.CropSnapEngine.getSnap()) ? '자석OFF' : '자석ON', smartTxt = (window.CropSnapEngine && !window.CropSnapEngine.getSmartLines()) ? '기본선' : '지능선ON', gmTxt = (window.CropSnapEngine && window.CropSnapEngine.getGuideMode() === 'grid') ? '3분할' : '얼굴선';
-        $('sumCard3').textContent = `#${state.editIdx + 1}번 ${editPh.edited03 ? '[조정됨]' : '[대기]'} · ${FRAME_LABELS[p.id] || p.name}(${dims.w}×${dims.h}) · 확대 ${Math.round(state.curZoom * 100)}% · 회전 ${state.curRot.toFixed(1)}° · ${snapTxt} · ${smartTxt} · ${gmTxt}`;
+        const curP = state.activeIdx >= 0 ? state.photos[state.activeIdx] : state.photos[0];
+        const origTag = (curP && curP.origWidth) ? ` · 원본 ${curP.origWidth}×${curP.origHeight}` : '';
+        s2.textContent = `총 ${state.photos.length}장${origTag} · 체크 ${chkCnt} · 꾸밈 ${wkCnt} · 모두적용 ${btCnt}`; s2.classList.remove('warn');
+      }
+    }
+    const edPh = getEditPhoto();
+    if ($('sumCard3')) {
+      if (!edPh) $('sumCard3').textContent = '02번에서 사진 선택 후 [선택적용] 또는 [모두적용]을 눌러주세요';
+      else {
+        const snapTxt = (window.CropSnapEngine && window.CropSnapEngine.getSnap()) ? '자석ON' : '자석OFF';
+        const smartTxt = (window.CropSnapEngine && !window.CropSnapEngine.getSmartLines()) ? '기본선' : '지능선ON', gmTxt = (window.CropSnapEngine && window.CropSnapEngine.getGuideMode() === 'grid') ? '3분할' : '얼굴선';
+        $('sumCard3').textContent = `#${state.editIdx + 1}번 ${edPh.edited03 ? '[조정됨]' : '[대기]'} · ${FRAME_LABELS[p.id] || p.name}(${dims.w}×${dims.h}) · 확대 ${Math.round(state.curZoom * 100)}% · 회전 ${state.curRot.toFixed(1)}° · ${snapTxt} · ${smartTxt} · ${gmTxt}`;
       }
     }
     if ($('sumCard4')) {
-      if (!editPh) $('sumCard4').textContent = '02번에서 사진 선택 후 [선택적용] 또는 [모두적용]을 눌러주세요';
+      if (!edPh) $('sumCard4').textContent = '02번에서 사진 선택 후 [선택적용] 또는 [모두적용]을 눌러주세요';
       else {
-        const ovs = Array.isArray(editPh.overlays) ? editPh.overlays : [];
-        const fltTxt = window.ProFilters ? window.ProFilters.summarize(editPh.filterCfg) : '원본';
-        const fxTxt = window.ProEffects ? window.ProEffects.summarize(editPh.filterCfg, editPh.frameBorder) : '없음';
+        const ovs = Array.isArray(edPh.overlays) ? edPh.overlays : [], fltTxt = window.ProFilters ? window.ProFilters.summarize(edPh.filterCfg) : '원본', fxTxt = window.ProEffects ? window.ProEffects.summarize(edPh.filterCfg, edPh.frameBorder) : '없음';
         $('sumCard4').textContent = `#${state.editIdx + 1}번 · 필터/보정(${fltTxt}) · 효과/테두리(${fxTxt}) · 개체 ${ovs.length}개`;
       }
     }
     if ($('sumCard5')) {
-      const tabIds = getTabPhotoIndices(), selCnt = getTabSelectedIndices().length;
-      const mDim = $('metaDim') ? $('metaDim').textContent : '-', mSize = $('metaSize') ? $('metaSize').textContent : '-';
-      if (!tabIds.length) {
-        $('sumCard5').textContent = state.pvTab === 'batch' ? '02번에서 [모두적용]을 누르면 01 규격 대량저장이 준비됩니다' : '03 사진 맞추기 또는 04 사진꾸미기에서 작업한 사진이 표시됩니다';
-      } else {
-        const modeTxt = state.pvTab === 'batch' ? '모두저장(01규격)' : '개별·꾸밈';
-        $('sumCard5').textContent = `${modeTxt} ${tabIds.length}장 중 ${selCnt}장 선택 · 보기(#${state.pvViewIdx >= 0 ? state.pvViewIdx + 1 : tabIds[0] + 1}번: ${mDim.replace(/\s+/g, '')} · ${mSize})`;
-      }
+      const tabIds = getTabPhotoIndices(), selCnt = getTabSelectedIndices().length, mDim = $('metaDim') ? $('metaDim').textContent : '-', mSize = $('metaSize') ? $('metaSize').textContent : '-';
+      if (!tabIds.length) $('sumCard5').textContent = state.pvTab === 'batch' ? '02번에서 [모두적용]을 누르면 01 규격 대량저장이 준비됩니다' : '03 사진 맞추기 또는 04 사진꾸미기에서 작업한 사진이 표시됩니다';
+      else $('sumCard5').textContent = `${state.pvTab === 'batch' ? '모두저장(01규격)' : '개별·꾸밈'} ${tabIds.length}장 중 ${selCnt}장 선택 · 보기(#${state.pvViewIdx >= 0 ? state.pvViewIdx + 1 : tabIds[0] + 1}번: ${mDim.replace(/\s+/g, '')} · ${mSize})`;
     }
   }
 
   function updateDropdownLabels() {
-    const p = getPreset(); if ($('presetCurName')) $('presetCurName').textContent = p.name; if ($('presetCurSub')) $('presetCurSub').textContent = p.cm;
+    const p = getPreset(), ph = getEditPhoto() || (state.activeIdx >= 0 ? state.photos[state.activeIdx] : null);
+    if ($('presetCurName')) $('presetCurName').textContent = p.name;
+    if ($('presetCurSub')) $('presetCurSub').textContent = (p.id === 'daily' && ph && ph.origWidth > 0) ? `원본 ${ph.origWidth}×${ph.origHeight}` : p.cm;
     if ($('valFmt')) $('valFmt').textContent = state.fmt; if ($('valDpi')) $('valDpi').textContent = String(state.dpi); if ($('valKb')) $('valKb').textContent = formatKbLabel(state.maxKb);
     updateCardSummaries();
   }
@@ -865,7 +639,7 @@
   }
   function renderCropFrameBar() {
     const bar = $('cropFrameBar'); if (!bar) return; bar.textContent = '';
-    const specs = getPresets().filter((p) => p.mode === state.mode && ((p.w > 0 && p.h > 0) || p.id === 'portrait_orig'));
+    const specs = getPresets().filter((p) => (p.mode === state.mode && ((p.w > 0 && p.h > 0) || p.id === 'portrait_orig')) || (state.mode === 'portrait' && p.id === 'daily'));
     if (specs.length < 2) { bar.classList.add('hidden'); return; } bar.classList.remove('hidden');
     specs.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cf-chip' + (p.id === state.presetId ? ' active' : ''); b.dataset.pid = p.id; b.textContent = FRAME_LABELS[p.id] || p.name; bar.appendChild(b); });
   }
@@ -882,58 +656,33 @@
     if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
     renderPresets(); renderSlots(); renderCropFrameBar();
     const ph = getEditPhoto(), dims = getTargetDims(ph, ph ? getPhotoOpts(ph) : snapshotOpts());
-    if ($('presetBadge')) $('presetBadge').textContent = (dims.isOrigPreset && dims.isPlaceholder) ? '원본유지' : `${dims.w}×${dims.h}`;
-    const isOrigTarget = target.id === 'portrait_orig';
-    if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true, !isOrigTarget);
-    if (isOrigTarget && window.CropSnapEngine && window.CropSnapEngine.setAspectRatio) window.CropSnapEngine.setAspectRatio(dims.aspect);
+    if ($('presetBadge')) $('presetBadge').textContent = formatBadge1(ph, dims);
+    const isFlexible = (target.id === 'portrait_orig' || target.id === 'daily');
+    if (window.CropSnapEngine && window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true, !isFlexible);
+    if (isFlexible && window.CropSnapEngine && window.CropSnapEngine.setAspectRatio) window.CropSnapEngine.setAspectRatio(dims.aspect);
     syncCropFrameMeta(); updateFramesToggleBtn();
-    if (ph) { syncActivePhotoPresetSpec(); markEdited03(ph); clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 90); toast(isOrigTarget ? `원본 지정 (${dims.w}×${dims.h}) 적용` : `${target.name} (${dims.w}×${dims.h}) 집중 확대`); }
+    if (ph) { syncActivePhotoPresetSpec(); markEdited03(ph); clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 90); toast(`${target.name} (${dims.w}×${dims.h}) 적용`); }
   }
 
   function syncInputsFromPreset(forceResetDirty) {
     const dims = computeRawPresetDims(getPreset(), state.dpi, getEditPhoto() || state.photos[state.activeIdx], state.swapped);
     if (forceResetDirty) state.userDimsDirty = false; syncingCustom = true;
-    if ($('customW')) { $('customW').value = dims.isPlaceholder ? '' : String(dims.w); $('customW').placeholder = dims.isPlaceholder ? '원본' : '가로'; }
-    if ($('customH')) { $('customH').value = dims.isPlaceholder ? '' : String(dims.h); $('customH').placeholder = dims.isPlaceholder ? '원본' : '세로'; }
+    if ($('customW')) { $('customW').value = dims.isPlaceholder ? '' : String(dims.w); $('customW').placeholder = dims.isPlaceholder ? '1080' : '가로'; }
+    if ($('customH')) { $('customH').value = dims.isPlaceholder ? '' : String(dims.h); $('customH').placeholder = dims.isPlaceholder ? '자동' : '세로'; }
     syncingCustom = false; customLockRatio = dims.w / dims.h;
   }
-  function getActiveBaseRatio() {
-    const p = getPreset(), ph = getEditPhoto() || state.photos[state.activeIdx]; if (p.id === 'custom') return (ph && ph.width > 0 && ph.height > 0) ? (state.swapped ? ph.height / ph.width : ph.width / ph.height) : (customLockRatio > 0 ? customLockRatio : 1);
-    const base = computeRawPresetDims(p, 300, ph, state.swapped); return base.w / base.h;
-  }
-  function syncCustomFromRatio(anchor) {
-    const cw = $('customW'), ch = $('customH'); if (syncingCustom || !cw || !ch || ($('customFree') && $('customFree').checked)) return;
-    const ratio = getActiveBaseRatio(); customLockRatio = ratio; const wVal = parseFloat(cw.value), hVal = parseFloat(ch.value); syncingCustom = true;
-    if (anchor === 'h' && hVal > 0) cw.value = String(clampDim(hVal * ratio)); else if (wVal > 0) ch.value = String(clampDim(wVal / ratio)); syncingCustom = false;
-  }
-  function onCustomDimInput(changed) {
-    if (!isUnlocked() || syncingCustom) return; const cw = $('customW'), ch = $('customH'); if (!cw || !ch) return;
-    const el = changed === 'w' ? cw : ch, clean = el.value.replace(/[^\d]/g, '').slice(0, 4); if (el.value !== clean) el.value = clean; state.userDimsDirty = true;
-    const free = !!($('customFree') && $('customFree').checked), wVal = parseFloat(cw.value), hVal = parseFloat(ch.value);
-    if (!free) { const ratio = getActiveBaseRatio(); customLockRatio = ratio; syncingCustom = true; if (changed === 'w' && wVal > 0) ch.value = String(clampDim(wVal / ratio)); else if (changed === 'h' && hVal > 0) cw.value = String(clampDim(hVal * ratio)); syncingCustom = false; }
-    else if (wVal > 0 && hVal > 0) customLockRatio = wVal / hVal;
-    enforceMobileLimits(true); syncActivePhotoPresetSpec(); renderSlots(); syncCropAspect();
-  }
-  function onCustomDimBlur(changed) {
-    if (!isUnlocked()) return; const el = changed === 'w' ? $('customW') : $('customH'); if (!el) return;
-    const cur = parseInt(el.value, 10); el.value = String(clampDim(isNaN(cur) ? 800 : cur));
-    if (!($('customFree') && $('customFree').checked)) syncCustomFromRatio(changed);
-    enforceMobileLimits(false); if (state.dimBlocked) toast('기기 해상도 상한 초과'); syncActivePhotoPresetSpec(); renderSlots(); syncCropAspect();
-  }
+  function getActiveBaseRatio() { const p = getPreset(), ph = getEditPhoto() || state.photos[state.activeIdx]; if (p.id === 'custom') return (ph && ph.width > 0 && ph.height > 0) ? (state.swapped ? ph.height / ph.width : ph.width / ph.height) : (customLockRatio > 0 ? customLockRatio : 1); const base = computeRawPresetDims(p, 300, ph, state.swapped); return base.w / base.h; }
+  function syncCustomFromRatio(anchor) { const cw = $('customW'), ch = $('customH'); if (syncingCustom || !cw || !ch || ($('customFree') && $('customFree').checked)) return; const ratio = getActiveBaseRatio(); customLockRatio = ratio; const wVal = parseFloat(cw.value), hVal = parseFloat(ch.value); syncingCustom = true; if (anchor === 'h' && hVal > 0) cw.value = String(clampDim(hVal * ratio)); else if (wVal > 0) ch.value = String(clampDim(wVal / ratio)); syncingCustom = false; }
+  function onCustomDimInput(changed) { if (!isUnlocked() || syncingCustom) return; const cw = $('customW'), ch = $('customH'); if (!cw || !ch) return; const el = changed === 'w' ? cw : ch, clean = el.value.replace(/[^\d]/g, '').slice(0, 4); if (el.value !== clean) el.value = clean; state.userDimsDirty = true; const free = !!($('customFree') && $('customFree').checked), wVal = parseFloat(cw.value), hVal = parseFloat(ch.value); if (!free) { const ratio = getActiveBaseRatio(); customLockRatio = ratio; syncingCustom = true; if (changed === 'w' && wVal > 0) ch.value = String(clampDim(wVal / ratio)); else if (changed === 'h' && hVal > 0) cw.value = String(clampDim(hVal * ratio)); syncingCustom = false; } else if (wVal > 0 && hVal > 0) customLockRatio = wVal / hVal; enforceMobileLimits(true); syncActivePhotoPresetSpec(); renderSlots(); syncCropAspect(); }
+  function onCustomDimBlur(changed) { if (!isUnlocked()) return; const el = changed === 'w' ? $('customW') : $('customH'); if (!el) return; const cur = parseInt(el.value, 10); el.value = String(clampDim(isNaN(cur) ? 800 : cur)); if (!($('customFree') && $('customFree').checked)) syncCustomFromRatio(changed); enforceMobileLimits(false); if (state.dimBlocked) toast('기기 해상도 상한 초과'); syncActivePhotoPresetSpec(); renderSlots(); syncCropAspect(); }
 
   function updateApplyUI() {
     const total = state.photos.length, checkedIds = getCheckedIndices(), btnOne = $('btnApplyOne'), btnAll = $('btnApplyAll');
     if (btnOne && btnAll) {
-      btnOne.disabled = checkedIds.length === 0 || state.dimBlocked;
-      btnAll.disabled = total === 0 || state.dimBlocked || state.overCount;
-      btnOne.textContent = checkedIds.length > 0 ? `선택적용(${checkedIds.length}장)` : '선택적용';
-      btnAll.textContent = total > 0 ? `모두적용(${total}장)` : '모두적용';
+      btnOne.disabled = checkedIds.length === 0 || state.dimBlocked; btnAll.disabled = total === 0 || state.dimBlocked || state.overCount;
+      btnOne.textContent = checkedIds.length > 0 ? `선택적용(${checkedIds.length}장)` : '선택적용'; btnAll.textContent = total > 0 ? `모두적용(${total}장)` : '모두적용';
       if (state.dimBlocked || total === 0) { btnOne.classList.remove('pending'); btnAll.classList.remove('pending'); }
-      else {
-        const pd = snapshotOpts();
-        btnOne.classList.toggle('pending', checkedIds.some((i) => !state.photos[i].applied || !isSameOpts(getPhotoOpts(state.photos[i]), pd)));
-        btnAll.classList.toggle('pending', !state.overCount && state.photos.some((item) => !item.batchReady || !isSameOpts(getPhotoOpts(item), pd)));
-      }
+      else { const pd = snapshotOpts(); btnOne.classList.toggle('pending', checkedIds.some((i) => !state.photos[i].applied || !isSameOpts(getPhotoOpts(state.photos[i]), pd))); btnAll.classList.toggle('pending', !state.overCount && state.photos.some((item) => !item.batchReady || !isSameOpts(getPhotoOpts(item), pd))); }
     }
     updateCardSummaries();
   }
@@ -941,10 +690,12 @@
   function renderPresets() {
     const box = $('presetList'); if (!box) return; box.textContent = '';
     const ph = getEditPhoto() || state.photos[state.activeIdx], all = getPresets(), matched = all.filter((p) => (p.mode === state.mode || p.mode === 'all') && !(state.mode === 'portrait' && p.id === 'custom'));
-    (matched.length ? matched : all).forEach((p) => {
+    const ordered = state.mode === 'portrait' ? matched.slice().sort((a, b) => (a.id === 'daily' ? -1 : (b.id === 'daily' ? 1 : 0))) : matched;
+    (ordered.length ? ordered : all).forEach((p) => {
       const act = p.id === state.presetId; let px = '직접설정';
       if (p.id === 'portrait_orig') { const d = computeRawPresetDims(p, state.dpi, ph, false); px = d.isPlaceholder ? '원본유지' : `${d.w}×${d.h}`; }
-      else if (p.id === 'daily') px = '비율유지'; else if (p.id !== 'custom') { const d = computeRawPresetDims(p, state.dpi, ph, false); px = `${d.w}×${d.h}`; }
+      else if (p.id === 'daily') { const d = computeRawPresetDims(p, state.dpi, ph, false); px = d.isPlaceholder ? '비율유지' : `${d.w}×${d.h}`; }
+      else if (p.id !== 'custom') { const d = computeRawPresetDims(p, state.dpi, ph, false); px = `${d.w}×${d.h}`; }
       const lb = document.createElement('label'); lb.className = 'preset-item' + (act ? ' active' : '');
       const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'preset'; inp.value = p.id; inp.checked = act;
       const sN = document.createElement('span'); sN.className = 'p-name'; sN.textContent = p.name;
@@ -960,12 +711,13 @@
       });
       box.appendChild(lb);
     });
-    updateDropdownLabels(); const cur = getTargetDims(ph); if ($('presetBadge')) $('presetBadge').textContent = (cur.isOrigPreset && cur.isPlaceholder) ? '원본유지' : `${cur.w}×${cur.h}`;
+    updateDropdownLabels(); const cur = getTargetDims(ph); if ($('presetBadge')) $('presetBadge').textContent = formatBadge1(ph, cur);
   }
 
   function selectMode(mode) {
     state.mode = mode; if ($('modeBar')) $('modeBar').querySelectorAll('.mode-chip').forEach((b) => { const onChip = b.dataset.mode === mode; b.classList.toggle('active', onChip); b.setAttribute('aria-selected', onChip ? 'true' : 'false'); });
-    const all = getPresets(), firstPreset = all.find((p) => p.mode === mode) || all[0]; state.presetId = firstPreset.id; state.swapped = false; syncInputsFromPreset(true); enforceMobileLimits(false);
+    const all = getPresets(), firstPreset = (mode === 'portrait' ? all.find((p) => p.id === 'daily') : all.find((p) => p.mode === mode)) || all[0];
+    state.presetId = firstPreset.id; state.swapped = false; syncInputsFromPreset(true); enforceMobileLimits(false);
     const gm = firstPreset.guide || (firstPreset.isId ? 'face' : 'grid');
     if (window.CropSnapEngine) { window.CropSnapEngine.setGuideMode(gm); if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode(resolveSnapModeForPreset(firstPreset)); }
     if ($('btnGuideToggle')) $('btnGuideToggle').textContent = gm === 'face' ? '얼굴선' : '3분할';
@@ -993,11 +745,7 @@
         if (worked) { const wp = document.createElement('span'); wp.className = 'slot-work-pill'; wp.textContent = getWorkBadgeText(ph); btn.appendChild(wp); }
         slots.appendChild(btn);
       }
-      if (state.photos.length > showN) {
-        const more = document.createElement('button'); more.type = 'button'; more.className = 'slot-more-btn'; more.dataset.action = 'more';
-        more.textContent = `나머지 ${state.photos.length - showN}장 더 보기 (전체 ${state.photos.length}장 준비됨)`;
-        slots.appendChild(more);
-      }
+      if (state.photos.length > showN) { const more = document.createElement('button'); more.type = 'button'; more.className = 'slot-more-btn'; more.dataset.action = 'more'; more.textContent = `나머지 ${state.photos.length - showN}장 더 보기 (전체 ${state.photos.length}장 준비됨)`; slots.appendChild(more); }
       const addBtn = document.createElement('button'); addBtn.type = 'button'; addBtn.className = 'slot-btn slot-add-box'; addBtn.dataset.action = 'add';
       const atLimit = state.dimBlocked || state.photos.length >= state.maxPhotos; addBtn.disabled = atLimit;
       const plus = document.createElement('span'); plus.className = 'slot-plus'; plus.textContent = atLimit ? '!' : '+';
@@ -1028,12 +776,10 @@
 
     if (state.editIdx < 0) {
       if (window.CropSnapEngine) window.CropSnapEngine.destroy();
-      if (window.OverlayEditor) { window.OverlayEditor.setBaseCanvas(null); window.OverlayEditor.loadState([], { style: 'none', color: '#ffffff', width: 6 }, defFilter()); }
+      if (window.OverlayEditor) { window.OverlayEditor.setBaseCanvas(null); window.OverlayEditor.loadState([], { style: 'none', color: '#ffffff', width: 12 }, defFilter()); }
       if (imgEl) { imgEl.classList.add('hidden'); imgEl.removeAttribute('src'); }
-      state.curZoom = 1; state.curRot = 0; syncAdjUI();
-      if ($('adjSlider')) $('adjSlider').disabled = true;
-      syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons();
-      renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
+      state.curZoom = 1; state.curRot = 0; syncAdjUI(); if ($('adjSlider')) $('adjSlider').disabled = true;
+      syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
       if ($('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = state.photos.length ? '02 선택·모두적용 대기' : '대기';
       updateCardSummaries(); return;
     }
@@ -1047,16 +793,13 @@
 
     const opts = getPhotoOpts(ph);
     if (!Array.isArray(ph.overlays)) ph.overlays = [];
-    if (!ph.frameBorder) ph.frameBorder = { style: 'none', color: '#ffffff', width: 6 };
+    if (!ph.frameBorder) ph.frameBorder = { style: 'none', color: '#ffffff', width: 12 };
     if (!ph.filterCfg) ph.filterCfg = defFilter();
     if (ph.presetSpec) applyPresetSpecToUI(ph.presetSpec, ph);
-    else {
-      if (!state.userDimsDirty && (state.presetId === 'portrait_orig' || state.presetId === 'daily' || state.presetId === 'custom')) syncInputsFromPreset(false);
-      ph.presetSpec = captureCurrentPresetSpec(ph);
-    }
+    else { if (!state.userDimsDirty && (state.presetId === 'portrait_orig' || state.presetId === 'daily' || state.presetId === 'custom')) syncInputsFromPreset(false); ph.presetSpec = captureCurrentPresetSpec(ph); }
     enforceMobileLimits(true);
     const dims = getTargetDims(ph, opts);
-    if ($('presetBadge')) $('presetBadge').textContent = (dims.isOrigPreset && dims.isPlaceholder) ? '원본유지' : `${dims.w}×${dims.h}`;
+    if ($('presetBadge')) $('presetBadge').textContent = formatBadge1(ph, dims);
     if (imgEl) imgEl.src = ph.safeUrl;
     state.curRot = Number((ph.cropData && ph.cropData.rotate) || 0); state.curZoom = 1; syncAdjUI();
     if ($('adjSlider')) $('adjSlider').disabled = false;
@@ -1075,8 +818,7 @@
         syncAdjUI();
         if (isInitCropCallback || suppressNextCropMark) { isInitCropCallback = false; suppressNextCropMark = false; }
         else if (state.editIdx >= 0 && state.photos[state.editIdx]) markEdited03(state.photos[state.editIdx]);
-        updateCardSummaries();
-        clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 120);
+        updateCardSummaries(); clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 120);
       }, ph.snapMap || null);
       if (!ph.snapMap && !ph._analyzing && ph.safeUrl && window.CropSnapEngine.analyzeImage) {
         ph._analyzing = true;
@@ -1089,12 +831,11 @@
 
   function syncCropAspect() {
     const ph = getEditPhoto(), dims = getTargetDims(ph, ph ? getPhotoOpts(ph) : snapshotOpts());
-    if ($('presetBadge')) $('presetBadge').textContent = (dims.isOrigPreset && dims.isPlaceholder) ? '원본유지' : `${dims.w}×${dims.h}`; syncCropFrameMeta(); updateCardSummaries();
+    if ($('presetBadge')) $('presetBadge').textContent = formatBadge1(ph, dims); syncCropFrameMeta(); updateCardSummaries();
     if (ph && window.CropSnapEngine) {
       suppressNextCropMark = true;
       if (window.CropSnapEngine.setPresetFrames) window.CropSnapEngine.setPresetFrames(getModeFrameSpecs(), state.presetId, true);
-      window.CropSnapEngine.setAspectRatio(dims.aspect);
-      suppressNextCropMark = false;
+      window.CropSnapEngine.setAspectRatio(dims.aspect); suppressNextCropMark = false;
       clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 140);
     }
   }
@@ -1102,14 +843,13 @@
   function makeFileName(index, total, optsOverride, forceBatchSpec) {
     const ph = state.photos[index] || state.photos[0], opts = optsOverride || getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, forceBatchSpec);
     const pName = (dims.p && dims.p.name) ? dims.p.name : getPreset().name;
-    const clean = (dims.isOrigPreset ? '원본지정' : (dims.isOrigRatio ? '원본꾸미기' : pName)).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'picbox';
+    const clean = (dims.isOrigPreset ? '원본지정' : pName).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'picbox';
     const pad = total >= 100 ? String(index + 1).padStart(3, '0') : (total > 1 ? String(index + 1).padStart(2, '0') : '');
     return `${clean}_${dims.w}x${dims.h}_${opts.dpi}dpi${pad ? `_${pad}` : ''}.${opts.fmt}`;
   }
 
   function syncSaveActionUI() {
-    const dev = getDev();
-    const wkCnt = getWorkedIndices().length, btCnt = getBatchIndices().length;
+    const dev = getDev(), wkCnt = getWorkedIndices().length, btCnt = getBatchIndices().length;
     if ($('pvTabWorked')) { $('pvTabWorked').classList.toggle('active', state.pvTab === 'worked'); $('pvTabWorked').setAttribute('aria-selected', state.pvTab === 'worked' ? 'true' : 'false'); }
     if ($('pvTabBatch')) { $('pvTabBatch').classList.toggle('active', state.pvTab === 'batch'); $('pvTabBatch').setAttribute('aria-selected', state.pvTab === 'batch' ? 'true' : 'false'); }
     if ($('pvTabWorkedCnt')) $('pvTabWorkedCnt').textContent = wkCnt + '장';
@@ -1121,76 +861,50 @@
 
     const showBatchOpt = (state.pvTab === 'batch' && !dev.isIOS && selCnt > 1);
     if ($('pvBatchOptBar')) $('pvBatchOptBar').classList.toggle('hidden', !showBatchOpt);
-    if ($('btnBatchEach')) {
-      $('btnBatchEach').classList.toggle('active', state.batchOutMode === 'each');
-      $('btnBatchEach').textContent = dev.isDesktop && window.showDirectoryPicker ? '폴더에 각각' : '1장씩 바로';
-    }
+    if ($('btnBatchEach')) { $('btnBatchEach').classList.toggle('active', state.batchOutMode === 'each'); $('btnBatchEach').textContent = dev.isDesktop && window.showDirectoryPicker ? '폴더에 각각' : '1장씩 바로'; }
     if ($('btnBatchZip')) $('btnBatchZip').classList.toggle('active', state.batchOutMode === 'zip');
-    if ($('pvBatchOptLbl')) {
-      if (dev.isDesktop) $('pvBatchOptLbl').textContent = window.showDirectoryPicker ? 'PC 모두저장 방식 (폴더 자동추천)' : 'PC 모두저장 방식 (ZIP 추천)';
-      else $('pvBatchOptLbl').textContent = selCnt >= 6 ? '저장방식 (6장↑ ZIP 추천)' : '저장방식 (5장↓ 갤러리 바로 추천)';
-    }
+    if ($('pvBatchOptLbl')) { if (dev.isDesktop) $('pvBatchOptLbl').textContent = window.showDirectoryPicker ? 'PC 모두저장 방식 (폴더 자동추천)' : 'PC 모두저장 방식 (ZIP 추천)'; else $('pvBatchOptLbl').textContent = selCnt >= 6 ? '저장방식 (6장↑ ZIP 추천)' : '저장방식 (5장↓ 갤러리 바로 추천)'; }
 
     const isIosSplit = (dev.isIOS && selCnt > 10);
     if ($('pvIosBatchBar')) $('pvIosBatchBar').classList.toggle('hidden', !isIosSplit);
     if (isIosSplit) {
-      const totalRounds = Math.ceil(selCnt / 10), curRound = Math.floor(state.iosBatchOffset / 10) + 1;
-      const endPos = Math.min(selCnt, state.iosBatchOffset + 10);
+      const totalRounds = Math.ceil(selCnt / 10), curRound = Math.floor(state.iosBatchOffset / 10) + 1, endPos = Math.min(selCnt, state.iosBatchOffset + 10);
       if ($('pvIosStepPill')) $('pvIosStepPill').textContent = `${curRound}/${totalRounds} 회차`;
-      if ($('pvIosBatchTxt')) $('pvIosBatchTxt').textContent = state.iosBatchOffset === 0
-        ? `ZIP 없이 10장씩 안전 사진첩 저장 (${state.iosBatchOffset + 1}~${endPos}번)`
-        : `이전 10장 완료! 이어서 ${state.iosBatchOffset + 1}~${endPos}번 저장`;
+      if ($('pvIosBatchTxt')) $('pvIosBatchTxt').textContent = state.iosBatchOffset === 0 ? `ZIP 없이 10장씩 안전 사진첩 저장 (${state.iosBatchOffset + 1}~${endPos}번)` : `이전 10장 완료! 이어서 ${state.iosBatchOffset + 1}~${endPos}번 저장`;
     }
 
     const bMain = $('btnMainSave'), bKakao = $('btnKakaoShare'), bFile = $('btnFileZip');
     if (bMain) {
       bMain.disabled = disabled;
-      if (selCnt === 0) {
-        bMain.textContent = state.pvTab === 'batch' ? '02 [모두적용] 후 저장 가능' : '03·04 작업 후 저장 가능';
-      } else if (dev.isIOS) {
-        const endPos = Math.min(selCnt, state.iosBatchOffset + 10), chunk = endPos - state.iosBatchOffset;
-        bMain.textContent = isIosSplit ? `📲 사진첩 바로저장 (${state.iosBatchOffset + 1}~${endPos}번 · ${chunk}장)` : `📲 사진첩 바로저장 (${selCnt}장)`;
-      } else if (dev.isDesktop) {
-        const useZip = (state.pvTab === 'batch' && selCnt > 1 && state.batchOutMode === 'zip') || (selCnt > 1 && !window.showDirectoryPicker);
-        bMain.textContent = selCnt === 1 ? '💾 내 컴퓨터에 바로저장 (1장)' : (useZip ? `📦 파일 묶음 저장 (${selCnt}장)` : `📁 폴더 선택해 모두저장 (${selCnt}장)`);
-      } else {
-        const useZip = (state.pvTab === 'batch' && selCnt > 1 && state.batchOutMode === 'zip');
-        bMain.textContent = useZip ? `📦 ZIP/PDF 파일 저장 (${selCnt}장)` : `🖼️ 갤러리 바로저장 (${selCnt}장)`;
-      }
+      if (selCnt === 0) bMain.textContent = state.pvTab === 'batch' ? '02 [모두적용] 후 저장 가능' : '03·04 작업 후 저장 가능';
+      else if (dev.isIOS) { const endPos = Math.min(selCnt, state.iosBatchOffset + 10), chunk = endPos - state.iosBatchOffset; bMain.textContent = isIosSplit ? `📲 사진첩 바로저장 (${state.iosBatchOffset + 1}~${endPos}번 · ${chunk}장)` : `📲 사진첩 바로저장 (${selCnt}장)`; }
+      else if (dev.isDesktop) { const useZip = (state.pvTab === 'batch' && selCnt > 1 && state.batchOutMode === 'zip') || (selCnt > 1 && !window.showDirectoryPicker); bMain.textContent = selCnt === 1 ? '💾 내 컴퓨터에 바로저장 (1장)' : (useZip ? `📦 파일 묶음 저장 (${selCnt}장)` : `📁 폴더 선택해 모두저장 (${selCnt}장)`); }
+      else { const useZip = (state.pvTab === 'batch' && selCnt > 1 && state.batchOutMode === 'zip'); bMain.textContent = useZip ? `📦 ZIP/PDF 파일 저장 (${selCnt}장)` : `🖼️ 갤러리 바로저장 (${selCnt}장)`; }
     }
-    if (bKakao) {
-      bKakao.disabled = disabled;
-      bKakao.textContent = selCnt > 10 && dev.isMobile ? '💬 카톡·공유 (10장씩)' : '💬 카톡 · 공유';
-    }
-    if (bFile) {
-      bFile.disabled = disabled;
-      bFile.textContent = selCnt > 1 ? '📦 파일저장(ZIP/PDF)' : '📦 단일 파일저장';
-    }
+    if (bKakao) { bKakao.disabled = disabled; bKakao.textContent = selCnt > 10 && dev.isMobile ? '💬 카톡·공유 (10장씩)' : '💬 카톡 · 공유'; }
+    if (bFile) { bFile.disabled = disabled; bFile.textContent = selCnt > 1 ? '📦 파일저장(ZIP/PDF)' : '📦 단일 파일저장'; }
   }
 
   function openPvZoomModal(idx) {
     if (!isUnlocked() || idx < 0 || !state.photos[idx]) return;
     const ph = state.photos[idx], opts = getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, state.pvTab === 'batch');
-    const modal = $('pvZoomModal'), img = $('pvZoomImg'), title = $('pvZoomTitle'), meta = $('pvZoomMeta');
-    if (!modal || !img) return;
+    const modal = $('pvZoomModal'), img = $('pvZoomImg'), title = $('pvZoomTitle'), meta = $('pvZoomMeta'); if (!modal || !img) return;
     img.src = ph.pvUrl || ph.safeUrl || ph.thumbUrl;
     const isSel = state.pvTab === 'batch' ? ph.batchSelected !== false : ph.selected !== false;
     if (title) title.textContent = `#${idx + 1}번 미리보기 [${getWorkBadgeText(ph) || '01규격'}] (${isSel ? '선택됨' : '해제됨'})`;
     const sz = ph.pvBytes > 0 ? (ph.pvBytes / 1024).toFixed(1) + ' KB' : formatFileBytes(ph.origBytes);
-    if (meta) meta.textContent = `${makeFileName(idx, getTabPhotoIndices().length || 1, opts, state.pvTab === 'batch')} · ${ph.pvW || dims.w}×${ph.pvH || dims.h}px · ${sz}`;
+    if (meta) meta.textContent = `${makeFileName(idx, getTabPhotoIndices().length || 1, opts, state.pvTab === 'batch')} · ${ph.pvW || dims.w}×${ph.pvH || dims.h}px (원본 ${ph.origWidth}×${ph.origHeight}) · ${sz}`;
     modal.classList.remove('hidden'); modal.setAttribute('aria-hidden', 'false');
   }
   function closePvZoomModal() { const modal = $('pvZoomModal'); if (!modal) return; modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); }
 
   function describePhotoEdits(ph) {
-    if (!ph) return '미작업';
-    const tags = [];
+    if (!ph) return '미작업'; const tags = [];
     if (ph.edited03) tags.push(ph.cropData && ph.cropData.rotate ? '03크롭·회전' + Number(ph.cropData.rotate).toFixed(1) + '°' : '03사진맞추기');
-    else tags.push(state.pvTab === 'batch' ? '01규격 자동맞춤' : '원본비율');
+    else tags.push(state.pvTab === 'batch' ? '01규격 자동맞춤' : '일상고화질');
     const ovs = Array.isArray(ph.overlays) ? ph.overlays : [];
     const shCnt = ovs.filter((x) => x.kind === 'shape').length, txCnt = ovs.filter((x) => x.kind === 'text').length;
-    if (shCnt) tags.push('도형' + shCnt);
-    if (txCnt) tags.push('문자' + txCnt);
+    if (shCnt) tags.push('도형' + shCnt); if (txCnt) tags.push('문자' + txCnt);
     if (window.ProEffects && window.ProEffects.hasBorderActive(ph.frameBorder)) tags.push((window.ProEffects.BORDER_NAME_MAP && window.ProEffects.BORDER_NAME_MAP[ph.frameBorder.style]) || '테두리');
     if (window.ProFilters && window.ProFilters.hasActive(ph.filterCfg)) tags.push(window.ProFilters.summarize(ph.filterCfg));
     if (window.ProEffects && window.ProEffects.hasFxActive(ph.filterCfg)) tags.push(window.ProEffects.summarize(ph.filterCfg, null));
@@ -1203,14 +917,14 @@
     state.pvViewIdx = viewIdx;
     if (viewIdx < 0 || !state.photos[viewIdx]) {
       ['metaDim', 'metaSpec', 'metaSize', 'metaName'].forEach((k) => { if ($(k)) $(k).textContent = '-'; });
-      if ($('metaTotalRow')) $('metaTotalRow').classList.add('hidden');
-      if ($('pvSmartFill')) $('pvSmartFill').classList.add('hidden');
+      if ($('metaTotalRow')) $('metaTotalRow').classList.add('hidden'); if ($('pvSmartFill')) $('pvSmartFill').classList.add('hidden');
       syncSaveActionUI(); updateCardSummaries(); return;
     }
-    const ph = state.photos[viewIdx], opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch';
-    const dims = getEffectiveDims(ph, opts, isBatch);
+    const ph = state.photos[viewIdx], opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch', dims = getEffectiveDims(ph, opts, isBatch);
+    const outW = ph.pvW || dims.w, outH = ph.pvH || dims.h;
     const kbStr = ph.pvBytes > 0 ? (ph.pvBytes / 1024).toFixed(1) + ' KB' : (ph.lazy ? '스트리밍 대기' : '계산중…');
-    if ($('metaDim')) $('metaDim').textContent = `${ph.pvW || dims.w} × ${ph.pvH || dims.h} px` + (dims.isOrigRatio ? ' (원본비율)' : '');
+    const origSuffix = (ph.origWidth > 0 && (ph.origWidth !== outW || ph.origHeight !== outH)) ? ` (원본 ${ph.origWidth}×${ph.origHeight})` : '';
+    if ($('metaDim')) $('metaDim').textContent = `${outW}×${outH} px${origSuffix}`;
     if ($('metaSpec')) $('metaSpec').textContent = `${opts.fmt} / ${opts.dpi}dpi / ${formatKbLabel(opts.maxKb)} [${getWorkBadgeText(ph)}]`;
     if ($('metaSize')) $('metaSize').textContent = (opts.fmt === 'jpg' || opts.fmt === 'png') ? kbStr : `약 ${kbStr} (${opts.fmt})`;
     if ($('metaName')) $('metaName').textContent = makeFileName(viewIdx, total, opts, isBatch);
@@ -1220,11 +934,7 @@
     if ($('pvSmartFill')) $('pvSmartFill').classList.toggle('hidden', !isMulti);
     if (isMulti) {
       let sumBytes = 0, estCnt = 0;
-      selIds.forEach((si) => {
-        const pItem = state.photos[si];
-        if (pItem && pItem.pvBytes > 0) sumBytes += pItem.pvBytes;
-        else { sumBytes += Math.min(240000, ((pItem && pItem.origBytes) || 120000) * 0.25); estCnt++; }
-      });
+      selIds.forEach((si) => { const pItem = state.photos[si]; if (pItem && pItem.pvBytes > 0) sumBytes += pItem.pvBytes; else { sumBytes += Math.min(240000, ((pItem && pItem.origBytes) || 120000) * 0.25); estCnt++; } });
       const sumTxt = (estCnt > 0 ? '약 ' : '') + (sumBytes >= 1048576 ? (sumBytes / 1048576).toFixed(1) + ' MB' : (sumBytes / 1024).toFixed(0) + ' KB');
       if ($('metaTotal')) $('metaTotal').textContent = `${sumTxt} (${selIds.length}장)`;
       const pct = total > 0 ? Math.round((selIds.length / total) * 100) : 0;
@@ -1247,51 +957,33 @@
     const head = $('pvSelHead'), wrap = $('pvThumbWrap'), grid = $('pvThumbGrid'), singleImg = $('previewImg'), none = $('previewNone');
     if (!wrap || !grid) return;
     if (total === 0) {
-      if (head) head.classList.add('hidden');
-      wrap.classList.remove('is-multi');
-      grid.classList.add('hidden'); grid.textContent = '';
+      if (head) head.classList.add('hidden'); wrap.classList.remove('is-multi'); grid.classList.add('hidden'); grid.textContent = '';
       if (singleImg) { singleImg.classList.add('hidden'); singleImg.removeAttribute('src'); }
       if (none) { none.textContent = state.pvTab === 'batch' ? '02번에서 [모두적용]을\n눌러주세요' : '03·04 작업 후\n표시됩니다'; none.classList.remove('hidden'); }
       syncSaveActionUI(); return;
     }
     if (total === 1) {
-      const idx = tabIds[0], ph = state.photos[idx];
-      if (state.pvTab === 'batch') ph.batchSelected = true; else ph.selected = true;
-      state.pvViewIdx = idx;
-      if (head) head.classList.add('hidden');
-      wrap.classList.remove('is-multi'); grid.classList.add('hidden'); grid.textContent = '';
-      if (none) none.classList.add('hidden');
-      if (singleImg) { singleImg.src = ph.pvUrl || ph.safeUrl || ph.thumbUrl; singleImg.classList.remove('hidden'); }
+      const idx = tabIds[0], ph = state.photos[idx]; if (state.pvTab === 'batch') ph.batchSelected = true; else ph.selected = true; state.pvViewIdx = idx;
+      if (head) head.classList.add('hidden'); wrap.classList.remove('is-multi'); grid.classList.add('hidden'); grid.textContent = '';
+      if (none) none.classList.add('hidden'); if (singleImg) { singleImg.src = ph.pvUrl || ph.safeUrl || ph.thumbUrl; singleImg.classList.remove('hidden'); }
       syncSaveActionUI(); return;
     }
     const selIds = getTabSelectedIndices();
-    if (head) head.classList.remove('hidden');
-    if ($('pvSelCount')) $('pvSelCount').textContent = `${selIds.length}/${total} 선택`;
+    if (head) head.classList.remove('hidden'); if ($('pvSelCount')) $('pvSelCount').textContent = `${selIds.length}/${total} 선택`;
     if ($('btnPvToggleAll')) $('btnPvToggleAll').textContent = selIds.length === total ? '전체해제' : '전체선택';
-    wrap.classList.add('is-multi');
-    if (singleImg) singleImg.classList.add('hidden');
-    if (none) none.classList.add('hidden');
+    wrap.classList.add('is-multi'); if (singleImg) singleImg.classList.add('hidden'); if (none) none.classList.add('hidden');
     grid.classList.remove('hidden'); grid.textContent = '';
     if (!tabIds.includes(state.pvViewIdx)) state.pvViewIdx = tabIds.includes(state.editIdx) ? state.editIdx : tabIds[0];
-
     const maxRender = Math.min(tabIds.length, 120);
     for (let k = 0; k < maxRender; k++) {
-      const origIdx = tabIds[k], ph = state.photos[origIdx];
-      const isSel = state.pvTab === 'batch' ? ph.batchSelected !== false : ph.selected !== false;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pv-th-item' + (isSel ? ' selected' : '') + (origIdx === state.pvViewIdx ? ' viewing' : '');
-      btn.dataset.idx = String(origIdx);
-      const im = document.createElement('img');
-      im.src = ph.pvUrl || ph.thumbUrl || ph.safeUrl || ''; im.alt = (origIdx + 1) + '번'; im.draggable = false;
+      const origIdx = tabIds[k], ph = state.photos[origIdx], isSel = state.pvTab === 'batch' ? ph.batchSelected !== false : ph.selected !== false;
+      const btn = document.createElement('button'); btn.type = 'button';
+      btn.className = 'pv-th-item' + (isSel ? ' selected' : '') + (origIdx === state.pvViewIdx ? ' viewing' : ''); btn.dataset.idx = String(origIdx);
+      const im = document.createElement('img'); im.src = ph.pvUrl || ph.thumbUrl || ph.safeUrl || ''; im.alt = (origIdx + 1) + '번'; im.draggable = false;
       const nm = document.createElement('span'); nm.className = 'pv-th-num'; nm.textContent = String(origIdx + 1);
       const ck = document.createElement('span'); ck.className = 'pv-th-chk'; ck.textContent = '✓';
-      const wk = document.createElement('span');
-      const isWorkedItem = isPhotoWorked(ph);
-      wk.className = 'pv-th-work' + (isWorkedItem ? '' : ' spec');
-      wk.textContent = getWorkBadgeText(ph) || '01규격';
-      btn.append(im, nm, ck, wk);
-      grid.appendChild(btn);
+      const wk = document.createElement('span'); wk.className = 'pv-th-work' + (isPhotoWorked(ph) ? '' : ' spec'); wk.textContent = getWorkBadgeText(ph) || '01규격';
+      btn.append(im, nm, ck, wk); grid.appendChild(btn);
     }
     syncSaveActionUI();
   }
@@ -1309,32 +1001,26 @@
     } else {
       c = await renderOriginalCanvas(ph, dims.w, dims.h, !isPng, preferOrig);
     }
-    if (c && ph.edited04 && window.OverlayEditor) {
-      window.OverlayEditor.compositeToCanvas(c, ph.overlays, ph.frameBorder, ph.filterCfg, isPng);
-    }
+    if (c && ph.edited04 && window.OverlayEditor) window.OverlayEditor.compositeToCanvas(c, ph.overlays, ph.frameBorder, ph.filterCfg, isPng);
     return c;
   }
 
   async function ensureAllPreviews() {
-    const myBatch = ++pvBatchSeq;
-    const tabIds = getTabPhotoIndices();
+    const myBatch = ++pvBatchSeq, tabIds = getTabPhotoIndices();
     if (!tabIds.length) { renderPreviewGrid(); renderPreviewMetaAndSmart(-1); return; }
     if (state.editIdx >= 0 && tabIds.includes(state.editIdx)) await updateLivePreview(false);
     if (myBatch !== pvBatchSeq) return;
-
     const maxPreRender = tabIds.length > 30 ? Math.min(2, tabIds.length) : tabIds.length;
     for (let k = 0; k < maxPreRender; k++) {
       if (myBatch !== pvBatchSeq) return;
-      const i = tabIds[k];
-      if (i === state.editIdx && state.photos[i] && state.photos[i].pvBytes > 0) continue;
+      const i = tabIds[k]; if (i === state.editIdx && state.photos[i] && state.photos[i].pvBytes > 0) continue;
       const ph = state.photos[i]; if (!ph || (ph.pvUrl && ph.pvBytes > 0)) continue;
       try {
         const opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch', dims = getEffectiveDims(ph, opts, isBatch), isPng = opts.fmt === 'png';
         if (isDimOverLimit(dims.w, dims.h, !!dims.isOrigPreset)) continue;
         await nextTick();
         const c = await renderOnePhotoCanvas(i, isBatch); if (!c || myBatch !== pvBatchSeq) { if (c) { c.width = 0; c.height = 0; } continue; }
-        const outW = c.width || dims.w, outH = c.height || dims.h;
-        const blob = await window.ImageConverter.toRasterBlob(c, isPng ? 'png' : 'jpg', opts.dpi, opts.maxKb);
+        const outW = c.width || dims.w, outH = c.height || dims.h, blob = await window.ImageConverter.toRasterBlob(c, isPng ? 'png' : 'jpg', opts.dpi, opts.maxKb);
         c.width = 0; c.height = 0;
         if (myBatch !== pvBatchSeq || !state.photos[i] || state.photos[i] !== ph) continue;
         if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} }
@@ -1344,19 +1030,12 @@
         renderPreviewMetaAndSmart(state.pvViewIdx);
       } catch (_) {}
     }
-    if (myBatch === pvBatchSeq && $('statusText') && !state.dimBlocked && !state.overCount) {
-      $('statusText').textContent = (state.pvTab === 'batch' ? '모두저장 ' : '꾸밈저장 ') + `${tabIds.length}장 준비`;
-    }
+    if (myBatch === pvBatchSeq && $('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = (state.pvTab === 'batch' ? '모두저장 ' : '꾸밈저장 ') + `${tabIds.length}장 준비`;
   }
 
   async function updateLivePreview(skipOvBase) {
-    const mySeq = ++previewSeq;
-    const ph = getEditPhoto();
-    if (!ph) {
-      renderPreviewGrid(); renderPreviewMetaAndSmart(-1);
-      if ($('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = state.photos.length ? '02 선택·모두적용 대기' : '대기';
-      return;
-    }
+    const mySeq = ++previewSeq, ph = getEditPhoto();
+    if (!ph) { renderPreviewGrid(); renderPreviewMetaAndSmart(-1); if ($('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = state.photos.length ? '02 선택·모두적용 대기' : '대기'; return; }
     if (state.dimBlocked) { if ($('statusText')) $('statusText').textContent = '초고해상도 차단'; return; }
     const opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch', dims = getEffectiveDims(ph, opts, isBatch), isPng = opts.fmt === 'png';
     if (isDimOverLimit(dims.w, dims.h, !!dims.isOrigPreset)) return;
@@ -1365,11 +1044,7 @@
       if (ph.edited03 && window.CropSnapEngine && window.CropSnapEngine.getInstance()) canvas = window.CropSnapEngine.renderCanvas(dims.w, dims.h, !isPng);
       if (!canvas) canvas = (ph.edited03 || isBatch) ? await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, !isPng, dims.autoMode) : await renderOriginalCanvas(ph, dims.w, dims.h, !isPng);
       if (!canvas || mySeq !== previewSeq) return;
-      if (!skipOvBase && window.OverlayEditor) {
-        window.OverlayEditor.setBaseCanvas(canvas);
-        syncEditorEmptyMessages();
-        if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
-      }
+      if (!skipOvBase && window.OverlayEditor) { window.OverlayEditor.setBaseCanvas(canvas); syncEditorEmptyMessages(); if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady(); }
       if (ph.edited04 && window.OverlayEditor) window.OverlayEditor.compositeToCanvas(canvas, ph.overlays, ph.frameBorder, ph.filterCfg, isPng);
       if (isPhotoWorked(ph) || ph.batchReady) {
         const blob = await window.ImageConverter.toRasterBlob(canvas, isPng ? 'png' : 'jpg', opts.dpi, opts.maxKb);
@@ -1382,31 +1057,31 @@
       const tabIds = getTabPhotoIndices();
       if (tabIds.length > 0 && (!tabIds.includes(state.pvViewIdx) || tabIds.length === 1)) state.pvViewIdx = tabIds.includes(state.editIdx) ? state.editIdx : tabIds[0];
       renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
-    } catch (_) {
-      if (mySeq === previewSeq && $('statusText')) $('statusText').textContent = '미리보기 대기';
-    } finally { if (canvas) { canvas.width = 0; canvas.height = 0; } }
+    } catch (_) { if (mySeq === previewSeq && $('statusText')) $('statusText').textContent = '미리보기 대기'; }
+    finally { if (canvas) { canvas.width = 0; canvas.height = 0; } }
   }
 
   function showProgress(onShow, cur, total, label) {
-    const wrap = $('pvProgWrap'); if (!wrap) return;
-    wrap.classList.toggle('hidden', !onShow);
-    if (!onShow) return;
+    const wrap = $('pvProgWrap'); if (!wrap) return; wrap.classList.toggle('hidden', !onShow); if (!onShow) return;
     const pct = total > 0 ? Math.min(100, Math.round((cur / total) * 100)) : 0;
-    if ($('pvProgBar')) $('pvProgBar').style.width = pct + '%';
-    if ($('pvProgTxt')) $('pvProgTxt').textContent = label || `처리 중 ${cur} / ${total}장 (${pct}%)`;
+    if ($('pvProgBar')) $('pvProgBar').style.width = pct + '%'; if ($('pvProgTxt')) $('pvProgTxt').textContent = label || `처리 중 ${cur} / ${total}장 (${pct}%)`;
   }
 
   async function ensureSelectedFonts(indices) {
     if (!window.ProStudio || !window.ProStudio.ensureFontsReady) return;
     const allOv = [];
-    indices.forEach((si) => { if (state.photos[si] && Array.isArray(state.photos[si].overlays)) allOv.push(...state.photos[si].overlays); });
+    indices.forEach((si) => {
+      const ph = state.photos[si];
+      if (!ph) return;
+      if (Array.isArray(ph.overlays)) allOv.push(...ph.overlays);
+      if (ph.frameBorder && ph.frameBorder.style === 'polaroid' && ph.frameBorder.polFont) allOv.push({ fontFamily: ph.frameBorder.polFont });
+    });
     if (allOv.length) await window.ProStudio.ensureFontsReady(allOv);
   }
 
   async function encodeOneFile(origIdx, total, forceImage, forceBatchSpec) {
     const ph = state.photos[origIdx], opts = getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, forceBatchSpec);
-    const c = await renderOnePhotoCanvas(origIdx, forceBatchSpec, true);
-    if (!c) return null;
+    const c = await renderOnePhotoCanvas(origIdx, forceBatchSpec, true); if (!c) return null;
     try {
       const targetFmt = forceImage ? ((opts.fmt === 'png' || opts.fmt === 'gif') ? opts.fmt : 'jpg') : opts.fmt;
       let blob = null;
@@ -1418,40 +1093,24 @@
     } finally { c.width = 0; c.height = 0; }
   }
 
-  function triggerDownload(blob, filename) {
-    const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
+  function triggerDownload(blob, filename) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
   async function saveViaPickerOrDownload(blob, filename) {
     if (window.showSaveFilePicker && getDev().isDesktop) {
-      try {
-        const h = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: '변환 파일', accept: { [blob.type || 'application/octet-stream']: ['.' + filename.split('.').pop()] } }] });
-        const w = await h.createWritable(); await w.write(blob); await w.close(); toast('선택 폴더에 저장 완료'); return true;
-      } catch (e) { if (e && e.name === 'AbortError') return false; }
+      try { const h = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: '변환 파일', accept: { [blob.type || 'application/octet-stream']: ['.' + filename.split('.').pop()] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close(); toast('선택 폴더에 저장 완료'); return true; }
+      catch (e) { if (e && e.name === 'AbortError') return false; }
     }
     triggerDownload(blob, filename); toast('저장 완료: ' + filename); return true;
   }
-
   async function runOsSharePureFiles(files) {
     const sf = files.map((f) => new File([f.blob], f.name, { type: f.blob.type }));
-    if (navigator.canShare && navigator.canShare({ files: sf })) {
-      try { await navigator.share({ files: sf }); return 'ok'; }
-      catch (e) { if (e && e.name === 'AbortError') return 'abort'; }
-    }
+    if (navigator.canShare && navigator.canShare({ files: sf })) { try { await navigator.share({ files: sf }); return 'ok'; } catch (e) { if (e && e.name === 'AbortError') return 'abort'; } }
     return 'unsupported';
   }
-
   async function deliverPackFile(blob, filename) {
-    const dev = getDev();
-    if (dev.isMobile) {
-      showProgress(false);
-      const res = await runOsSharePureFiles([{ name: filename, blob }]);
-      if (res === 'ok') { toast('공유·파일저장 창에서 저장 완료'); return true; }
-      if (res === 'abort') return false;
-      triggerDownload(blob, filename);
-      toast('다운로드 폴더에 저장 완료: ' + filename);
-      return true;
+    if (getDev().isMobile) {
+      showProgress(false); const res = await runOsSharePureFiles([{ name: filename, blob }]);
+      if (res === 'ok') { toast('공유·파일저장 창에서 저장 완료'); return true; } if (res === 'abort') return false;
+      triggerDownload(blob, filename); toast('다운로드 폴더에 저장 완료: ' + filename); return true;
     }
     return await saveViaPickerOrDownload(blob, filename);
   }
@@ -1461,96 +1120,55 @@
     const metas = selIndices.map((idx) => { const ph = state.photos[idx], opts = getPhotoOpts(ph); return { idx, ph, opts, dims: getEffectiveDims(ph, opts, forceBatchSpec) }; });
     const allPdfSame = metas.length > 0 && metas.every((x) => x.opts.fmt === 'pdf' && x.opts.pdfMode === metas[0].opts.pdfMode && x.opts.dpi === metas[0].opts.dpi);
     const allGifAnimSame = metas.length > 1 && metas.every((x) => x.opts.fmt === 'gif' && x.opts.gifMode !== 'single' && x.opts.gifMode === metas[0].opts.gifMode);
-
-    if (total === 1) {
-      showProgress(true, 1, 1, '단일 파일 생성 중…');
-      const f = await encodeOneFile(selIndices[0], 1, false, forceBatchSpec);
-      if (f) await deliverPackFile(f.blob, f.name);
-      return true;
-    }
+    if (total === 1) { showProgress(true, 1, 1, '단일 파일 생성 중…'); const f = await encodeOneFile(selIndices[0], 1, false, forceBatchSpec); if (f) await deliverPackFile(f.blob, f.name); return true; }
     if (allPdfSame && window.ImageConverter.toPdfBlobSequential) {
       const f0 = metas[0];
-      const blob = await window.ImageConverter.toPdfBlobSequential(total, async (i) => {
-        if (state.saveAborted) return null;
-        showProgress(true, i + 1, total, `통합 PDF 생성 (${i + 1}/${total})…`); await nextTick();
-        return await renderOnePhotoCanvas(metas[i].idx, forceBatchSpec, true);
-      }, { dpi: f0.opts.dpi, pdfMode: f0.opts.pdfMode, mmW: f0.dims.mmW, mmH: f0.dims.mmH });
+      const blob = await window.ImageConverter.toPdfBlobSequential(total, async (i) => { if (state.saveAborted) return null; showProgress(true, i + 1, total, `통합 PDF 생성 (${i + 1}/${total})…`); await nextTick(); return await renderOnePhotoCanvas(metas[i].idx, forceBatchSpec, true); }, { dpi: f0.opts.dpi, pdfMode: f0.opts.pdfMode, mmW: f0.dims.mmW, mmH: f0.dims.mmH });
       if (blob && !state.saveAborted) await deliverPackFile(blob, makeFileName(f0.idx, 1, f0.opts, forceBatchSpec));
       return !state.saveAborted;
     }
     if (allGifAnimSame) {
       const frames = []; let bw = 0, bh = 0;
       for (let i = 0; i < total; i++) {
-        if (state.saveAborted) return false;
-        showProgress(true, i + 1, total, `GIF 프레임 (${i + 1}/${total})…`); await nextTick();
+        if (state.saveAborted) return false; showProgress(true, i + 1, total, `GIF 프레임 (${i + 1}/${total})…`); await nextTick();
         const c = await renderOnePhotoCanvas(metas[i].idx, forceBatchSpec, true); if (!c) continue;
         if (!bw) { bw = c.width; bh = c.height; }
         let src = c; if (c.width !== bw || c.height !== bh) { const nc = document.createElement('canvas'); nc.width = bw; nc.height = bh; nc.getContext('2d').drawImage(c, 0, 0, bw, bh); c.width = 0; c.height = 0; src = nc; }
         frames.push(src.getContext('2d').getImageData(0, 0, bw, bh)); src.width = 0; src.height = 0;
       }
-      if (frames.length) {
-        showProgress(true, total, total, 'GIF 움짤 인코딩 중…'); await nextTick();
-        const blob = window.ImageConverter.toGifBlobFromFrames(frames, bw, bh, metas[0].opts.gifMode === 'anim500' ? 500 : 1000);
-        await deliverPackFile(blob, makeFileName(metas[0].idx, 1, metas[0].opts, forceBatchSpec));
-      }
+      if (frames.length) { showProgress(true, total, total, 'GIF 움짤 인코딩 중…'); await nextTick(); const blob = window.ImageConverter.toGifBlobFromFrames(frames, bw, bh, metas[0].opts.gifMode === 'anim500' ? 500 : 1000); await deliverPackFile(blob, makeFileName(metas[0].idx, 1, metas[0].opts, forceBatchSpec)); }
       return true;
     }
     const CHUNK = 100, parts = Math.ceil(total / CHUNK);
     for (let pt = 0; pt < parts; pt++) {
       if (state.saveAborted) return false;
       const start = pt * CHUNK, end = Math.min(total, start + CHUNK), bucket = [];
-      for (let i = start; i < end; i++) {
-        if (state.saveAborted) return false;
-        showProgress(true, i + 1, total, `파일 변환 중 (${i + 1}/${total}장)…`); await nextTick();
-        const f = await encodeOneFile(selIndices[i], total, false, forceBatchSpec);
-        if (f) bucket.push(f);
-      }
-      if (bucket.length) {
-        showProgress(true, end, total, parts > 1 ? `ZIP 압축 (${pt + 1}/${parts})…` : `ZIP 압축 (${bucket.length}장)…`); await nextTick();
-        const zip = await window.ImageConverter.toZipBlob(bucket);
-        const zName = parts > 1 ? `사진변환_${start + 1}-${end}.zip` : `사진변환_${bucket.length}장.zip`;
-        await deliverPackFile(zip, zName);
-        if (parts > 1) await new Promise((r) => setTimeout(r, 350));
-      }
+      for (let i = start; i < end; i++) { if (state.saveAborted) return false; showProgress(true, i + 1, total, `파일 변환 중 (${i + 1}/${total}장)…`); await nextTick(); const f = await encodeOneFile(selIndices[i], total, false, forceBatchSpec); if (f) bucket.push(f); }
+      if (bucket.length) { showProgress(true, end, total, parts > 1 ? `ZIP 압축 (${pt + 1}/${parts})…` : `ZIP 압축 (${bucket.length}장)…`); await nextTick(); const zip = await window.ImageConverter.toZipBlob(bucket); await deliverPackFile(zip, parts > 1 ? `사진변환_${start + 1}-${end}.zip` : `사진변환_${bucket.length}장.zip`); if (parts > 1) await new Promise((r) => setTimeout(r, 350)); }
     }
     return true;
   }
 
   async function saveStreamToDirectory(selIndices, forceBatchSpec) {
-    let dh = null;
-    try { dh = await window.showDirectoryPicker({ mode: 'readwrite' }); }
-    catch (e) { if (e && e.name === 'AbortError') return 'abort'; return 'unsupported'; }
+    let dh = null; try { dh = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { if (e && e.name === 'AbortError') return 'abort'; return 'unsupported'; }
     const total = selIndices.length; let saved = 0;
-    for (let i = 0; i < total; i++) {
-      if (state.saveAborted) break;
-      showProgress(true, i + 1, total, `폴더 자동저장 중 (${i + 1}/${total}장)…`); await nextTick();
-      const f = await encodeOneFile(selIndices[i], total, false, forceBatchSpec);
-      if (!f) continue;
-      const fh = await dh.getFileHandle(f.name, { create: true });
-      const wr = await fh.createWritable(); await wr.write(f.blob); await wr.close();
-      saved++;
-    }
-    if (state.saveAborted) toast(`사용자 중단 · ${saved}장까지 저장 완료`);
-    else toast(`선택 폴더에 ${saved}장 스트리밍 저장 완료!`);
+    for (let i = 0; i < total; i++) { if (state.saveAborted) break; showProgress(true, i + 1, total, `폴더 자동저장 중 (${i + 1}/${total}장)…`); await nextTick(); const f = await encodeOneFile(selIndices[i], total, false, forceBatchSpec); if (!f) continue; const fh = await dh.getFileHandle(f.name, { create: true }); const wr = await fh.createWritable(); await wr.write(f.blob); await wr.close(); saved++; }
+    toast(state.saveAborted ? `사용자 중단 · ${saved}장까지 저장 완료` : `선택 폴더에 ${saved}장 스트리밍 저장 완료!`);
     return 'ok';
   }
 
   async function executeSaveAction(actionType) {
     if (!isUnlocked() || state.isSaving) return;
-    blurActiveBeforeSave();
-    saveCurrentCropData();
+    blurActiveBeforeSave(); saveCurrentCropData();
     const selIndices = getTabSelectedIndices();
     if (!selIndices.length) { toast(state.pvTab === 'batch' ? '02번에서 [모두적용]을 눌러주세요' : '저장할 사진을 1장 이상 선택해 주세요'); return; }
     if (state.dimBlocked) { toast('기기 해상도 상한 초과 상태입니다'); return; }
     if (state.overCount) { toast(`한도 초과 · ${state.photos.length - state.maxPhotos}장 삭제 후 저장하세요`); return; }
 
-    const dev = getDev(), forceBatch = (state.pvTab === 'batch');
-    const markStat = () => { if (window.AppGate && window.AppGate.trackEvent) window.AppGate.trackEvent('save'); };
+    const dev = getDev(), forceBatch = (state.pvTab === 'batch'), markStat = () => { if (window.AppGate && window.AppGate.trackEvent) window.AppGate.trackEvent('save'); };
     state.isSaving = true; state.saveAborted = false; syncSaveActionUI();
-
     try {
       await ensureSelectedFonts(selIndices);
-
       if (actionType === 'file') {
         const ok = await savePackFiles(selIndices, forceBatch);
         if (ok) { if ($('statusText')) $('statusText').textContent = `파일 저장 완료 (${selIndices.length}장)`; markStat(); }
@@ -1558,92 +1176,100 @@
         const shareIds = (dev.isMobile && selIndices.length > 10) ? selIndices.slice(0, 10) : selIndices;
         if (dev.isMobile && selIndices.length > 10) toast('모바일 카톡 공유는 1회 최대 10장까지 안전 전송됩니다');
         const files = [];
-        for (let i = 0; i < shareIds.length; i++) {
-          if (state.saveAborted) break;
-          showProgress(true, i + 1, shareIds.length, `공유용 사진 준비 (${i + 1}/${shareIds.length})…`); await nextTick();
-          const f = await encodeOneFile(shareIds[i], shareIds.length, true, forceBatch);
-          if (f) files.push(f);
-        }
-        if (files.length && !state.saveAborted) {
-          showProgress(false);
-          const res = await runOsSharePureFiles(files);
-          if (res === 'ok') { if ($('statusText')) $('statusText').textContent = `카톡·공유 전송 완료 (${files.length}장)`; markStat(); }
-          else if (res === 'unsupported') {
-            toast('PC에서는 저장된 이미지를 카톡 대화창으로 드래그해 전송하세요');
-            await savePackFiles(shareIds, forceBatch);
-            if ($('statusText')) $('statusText').textContent = '공유용 파일 저장 완료'; markStat();
-          }
-        }
+        for (let i = 0; i < shareIds.length; i++) { if (state.saveAborted) break; showProgress(true, i + 1, shareIds.length, `공유용 사진 준비 (${i + 1}/${shareIds.length})…`); await nextTick(); const f = await encodeOneFile(shareIds[i], shareIds.length, true, forceBatch); if (f) files.push(f); }
+        if (files.length && !state.saveAborted) { showProgress(false); const res = await runOsSharePureFiles(files); if (res === 'ok') { if ($('statusText')) $('statusText').textContent = `카톡·공유 전송 완료 (${files.length}장)`; markStat(); } else if (res === 'unsupported') { toast('PC에서는 저장된 이미지를 카톡 대화창으로 드래그해 전송하세요'); await savePackFiles(shareIds, forceBatch); if ($('statusText')) $('statusText').textContent = '공유용 파일 저장 완료'; markStat(); } }
       } else if (actionType === 'main') {
         if (dev.isIOS) {
-          const start = state.iosBatchOffset >= selIndices.length ? 0 : state.iosBatchOffset;
-          const end = Math.min(selIndices.length, start + 10);
-          const chunkIds = selIndices.slice(start, end), files = [];
-          for (let i = 0; i < chunkIds.length; i++) {
-            if (state.saveAborted) break;
-            showProgress(true, i + 1, chunkIds.length, `사진첩 저장 준비 (${start + i + 1}/${selIndices.length})…`); await nextTick();
-            const f = await encodeOneFile(chunkIds[i], selIndices.length, true, forceBatch);
-            if (f) files.push(f);
-          }
+          const start = state.iosBatchOffset >= selIndices.length ? 0 : state.iosBatchOffset, end = Math.min(selIndices.length, start + 10), chunkIds = selIndices.slice(start, end), files = [];
+          for (let i = 0; i < chunkIds.length; i++) { if (state.saveAborted) break; showProgress(true, i + 1, chunkIds.length, `사진첩 저장 준비 (${start + i + 1}/${selIndices.length})…`); await nextTick(); const f = await encodeOneFile(chunkIds[i], selIndices.length, true, forceBatch); if (f) files.push(f); }
           if (files.length && !state.saveAborted) {
-            showProgress(false);
-            const res = await runOsSharePureFiles(files);
-            if (res === 'ok') {
-              markStat();
-              if (end < selIndices.length) {
-                state.iosBatchOffset = end;
-                toast(`${start + 1}~${end}번 저장 완료! 버튼을 한 번 더 눌러 나머지 ${selIndices.length - end}장 저장`);
-                if ($('statusText')) $('statusText').textContent = `사진첩 ${end}/${selIndices.length}장 완료`;
-              } else {
-                state.iosBatchOffset = 0;
-                toast(`사진첩 ${selIndices.length}장 저장 완료!`);
-                if ($('statusText')) $('statusText').textContent = `사진첩 ${selIndices.length}장 완료`;
-              }
-            } else if (res === 'unsupported') {
-              for (let i = 0; i < files.length; i++) { triggerDownload(files[i].blob, files[i].name); await new Promise((r) => setTimeout(r, 260)); }
-              state.iosBatchOffset = 0; markStat();
-            }
+            showProgress(false); const res = await runOsSharePureFiles(files);
+            if (res === 'ok') { markStat(); if (end < selIndices.length) { state.iosBatchOffset = end; toast(`${start + 1}~${end}번 저장 완료! 버튼을 한 번 더 눌러 나머지 ${selIndices.length - end}장 저장`); if ($('statusText')) $('statusText').textContent = `사진첩 ${end}/${selIndices.length}장 완료`; } else { state.iosBatchOffset = 0; toast(`사진첩 ${selIndices.length}장 저장 완료!`); if ($('statusText')) $('statusText').textContent = `사진첩 ${selIndices.length}장 완료`; } }
+            else if (res === 'unsupported') { for (let i = 0; i < files.length; i++) { triggerDownload(files[i].blob, files[i].name); await new Promise((r) => setTimeout(r, 260)); } state.iosBatchOffset = 0; markStat(); }
           }
         } else if (dev.isDesktop) {
           const useZip = (forceBatch && selIndices.length > 1 && state.batchOutMode === 'zip') || (selIndices.length > 1 && !window.showDirectoryPicker);
-          if (selIndices.length === 1 || useZip) {
-            const ok = await savePackFiles(selIndices, forceBatch);
-            if (ok) { if ($('statusText')) $('statusText').textContent = `PC 저장 완료 (${selIndices.length}장)`; markStat(); }
-          } else {
-            const st = await saveStreamToDirectory(selIndices, forceBatch);
-            if (st === 'ok') { if ($('statusText')) $('statusText').textContent = `폴더 저장 완료 (${selIndices.length}장)`; markStat(); }
-            else if (st === 'unsupported') { await savePackFiles(selIndices, forceBatch); markStat(); }
-          }
+          if (selIndices.length === 1 || useZip) { const ok = await savePackFiles(selIndices, forceBatch); if (ok) { if ($('statusText')) $('statusText').textContent = `PC 저장 완료 (${selIndices.length}장)`; markStat(); } }
+          else { const st = await saveStreamToDirectory(selIndices, forceBatch); if (st === 'ok') { if ($('statusText')) $('statusText').textContent = `폴더 저장 완료 (${selIndices.length}장)`; markStat(); } else if (st === 'unsupported') { await savePackFiles(selIndices, forceBatch); markStat(); } }
         } else {
           const useZip = (forceBatch && selIndices.length > 1 && state.batchOutMode === 'zip');
-          if (useZip) {
-            const ok = await savePackFiles(selIndices, forceBatch);
-            if (ok) { if ($('statusText')) $('statusText').textContent = `ZIP 저장 완료 (${selIndices.length}장)`; markStat(); }
-          } else {
+          if (useZip) { const ok = await savePackFiles(selIndices, forceBatch); if (ok) { if ($('statusText')) $('statusText').textContent = `ZIP 저장 완료 (${selIndices.length}장)`; markStat(); } }
+          else {
             let saved = 0;
-            for (let i = 0; i < selIndices.length; i++) {
-              if (state.saveAborted) break;
-              showProgress(true, i + 1, selIndices.length, `갤러리 바로저장 (${i + 1}/${selIndices.length}장)…`); await nextTick();
-              const f = await encodeOneFile(selIndices[i], selIndices.length, true, forceBatch);
-              if (!f) continue;
-              triggerDownload(f.blob, f.name); saved++;
-              if (selIndices.length > 1) await new Promise((r) => setTimeout(r, 280));
-            }
-            if (saved > 0) {
-              toast(`갤러리(다운로드)에 ${saved}장 바로 저장 완료!`);
-              if ($('statusText')) $('statusText').textContent = `갤러리 저장 완료 (${saved}장)`;
-              markStat();
-            }
+            for (let i = 0; i < selIndices.length; i++) { if (state.saveAborted) break; showProgress(true, i + 1, selIndices.length, `갤러리 바로저장 (${i + 1}/${selIndices.length}장)…`); await nextTick(); const f = await encodeOneFile(selIndices[i], selIndices.length, true, forceBatch); if (!f) continue; triggerDownload(f.blob, f.name); saved++; if (selIndices.length > 1) await new Promise((r) => setTimeout(r, 280)); }
+            if (saved > 0) { toast(`갤러리(다운로드)에 ${saved}장 바로 저장 완료!`); if ($('statusText')) $('statusText').textContent = `갤러리 저장 완료 (${saved}장)`; markStat(); }
           }
         }
       }
-    } catch (err) {
-      toast(err && err.message === 'ULTRA_RES_BLOCKED' ? '초고해상도 차단으로 저장 취소' : '저장·공유 중 오류 발생');
-    } finally {
-      state.isSaving = false; state.saveAborted = false;
-      showProgress(false);
-      enforceMobileLimits(true);
+    } catch (err) { toast(err && err.message === 'ULTRA_RES_BLOCKED' ? '초고해상도 차단으로 저장 취소' : '저장·공유 중 오류 발생'); }
+    finally { state.isSaving = false; state.saveAborted = false; showProgress(false); enforceMobileLimits(true); }
+  }
+
+  /* v2.5.0: [번호넣기] 여러 장 자동 연번 일괄 적용 & 삭제 */
+  function getAutoNumTargets() {
+    const appIds = getAppliedIndices();
+    if (appIds.length > 0) return appIds;
+    const chkIds = getCheckedIndices();
+    if (chkIds.length > 0) return chkIds;
+    return state.photos.map((_, idx) => idx);
+  }
+
+  function applyAutoNumAcrossPhotos(startNum, fmt) {
+    if (!window.OverlayEditor || !window.ProStudio) return;
+    saveCurrentCropData();
+    const targets = getAutoNumTargets();
+    if (!targets.length) { toast('번호를 넣을 사진이 없습니다'); return; }
+    let tpl = window.OverlayEditor.getAutoNumItem();
+    if (!tpl) {
+      const firstStr = window.ProStudio.formatAutoNumber(startNum, fmt);
+      tpl = window.OverlayEditor.upsertAutoNum(firstStr, { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, bgStyle: state.ovStyle.bgStyle || 'pill', shadow: state.ovStyle.shadow, opacity: state.ovStyle.opacity });
     }
+    if (!tpl) return;
+
+    for (let k = 0; k < targets.length; k++) {
+      const idx = targets[k], ph = state.photos[idx]; if (!ph) continue;
+      const numStr = window.ProStudio.formatAutoNumber(startNum + k, fmt);
+      const ovs = Array.isArray(ph.overlays) ? ph.overlays.filter((x) => !x.isAutoNum) : [];
+      const item = Object.assign({}, tpl, {
+        id: 'ov_num_' + Date.now() + '_' + k,
+        text: numStr,
+        runs: [{ text: numStr, fontFamily: tpl.fontFamily || state.ovStyle.fontFamily, color: tpl.color || state.ovStyle.color, bold: !!tpl.bold, sizeRatio: tpl.fontRatio || 0.12 }],
+        isAutoNum: true
+      });
+      ovs.push(item);
+      ph.overlays = ovs;
+      ph.applied = true; ph.edited04 = true; ph.selected = true; ph.pvBytes = 0;
+      if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; }
+    }
+
+    const curPh = getEditPhoto();
+    if (curPh) window.OverlayEditor.loadState(curPh.overlays, curPh.frameBorder, curPh.filterCfg);
+    state.pvTab = 'worked';
+    renderEditorNavBars(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
+    clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(true), 80);
+    const firstStr = window.ProStudio.formatAutoNumber(startNum, fmt);
+    const lastStr = window.ProStudio.formatAutoNumber(startNum + targets.length - 1, fmt);
+    toast(`${targets.length}장에 연번(${firstStr}~${lastStr}) 자동적용 완료 · 05에서 바로 저장하세요!`);
+  }
+
+  function clearAutoNumAcrossPhotos() {
+    if (!window.OverlayEditor) return;
+    saveCurrentCropData();
+    let removed = 0;
+    state.photos.forEach((ph) => {
+      if (!ph || !Array.isArray(ph.overlays)) return;
+      const before = ph.overlays.length;
+      ph.overlays = ph.overlays.filter((x) => !x.isAutoNum);
+      if (ph.overlays.length !== before) {
+        removed++; ph.edited04 = computeEdited04(ph); syncWorkedSelection(ph); ph.pvBytes = 0;
+        if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; }
+      }
+    });
+    const curPh = getEditPhoto();
+    if (curPh) window.OverlayEditor.loadState(curPh.overlays, curPh.frameBorder, curPh.filterCfg);
+    renderEditorNavBars(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
+    clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(true), 80);
+    toast(removed > 0 ? `${removed}장의 자동 번호를 모두 삭제했습니다` : '삭제할 자동 번호가 없습니다');
   }
 
   window.addEventListener('app:logout', () => {
@@ -1666,7 +1292,12 @@
   document.addEventListener('DOMContentLoaded', () => {
     try {
       if ($('modeBar')) $('modeBar').querySelectorAll('.mode-chip').forEach((b) => { const onC = b.dataset.mode === state.mode; b.classList.toggle('active', onC); b.setAttribute('aria-selected', onC ? 'true' : 'false'); });
-      if (window.CropSnapEngine) { window.CropSnapEngine.setGuideMode('grid'); if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode('portrait'); }
+      if (window.CropSnapEngine) {
+        window.CropSnapEngine.setGuideMode('grid');
+        if (window.CropSnapEngine.setSnapMode) window.CropSnapEngine.setSnapMode('portrait');
+        const snapOn = !!window.CropSnapEngine.getSnap();
+        if ($('btnSnapToggle')) { $('btnSnapToggle').classList.toggle('on', snapOn); $('btnSnapToggle').textContent = snapOn ? '자석ON' : '자석OFF'; }
+      }
       if ($('btnGuideToggle')) $('btnGuideToggle').textContent = '3분할';
       syncInputsFromPreset(true); enforceMobileLimits(true); renderPresets(); renderCropFrameBar(); renderSlots();
       syncAdjUI(); syncOvBoldBtnUI(state.ovStyle.bold); syncOvBgBtnUI(state.ovStyle.bgStyle); syncOvShadowBtnUI(state.ovStyle.shadow);
@@ -1677,11 +1308,7 @@
         window.OverlayEditor.init($('ovStage'), {
           onChange(list, border, filter, emitPreview) {
             const ph = getEditPhoto();
-            if (ph) {
-              ph.overlays = list; ph.frameBorder = border; ph.filterCfg = filter;
-              ph.edited04 = computeEdited04(ph); ph.pvBytes = 0;
-              syncWorkedSelection(ph); renderEditorNavBars(); renderSlots();
-            }
+            if (ph) { ph.overlays = list; ph.frameBorder = border; ph.filterCfg = filter; ph.edited04 = computeEdited04(ph); ph.pvBytes = 0; syncWorkedSelection(ph); renderEditorNavBars(); renderSlots(); }
             syncOverlayButtons(); updateCardSummaries();
             if (emitPreview) { clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(true), 120); }
           },
@@ -1705,10 +1332,7 @@
             syncMaskRowVisibility();
           };
           window.ProStudio.init({
-            ensureReady: () => {
-              if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; }
-              return !!(isUnlocked() && window.OverlayEditor);
-            },
+            ensureReady: () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; } return !!(isUnlocked() && window.OverlayEditor); },
             toast,
             getPhotoId: () => { const p = getEditPhoto(); return p ? p.id : ''; },
             getBaseCanvas: () => (window.OverlayEditor.getDisplayBaseCanvas ? window.OverlayEditor.getDisplayBaseCanvas() : null),
@@ -1724,11 +1348,11 @@
             addShape: (sh) => { closeInlineEdit(true); window.OverlayEditor.addShape(sh, state.ovStyle); },
             addEmojiSticker: (em) => { closeInlineEdit(true); window.OverlayEditor.addEmoji(em, state.ovStyle); },
             addPhotoSticker: (u, clip) => { closeInlineEdit(true); window.OverlayEditor.addPhotoSticker(u, clip, state.ovStyle); },
-            addRichTitle: (t) => {
-              closeInlineEdit(true);
-              const it = window.OverlayEditor.addText(t.text, { fontFamily: t.fontFamily, color: t.color, bold: t.bold, bgStyle: t.bgStyle, shadow: t.shadow, fontSize: t.fontSize, opacity: 100 });
-              if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); }
-            },
+            addRichTitle: (t) => { closeInlineEdit(true); const it = window.OverlayEditor.addText(t.text, { fontFamily: t.fontFamily, color: t.color, bold: t.bold, bgStyle: t.bgStyle, shadow: t.shadow, fontSize: t.fontSize, opacity: 100 }); if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); } },
+            getAutoNumTargetCount: () => getAutoNumTargets().length,
+            upsertAutoNumPreview: (txt) => { closeInlineEdit(true); window.OverlayEditor.upsertAutoNum(txt, { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, bgStyle: state.ovStyle.bgStyle || 'pill', shadow: state.ovStyle.shadow, opacity: state.ovStyle.opacity }); },
+            applyAutoNumToAll: (startNum, fmt) => applyAutoNumAcrossPhotos(startNum, fmt),
+            clearAutoNumAll: () => clearAutoNumAcrossPhotos(),
             getSelected: () => window.OverlayEditor.getSelected(),
             updateSelected: (p, u) => window.OverlayEditor.updateSelected(p, u),
             duplicateSelected: () => { if (window.OverlayEditor.duplicateSelected()) toast('개체 복제 완료'); },
@@ -1742,12 +1366,7 @@
     } catch (err) { toast('초기화 오류: ' + (err && err.message)); }
 
     on('modeBar', 'click', (e) => { const b = e.target.closest('.mode-chip'); if (b && isUnlocked()) selectMode(b.dataset.mode); });
-    const bindDdOpt = (id, key, cb) => on(id, 'click', (e) => {
-      const b = e.target.closest('.dd-opt-item, .seg'); if (!b || b.disabled || !isUnlocked()) return;
-      const raw = b.dataset[Object.keys(b.dataset)[0]]; state[key] = isNaN(raw) ? raw : Number(raw);
-      if ($(id)) $(id).querySelectorAll('.dd-opt-item, .seg').forEach((x) => x.classList.toggle('active', x === b));
-      cb(); enforceMobileLimits(false); renderSlots(); updateDropdownLabels(); updateApplyUI();
-    });
+    const bindDdOpt = (id, key, cb) => on(id, 'click', (e) => { const b = e.target.closest('.dd-opt-item, .seg'); if (!b || b.disabled || !isUnlocked()) return; const raw = b.dataset[Object.keys(b.dataset)[0]]; state[key] = isNaN(raw) ? raw : Number(raw); if ($(id)) $(id).querySelectorAll('.dd-opt-item, .seg').forEach((x) => x.classList.toggle('active', x === b)); cb(); enforceMobileLimits(false); renderSlots(); updateDropdownLabels(); updateApplyUI(); });
     bindDdOpt('fmtGroup', 'fmt', () => { if ($('pdfOptRow')) $('pdfOptRow').classList.toggle('hidden', state.fmt !== 'pdf'); if ($('gifOptRow')) $('gifOptRow').classList.toggle('hidden', state.fmt !== 'gif'); closeAllDropdowns(); });
     bindDdOpt('dpiGroup', 'dpi', () => { if (!state.userDimsDirty) syncInputsFromPreset(false); renderPresets(); syncCropAspect(); closeAllDropdowns(); });
     bindDdOpt('kbGroup', 'maxKb', () => { closeAllDropdowns(); });
@@ -1756,37 +1375,24 @@
 
     on('btnApplyOne', 'click', () => {
       if (!isUnlocked() || state.dimBlocked) return;
-      const checkedIds = getCheckedIndices();
-      if (!checkedIds.length) { toast('02번에서 적용할 사진을 먼저 선택(✓)해 주세요'); return; }
+      const checkedIds = getCheckedIndices(); if (!checkedIds.length) { toast('02번에서 적용할 사진을 먼저 선택(✓)해 주세요'); return; }
       const snap = snapshotOpts();
       checkedIds.forEach((i) => { const ph = state.photos[i]; if (!ph) return; ph.opts = Object.assign({}, snap); ph.applied = true; if (!ph.edited03 || !ph.presetSpec) ph.presetSpec = captureCurrentPresetSpec(ph); ph.pvBytes = 0; });
-      enforceMobileLimits(true); renderSlots();
-      loadToEditors(checkedIds[0]);
+      enforceMobileLimits(true); renderSlots(); loadToEditors(checkedIds[0]);
       toast(checkedIds.length === 1 ? `#${checkedIds[0] + 1}번 선택적용 완료 · 03·04에서 작업하세요` : `${checkedIds.length}장 선택적용 완료 · 03·04 상단 ◀▶로 넘기며 작업`);
     });
 
     on('btnApplyAll', 'click', () => {
       if (!isUnlocked() || !state.photos.length || state.dimBlocked || state.overCount) return;
       const dev = getDev(), snap = snapshotOpts(), dims = getTargetDims(state.photos[0], snap);
-      const specSnap = {
-        presetId: state.presetId, mode: state.mode, swapped: state.swapped, userDimsDirty: !!state.userDimsDirty,
-        w: dims.w, h: dims.h, mmW: dims.mmW, mmH: dims.mmH,
-        autoMode: (state.mode === 'id' || state.mode === 'portrait') ? 'portrait' : 'center'
-      };
-      state.photos.forEach((ph) => {
-        ph.opts = Object.assign({}, snap); ph.applied = true; ph.checked = true;
-        ph.batchReady = true; ph.batchSelected = true; ph.batchSpec = Object.assign({}, specSnap);
-        if (!ph.edited03 || !ph.presetSpec) ph.presetSpec = captureCurrentPresetSpec(ph);
-        ph.pvBytes = 0; if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; }
-      });
+      const specSnap = { presetId: state.presetId, mode: state.mode, swapped: state.swapped, userDimsDirty: !!state.userDimsDirty, w: dims.w, h: dims.h, mmW: dims.mmW, mmH: dims.mmH, autoMode: (state.mode === 'id' || state.mode === 'portrait') ? 'portrait' : 'center' };
+      state.photos.forEach((ph) => { ph.opts = Object.assign({}, snap); ph.applied = true; ph.checked = true; ph.batchReady = true; ph.batchSelected = true; ph.batchSpec = Object.assign({}, specSnap); if (!ph.edited03 || !ph.presetSpec) ph.presetSpec = captureCurrentPresetSpec(ph); ph.pvBytes = 0; if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; } });
       state.pvTab = 'batch'; state.iosBatchOffset = 0;
       if (dev.isDesktop) state.batchOutMode = window.showDirectoryPicker ? 'each' : 'zip';
       else if (dev.isAndroid) state.batchOutMode = state.photos.length >= 6 ? 'zip' : 'each';
       else state.batchOutMode = 'each';
-
       enforceMobileLimits(true); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(0);
-      const startIdx = (state.editIdx >= 0 && state.editIdx < state.photos.length) ? state.editIdx : (state.activeIdx >= 0 ? state.activeIdx : 0);
-      loadToEditors(startIdx);
+      loadToEditors((state.editIdx >= 0 && state.editIdx < state.photos.length) ? state.editIdx : (state.activeIdx >= 0 ? state.activeIdx : 0));
       toast(`전체 ${state.photos.length}장 01규격 모두적용 완료 · 05 [모두저장] 준비됨`);
     });
 
@@ -1798,12 +1404,11 @@
 
     on('photoSlots', 'click', (e) => {
       if (!isUnlocked()) return;
-      const moreBtn = e.target.closest('.slot-more-btn');
-      if (moreBtn) { state.slotShowLimit += 100; renderSlots(); return; }
+      const moreBtn = e.target.closest('.slot-more-btn'); if (moreBtn) { state.slotShowLimit += 100; renderSlots(); return; }
       const addBox = e.target.closest('.slot-add-box');
       if (addBox) { if (addBox.disabled) { toast(state.dimBlocked ? '초고해상도 차단 상태입니다' : `현재 기기 한도(${state.maxPhotos}장) 도달`); return; } const fi = $('fileInput'); if (fi) { fi.value = ''; fi.click(); } return; }
       const b = e.target.closest('.slot-btn.filled');
-      if (b && !b.disabled) { const idx = Number(b.dataset.idx); if (idx >= 0 && state.photos[idx]) { state.activeIdx = idx; state.photos[idx].checked = !state.photos[idx].checked; renderSlots(); } }
+      if (b && !b.disabled) { const idx = Number(b.dataset.idx); if (idx >= 0 && state.photos[idx]) { state.activeIdx = idx; state.photos[idx].checked = !state.photos[idx].checked; renderSlots(); enforceMobileLimits(true); } }
     });
 
     on('fileInput', 'change', async (e) => {
@@ -1818,16 +1423,14 @@
           try {
             if ($('statusText') && (i % 5 === 0 || i === rawList.length - 1)) $('statusText').textContent = `불러오는 중 (${i + 1}/${rawList.length})…`;
             const makeThumb = !useLazyStream || state.photos.length < 100;
-            const safe = useLazyStream
-              ? await window.ImageConverter.loadLazyMeta(file, makeThumb)
-              : await window.ImageConverter.loadSafeImage(file);
+            const safe = useLazyStream ? await window.ImageConverter.loadLazyMeta(file, makeThumb) : await window.ImageConverter.loadSafeImage(file);
             if (first === -1) first = state.photos.length;
             const ph = {
               id: Date.now() + Math.random(), name: file.name, rawFile: file, lazy: !!safe.lazy,
               safeUrl: safe.url || '', thumbUrl: safe.thumbUrl || safe.url || '',
               origBytes: safe.origBytes || file.size || 0, origExt: safe.origExt || 'jpg', width: safe.width, height: safe.height,
               origWidth: safe.origWidth || safe.width, origHeight: safe.origHeight || safe.height, presetSpec: null,
-              cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 6 }, filterCfg: defFilter(),
+              cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
               _analyzing: !useLazyStream, checked: false, applied: false, batchReady: false, batchSelected: false, batchSpec: null,
               edited03: false, edited04: false, selected: false, userSelOverride: false,
               pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
@@ -1844,7 +1447,8 @@
         }
       } finally {
         if (first >= 0 && state.activeIdx < 0) state.activeIdx = first;
-        enforceMobileLimits(true); renderSlots(); syncEditorEmptyMessages(); renderEditorNavBars();
+        if (!state.userDimsDirty) syncInputsFromPreset(false);
+        enforceMobileLimits(true); renderPresets(); renderSlots(); syncEditorEmptyMessages(); renderEditorNavBars();
         if ($('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = `${state.photos.length}장 불러옴`;
         if (skippedByLimit > 0) toast(`기기 한도(${state.maxPhotos}장) 도달 · ${skippedByLimit}장 제외됨`);
         else if (addedCount > 0) toast(useLazyStream ? `대량 스트리밍 ${addedCount}장 준비 완료 · [모두적용]으로 일괄변환!` : `사진 ${addedCount}장 불러옴 · [선택적용] 또는 [모두적용]을 누르세요`);
@@ -1853,14 +1457,11 @@
 
     on('btnDelPhoto', 'click', () => {
       if (state.activeIdx < 0 || !isUnlocked()) return;
-      const delIdx = state.activeIdx;
-      revokePhotoUrls(state.photos.splice(delIdx, 1)[0]);
+      const delIdx = state.activeIdx; revokePhotoUrls(state.photos.splice(delIdx, 1)[0]);
       state.activeIdx = state.photos.length ? Math.min(delIdx, state.photos.length - 1) : -1;
       let nextEdit = state.editIdx;
-      if (state.editIdx === delIdx) { const appIds = getAppliedIndices(); nextEdit = appIds.length ? appIds[0] : -1; }
-      else if (state.editIdx > delIdx) nextEdit = state.editIdx - 1;
-      state.editIdx = -1;
-      enforceMobileLimits(true); renderSlots(); loadToEditors(nextEdit);
+      if (state.editIdx === delIdx) { const appIds = getAppliedIndices(); nextEdit = appIds.length ? appIds[0] : -1; } else if (state.editIdx > delIdx) nextEdit = state.editIdx - 1;
+      state.editIdx = -1; enforceMobileLimits(true); renderSlots(); loadToEditors(nextEdit);
       toast(`삭제 완료 (${state.photos.length}/${state.maxPhotos}장)`);
     });
 
@@ -1869,14 +1470,8 @@
     on('btnSnapToggle', 'click', () => { if (!isUnlocked() || !window.CropSnapEngine) return; const n = !window.CropSnapEngine.getSnap(); window.CropSnapEngine.setSnap(n); if ($('btnSnapToggle')) { $('btnSnapToggle').classList.toggle('on', n); $('btnSnapToggle').textContent = n ? '자석ON' : '자석OFF'; } updateCardSummaries(); });
     on('btnSmartLine', 'click', () => { if (!isUnlocked() || !window.CropSnapEngine || !window.CropSnapEngine.setSmartLines) return; const n = !window.CropSnapEngine.getSmartLines(); window.CropSnapEngine.setSmartLines(n); if ($('btnSmartLine')) { $('btnSmartLine').classList.toggle('on', n); $('btnSmartLine').textContent = n ? '지능형선' : '기본선'; } toast(n ? '지능형 실선 ON' : '기본 실선 모드'); updateCardSummaries(); });
     on('btnGuideToggle', 'click', () => { if (!isUnlocked() || !window.CropSnapEngine) return; const n = window.CropSnapEngine.getGuideMode() === 'face' ? 'grid' : 'face'; window.CropSnapEngine.setGuideMode(n); if ($('btnGuideToggle')) $('btnGuideToggle').textContent = n === 'face' ? '얼굴선' : '3분할'; updateCardSummaries(); });
-    on('btnOrient', 'click', () => { if (!isUnlocked()) return; state.swapped = !state.swapped; const cw = $('customW'), ch = $('customH'); if (cw && ch && cw.value && ch.value) { const w = cw.value, h = ch.value; syncingCustom = true; cw.value = h; ch.value = w; syncingCustom = false; customLockRatio = (parseFloat(h) || 1) / (parseFloat(w) || 1); } else if (!state.userDimsDirty) { syncInputsFromPreset(false); } enforceMobileLimits(true); const ph = getEditPhoto(); if (ph) { syncActivePhotoPresetSpec(); markEdited03(ph); } syncCropAspect(); });
-    on('btnResetCrop', 'click', () => {
-      if (!isUnlocked()) return; state.curZoom = 1; state.curRot = 0;
-      const ph = getEditPhoto(); if (ph) { ph.edited03 = false; ph.cropData = null; ph.pvBytes = 0; syncWorkedSelection(ph); }
-      if (window.CropSnapEngine) { suppressNextCropMark = true; window.CropSnapEngine.reset(); suppressNextCropMark = false; }
-      syncAdjUI(); renderEditorNavBars(); renderSlots(); updateCardSummaries();
-      clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 60);
-    });
+    on('btnOrient', 'click', () => { if (!isUnlocked()) return; state.swapped = !state.swapped; const cw = $('customW'), ch = $('customH'); if (cw && ch && cw.value && ch.value) { const w = cw.value, h = ch.value; syncingCustom = true; cw.value = h; ch.value = w; syncingCustom = false; customLockRatio = (parseFloat(h) || 1) / (parseFloat(w) || 1); } else if (!state.userDimsDirty) syncInputsFromPreset(false); enforceMobileLimits(true); const ph = getEditPhoto(); if (ph) { syncActivePhotoPresetSpec(); markEdited03(ph); } syncCropAspect(); });
+    on('btnResetCrop', 'click', () => { if (!isUnlocked()) return; state.curZoom = 1; state.curRot = 0; const ph = getEditPhoto(); if (ph) { ph.edited03 = false; ph.cropData = null; ph.pvBytes = 0; syncWorkedSelection(ph); } if (window.CropSnapEngine) { suppressNextCropMark = true; window.CropSnapEngine.reset(); suppressNextCropMark = false; } syncAdjUI(); renderEditorNavBars(); renderSlots(); updateCardSummaries(); clearTimeout(previewTimer); previewTimer = setTimeout(() => updateLivePreview(false), 60); });
 
     const applyZoom = (v) => { state.curZoom = Math.max(0.2, Math.min(3, v)); syncAdjUI(); const ph = getEditPhoto(); if (ph) markEdited03(ph); if (window.CropSnapEngine) window.CropSnapEngine.setZoomRel(state.curZoom); updateCardSummaries(); };
     const applyRot = (v) => { const c = Math.max(-15, Math.min(15, v)); const ph = getEditPhoto(); if (ph) markEdited03(ph); state.curRot = window.CropSnapEngine ? window.CropSnapEngine.setRotate(c) : c; syncAdjUI(); updateCardSummaries(); };
@@ -1885,51 +1480,18 @@
     on('adjDec', 'click', () => { if (!isUnlocked() || state.editIdx < 0) return; if (state.adjMode === 'rot') applyRot(state.curRot - 0.5); else applyZoom(state.curZoom - 0.1); });
     on('adjInc', 'click', () => { if (!isUnlocked() || state.editIdx < 0) return; if (state.adjMode === 'rot') applyRot(state.curRot + 0.5); else applyZoom(state.curZoom + 0.1); });
 
-    const ensureEditReady = () => {
-      if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진을 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; }
-      return !!(isUnlocked() && window.OverlayEditor);
-    };
-
-    on('ovShapeGrid', 'click', (e) => {
-      const b = e.target.closest('.ov-shape-btn'); if (!b || !ensureEditReady()) return;
-      closeInlineEdit(true); const item = window.OverlayEditor.addShape(b.dataset.shape, state.ovStyle);
-      if (item) toast(window.OverlayEditor.isTextableShape(item) ? '도형 추가 · 좌상단 T로 내부 문자 편집' : '도형 추가 · 드래그로 이동·크기·회전');
-    });
+    const ensureEditReady = () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진을 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; } return !!(isUnlocked() && window.OverlayEditor); };
+    on('ovShapeGrid', 'click', (e) => { const b = e.target.closest('.ov-shape-btn'); if (!b || !ensureEditReady()) return; closeInlineEdit(true); const item = window.OverlayEditor.addShape(b.dataset.shape, state.ovStyle); if (item) toast(window.OverlayEditor.isTextableShape(item) ? '도형 추가 · 좌상단 T로 내부 문자 편집' : '도형 추가 · 드래그로 이동·크기·회전'); });
     on('ovShapeFill', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.fill = !!e.target.checked; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fill: state.ovStyle.fill }, true); });
-    on('btnOvMaskToggle', 'click', () => {
-      if (!ensureEditReady()) return;
-      const next = state.ovStyle.maskAmt > 0 ? 0 : 45; state.ovStyle.maskAmt = next;
-      if ($('ovMaskSlider')) $('ovMaskSlider').value = String(next); if ($('ovMaskVal')) $('ovMaskVal').textContent = next > 0 ? (next + '%') : 'OFF';
-      window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: next }, true);
-      toast(next > 0 ? ('가리기 ON (' + (state.ovStyle.maskMode === 'blur' ? '흐림 ' : '모자이크 ') + next + '%)') : '가리기 OFF');
-    });
-    on('ovMaskModeChk', 'change', (e) => {
-      if (!isUnlocked() || syncingOvUI) return;
-      state.ovStyle.maskMode = e.target.checked ? 'blur' : 'mosaic';
-      const amt = state.ovStyle.maskAmt > 0 ? state.ovStyle.maskAmt : 45; state.ovStyle.maskAmt = amt;
-      if ($('ovMaskSlider')) $('ovMaskSlider').value = String(amt); if ($('ovMaskVal')) $('ovMaskVal').textContent = amt + '%';
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: amt }, true);
-    });
-    on('ovMaskSlider', 'input', (e) => {
-      if (!isUnlocked() || syncingOvUI) return;
-      const v = Number(e.target.value) || 0; state.ovStyle.maskAmt = v; if ($('ovMaskVal')) $('ovMaskVal').textContent = v > 0 ? (v + '%') : 'OFF';
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: v }, false);
-    });
+    on('btnOvMaskToggle', 'click', () => { if (!ensureEditReady()) return; const next = state.ovStyle.maskAmt > 0 ? 0 : 45; state.ovStyle.maskAmt = next; if ($('ovMaskSlider')) $('ovMaskSlider').value = String(next); if ($('ovMaskVal')) $('ovMaskVal').textContent = next > 0 ? (next + '%') : 'OFF'; window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: next }, true); toast(next > 0 ? ('가리기 ON (' + (state.ovStyle.maskMode === 'blur' ? '흐림 ' : '모자이크 ') + next + '%)') : '가리기 OFF'); });
+    on('ovMaskModeChk', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.maskMode = e.target.checked ? 'blur' : 'mosaic'; const amt = state.ovStyle.maskAmt > 0 ? state.ovStyle.maskAmt : 45; state.ovStyle.maskAmt = amt; if ($('ovMaskSlider')) $('ovMaskSlider').value = String(amt); if ($('ovMaskVal')) $('ovMaskVal').textContent = amt + '%'; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: amt }, true); });
+    on('ovMaskSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 0; state.ovStyle.maskAmt = v; if ($('ovMaskVal')) $('ovMaskVal').textContent = v > 0 ? (v + '%') : 'OFF'; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: v }, false); });
     on('ovStrokeSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 3; state.ovStyle.strokeWidth = v; if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${v}px`; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ strokeWidth: v }, false); });
 
     const bindPlainPaste = (edEl, onDone) => {
       if (!edEl) return;
       edEl.addEventListener('drop', (ev) => { ev.preventDefault(); const pt = (ev.dataTransfer && ev.dataTransfer.getData('text/plain')) || ''; if (pt) { edEl.appendChild(document.createTextNode(pt.replace(/\r\n?/g, '\n'))); if (typeof onDone === 'function') onDone(); } });
-      edEl.addEventListener('paste', (ev) => {
-        ev.preventDefault(); const plain = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || ''; if (!plain) return;
-        const clean = plain.replace(/\r\n?/g, '\n'); const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && edEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
-          const rng = sel.getRangeAt(0); rng.deleteContents(); const frag = document.createDocumentFragment(); let lastN = null;
-          clean.split('\n').forEach((pt, idx) => { if (idx > 0) { const br = document.createElement('br'); frag.appendChild(br); lastN = br; } if (pt.length > 0) { const tn = document.createTextNode(pt); frag.appendChild(tn); lastN = tn; } });
-          rng.insertNode(frag); if (lastN) { const nr = document.createRange(); nr.setStartAfter(lastN); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); }
-        } else edEl.appendChild(document.createTextNode(clean));
-        if (typeof onDone === 'function') onDone();
-      });
+      edEl.addEventListener('paste', (ev) => { ev.preventDefault(); const plain = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || ''; if (!plain) return; const clean = plain.replace(/\r\n?/g, '\n'); const sel = window.getSelection(); if (sel && sel.rangeCount > 0 && edEl.contains(sel.getRangeAt(0).commonAncestorContainer)) { const rng = sel.getRangeAt(0); rng.deleteContents(); const frag = document.createDocumentFragment(); let lastN = null; clean.split('\n').forEach((pt, idx) => { if (idx > 0) { const br = document.createElement('br'); frag.appendChild(br); lastN = br; } if (pt.length > 0) { const tn = document.createTextNode(pt); frag.appendChild(tn); lastN = tn; } }); rng.insertNode(frag); if (lastN) { const nr = document.createRange(); nr.setStartAfter(lastN); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); } } else edEl.appendChild(document.createTextNode(clean)); if (typeof onDone === 'function') onDone(); });
     };
     const richEd = $('ovRichEditor');
     if (richEd) {
@@ -1938,14 +1500,8 @@
       richEd.addEventListener('input', () => { if (syncingOvUI || isComposing || !window.OverlayEditor) return; const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
       bindPlainPaste(richEd, () => { const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
     }
-    on('btnOvAddText', 'click', () => {
-      if (!ensureEditReady()) return;
-      closeInlineEdit(true); const runs = extractRunsFromRichEl($('ovRichEditor'));
-      if (!runs.map((r) => r.text).join('').trim()) { toast('넣을 문자를 입력해 주세요'); if ($('ovRichEditor')) $('ovRichEditor').focus(); return; }
-      if (window.OverlayEditor.addText(runs, state.ovStyle)) { toast('문자 추가 완료 · 좌상단 [T]로 자유 편집'); if ($('ovRichEditor')) { $('ovRichEditor').textContent = ''; $('ovRichEditor').blur(); } }
-    });
+    on('btnOvAddText', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(true); const runs = extractRunsFromRichEl($('ovRichEditor')); if (!runs.map((r) => r.text).join('').trim()) { toast('넣을 문자를 입력해 주세요'); if ($('ovRichEditor')) $('ovRichEditor').focus(); return; } if (window.OverlayEditor.addText(runs, state.ovStyle)) { toast('문자 추가 완료 · 좌상단 [T]로 자유 편집'); if ($('ovRichEditor')) { $('ovRichEditor').textContent = ''; $('ovRichEditor').blur(); } } });
 
-    /* v2.4.0 인라인 편집기 실시간 자동 확장/축소 + 커서 문단 크기 감지 */
     const inEd = $('ovInlineEditor');
     if (inEd) {
       const onInSync = () => { commitInlineEditToItem(); syncInlineSizeReadout(); autoFitInlineBox(); };
@@ -1957,10 +1513,7 @@
       bindPlainPaste(inEd, onInSync);
     }
     on('btnInlineDone', 'click', () => closeInlineEdit(true));
-    document.addEventListener('selectionchange', () => {
-      const t = getActiveRichTarget();
-      if (t) { captureRichRange(t); if (t === inEd) syncInlineSizeReadout(); }
-    });
+    document.addEventListener('selectionchange', () => { const t = getActiveRichTarget(); if (t) { captureRichRange(t); if (t === inEd) syncInlineSizeReadout(); } });
     on('btnInlineFont', 'click', () => { captureRichRange($('ovInlineEditor')); openFontModal(); });
     on('btnInlineDec', 'click', () => { if (isUnlocked() && state.inlineEditId) stepInlineParagraphSize(-2); });
     on('btnInlineInc', 'click', () => { if (isUnlocked() && state.inlineEditId) stepInlineParagraphSize(2); });
@@ -1976,77 +1529,31 @@
 
     on('btnOvFontPopup', 'click', openFontModal); on('btnCloseFontModal', 'click', closeFontModal);
     on('fontModal', 'click', (e) => { if (e.target === $('fontModal')) closeFontModal(); });
-    on('fontTabBar', 'click', (e) => {
-      const b = e.target.closest('.font-tab-btn'); if (!b) return;
-      state.fontTab = Number(b.dataset.ftab) === 1 ? 1 : 0;
-      renderFontModal();
-    });
+    on('fontTabBar', 'click', (e) => { const b = e.target.closest('.font-tab-btn'); if (!b) return; state.fontTab = Number(b.dataset.ftab) === 1 ? 1 : 0; renderFontModal(); });
     on('fontModalBody', 'click', (e) => {
       const btn = e.target.closest('.font-opt-btn'); if (!btn || !isUnlocked()) return;
       const fam = btn.dataset.fam; state.ovStyle.fontFamily = fam; if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(fam); closeFontModal();
       if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(fam);
       if (state.inlineEditId) { applyFontToInlineParagraph(fam); return; }
       const targetEl = getActiveRichTarget();
-      if (targetEl && savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)) {
-        const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange); }
-        applyStyleToRichSelection(targetEl, { fontFamily: fam }, false);
-        if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, true); }
-      } else if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontFamily: fam }, true);
+      if (targetEl && savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)) { const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange); } applyStyleToRichSelection(targetEl, { fontFamily: fam }, false); if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, true); } }
+      else if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontFamily: fam }, true);
     });
 
-    /* v2.4.0: 직관적 [가늘게|굵게] 세그먼트 · [그림자] · [기본|글테두리|사각|둥근|반구] 5종 배경 */
-    on('ovBoldGroup', 'click', (e) => {
-      const b = e.target.closest('[data-bold]'); if (!b || !isUnlocked()) return;
-      state.ovStyle.bold = (b.dataset.bold === '1'); syncOvBoldBtnUI(state.ovStyle.bold);
-      const targetEl = getActiveRichTarget();
-      if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { bold: state.ovStyle.bold }, !!state.inlineEditId); if (state.inlineEditId) { commitInlineEditToItem(); autoFitInlineBox(); } return; }
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bold: state.ovStyle.bold }, true);
-    });
-    on('ovTextShadow', 'click', () => {
-      if (!isUnlocked()) return;
-      state.ovStyle.shadow = !state.ovStyle.shadow; syncOvShadowBtnUI(state.ovStyle.shadow);
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true);
-    });
-    on('ovTextBgGroup', 'click', (e) => {
-      const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return;
-      state.ovStyle.bgStyle = b.dataset.bg || 'stroke'; syncOvBgBtnUI(state.ovStyle.bgStyle);
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgStyle: state.ovStyle.bgStyle }, true);
-    });
-    on('ovFontSizeSlider', 'input', (e) => {
-      if (!isUnlocked() || syncingOvUI) return; const v = Math.max(5, Math.min(50, Number(e.target.value) || 20));
-      state.ovStyle.fontSize = v; if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(v);
-      const targetEl = getActiveRichTarget();
-      if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { fontSize: v }, !!state.inlineEditId); if (state.inlineEditId) { commitInlineEditToItem(); autoFitInlineBox(); } return; }
-      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: v }, false);
-    });
+    on('ovBoldGroup', 'click', (e) => { const b = e.target.closest('[data-bold]'); if (!b || !isUnlocked()) return; state.ovStyle.bold = (b.dataset.bold === '1'); syncOvBoldBtnUI(state.ovStyle.bold); const targetEl = getActiveRichTarget(); if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { bold: state.ovStyle.bold }, !!state.inlineEditId); if (state.inlineEditId) { commitInlineEditToItem(); autoFitInlineBox(); } return; } if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bold: state.ovStyle.bold }, true); });
+    on('ovTextShadow', 'click', () => { if (!isUnlocked()) return; state.ovStyle.shadow = !state.ovStyle.shadow; syncOvShadowBtnUI(state.ovStyle.shadow); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true); });
+    on('ovTextBgGroup', 'click', (e) => { const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return; state.ovStyle.bgStyle = b.dataset.bg || 'stroke'; syncOvBgBtnUI(state.ovStyle.bgStyle); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgStyle: state.ovStyle.bgStyle }, true); });
+    on('ovFontSizeSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Math.max(5, Math.min(50, Number(e.target.value) || 20)); state.ovStyle.fontSize = v; if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(v); const targetEl = getActiveRichTarget(); if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { fontSize: v }, !!state.inlineEditId); if (state.inlineEditId) { commitInlineEditToItem(); autoFitInlineBox(); } return; } if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: v }, false); });
 
     const applyColorChange = (col, recordUndo) => {
-      syncOvColorUI(col);
-      const targetEl = getActiveRichTarget();
+      syncOvColorUI(col); const targetEl = getActiveRichTarget();
       if (state.inlineEditId && targetEl) {
-        const pNodes = getCursorParagraphNodes(targetEl);
-        const sel = window.getSelection();
-        if (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer) && !savedRichRange.collapsed && sel) {
-          sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange());
-          applyStyleToRichSelection(targetEl, { color: col }, true);
-        } else {
-          const applyC = (n) => {
-            if (!n) return;
-            if (n.nodeType === 3 && n.nodeValue) {
-              const sp = createStyledSpan(n.nodeValue, { fontFamily: state.ovStyle.fontFamily, color: col, bold: state.ovStyle.bold, sizeRatio: getCurrentParagraphSize(targetEl) / 200 }, true);
-              if (n.parentNode) n.parentNode.replaceChild(sp, n);
-            } else if (n.nodeType === 1 && n.tagName === 'SPAN') { n.dataset.color = col; n.style.color = col; }
-            else if (n.nodeType === 1 && n.tagName !== 'BR') Array.from(n.childNodes).forEach(applyC);
-          };
-          pNodes.forEach(applyC);
-        }
+        const pNodes = getCursorParagraphNodes(targetEl), sel = window.getSelection();
+        if (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer) && !savedRichRange.collapsed && sel) { sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange()); applyStyleToRichSelection(targetEl, { color: col }, true); }
+        else { const applyC = (n) => { if (!n) return; if (n.nodeType === 3 && n.nodeValue) { const sp = createStyledSpan(n.nodeValue, { fontFamily: state.ovStyle.fontFamily, color: col, bold: state.ovStyle.bold, sizeRatio: getCurrentParagraphSize(targetEl) / 200 }, true); if (n.parentNode) n.parentNode.replaceChild(sp, n); } else if (n.nodeType === 1 && n.tagName === 'SPAN') { n.dataset.color = col; n.style.color = col; } else if (n.nodeType === 1 && n.tagName !== 'BR') Array.from(n.childNodes).forEach(applyC); }; pNodes.forEach(applyC); }
         commitInlineEditToItem(); return;
       }
-      if (targetEl && document.activeElement === targetEl) {
-        applyStyleToRichSelection(targetEl, { color: col }, false);
-        if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, recordUndo); }
-        return;
-      }
+      if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { color: col }, false); if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, recordUndo); } return; }
       if (window.OverlayEditor) window.OverlayEditor.updateSelected({ color: col }, recordUndo);
     };
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });
@@ -2060,27 +1567,12 @@
     on('btnOvDel', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.deleteSelected(); } });
     on('btnOvClear', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(false); window.OverlayEditor.clearAll(); toast('도형·문자·테두리·필터 전체 초기화'); });
 
-    on('pvModeTabs', 'click', (e) => {
-      const b = e.target.closest('.pv-mtab'); if (!b || !isUnlocked()) return;
-      state.pvTab = b.dataset.pvtab === 'batch' ? 'batch' : 'worked';
-      state.iosBatchOffset = 0;
-      renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); ensureAllPreviews();
-    });
+    on('pvModeTabs', 'click', (e) => { const b = e.target.closest('.pv-mtab'); if (!b || !isUnlocked()) return; state.pvTab = b.dataset.pvtab === 'batch' ? 'batch' : 'worked'; state.iosBatchOffset = 0; renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); ensureAllPreviews(); });
     on('btnBatchEach', 'click', () => { if (!isUnlocked()) return; state.batchOutMode = 'each'; renderPreviewMetaAndSmart(state.pvViewIdx); });
     on('btnBatchZip', 'click', () => { if (!isUnlocked()) return; state.batchOutMode = 'zip'; renderPreviewMetaAndSmart(state.pvViewIdx); });
     on('btnAbortSave', 'click', () => { state.saveAborted = true; toast('현재 사진 완료 후 저장을 중단합니다…'); });
 
-    on('btnPvToggleAll', 'click', () => {
-      const tabIds = getTabPhotoIndices();
-      if (!isUnlocked() || !tabIds.length) return;
-      const allOn = getTabSelectedIndices().length === tabIds.length;
-      tabIds.forEach((i) => {
-        if (state.pvTab === 'batch') state.photos[i].batchSelected = !allOn;
-        else { state.photos[i].selected = !allOn; state.photos[i].userSelOverride = true; }
-      });
-      state.iosBatchOffset = 0; renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx);
-      toast(allOn ? '전체 선택 해제됨' : `${tabIds.length}장 전체 선택`);
-    });
+    on('btnPvToggleAll', 'click', () => { const tabIds = getTabPhotoIndices(); if (!isUnlocked() || !tabIds.length) return; const allOn = getTabSelectedIndices().length === tabIds.length; tabIds.forEach((i) => { if (state.pvTab === 'batch') state.photos[i].batchSelected = !allOn; else { state.photos[i].selected = !allOn; state.photos[i].userSelOverride = true; } }); state.iosBatchOffset = 0; renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); toast(allOn ? '전체 선택 해제됨' : `${tabIds.length}장 전체 선택`); });
     on('btnClosePvZoom', 'click', closePvZoomModal);
     on('pvZoomModal', 'click', (e) => { if (e.target === $('pvZoomModal')) closePvZoomModal(); });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePvZoomModal(); });
@@ -2088,29 +1580,9 @@
     const pvGridEl = $('pvThumbGrid');
     if (pvGridEl) {
       let lpTimer = null, lpFired = false, lpMoved = false, lpStartX = 0, lpStartY = 0, lpIdx = -1;
-      pvGridEl.addEventListener('pointerdown', (e) => {
-        if (!isUnlocked()) return; const btn = e.target.closest('.pv-th-item'); if (!btn) return;
-        lpIdx = Number(btn.dataset.idx); lpFired = false; lpMoved = false; lpStartX = e.clientX; lpStartY = e.clientY;
-        clearTimeout(lpTimer);
-        lpTimer = setTimeout(() => {
-          if (!lpMoved && lpIdx >= 0 && state.photos[lpIdx]) {
-            lpFired = true; if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) {} }
-            state.pvViewIdx = lpIdx; renderPreviewGrid(); renderPreviewMetaAndSmart(lpIdx); openPvZoomModal(lpIdx);
-          }
-        }, 450);
-      });
+      pvGridEl.addEventListener('pointerdown', (e) => { if (!isUnlocked()) return; const btn = e.target.closest('.pv-th-item'); if (!btn) return; lpIdx = Number(btn.dataset.idx); lpFired = false; lpMoved = false; lpStartX = e.clientX; lpStartY = e.clientY; clearTimeout(lpTimer); lpTimer = setTimeout(() => { if (!lpMoved && lpIdx >= 0 && state.photos[lpIdx]) { lpFired = true; if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) {} } state.pvViewIdx = lpIdx; renderPreviewGrid(); renderPreviewMetaAndSmart(lpIdx); openPvZoomModal(lpIdx); } }, 450); });
       pvGridEl.addEventListener('pointermove', (e) => { if (lpIdx < 0) return; if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 8) { lpMoved = true; clearTimeout(lpTimer); } });
-      const endPvPtr = () => {
-        clearTimeout(lpTimer);
-        if (lpIdx >= 0 && !lpFired && !lpMoved && state.photos[lpIdx]) {
-          const ph = state.photos[lpIdx];
-          if (state.pvTab === 'batch') ph.batchSelected = (ph.batchSelected === false);
-          else { ph.selected = (ph.selected === false); ph.userSelOverride = true; }
-          state.iosBatchOffset = 0; state.pvViewIdx = lpIdx;
-          renderPreviewGrid(); renderPreviewMetaAndSmart(lpIdx);
-        }
-        lpIdx = -1; lpFired = false; lpMoved = false;
-      };
+      const endPvPtr = () => { clearTimeout(lpTimer); if (lpIdx >= 0 && !lpFired && !lpMoved && state.photos[lpIdx]) { const ph = state.photos[lpIdx]; if (state.pvTab === 'batch') ph.batchSelected = (ph.batchSelected === false); else { ph.selected = (ph.selected === false); ph.userSelOverride = true; } state.iosBatchOffset = 0; state.pvViewIdx = lpIdx; renderPreviewGrid(); renderPreviewMetaAndSmart(lpIdx); } lpIdx = -1; lpFired = false; lpMoved = false; };
       pvGridEl.addEventListener('pointerup', endPvPtr);
       pvGridEl.addEventListener('pointercancel', () => { clearTimeout(lpTimer); lpIdx = -1; lpFired = false; lpMoved = false; });
     }
