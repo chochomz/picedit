@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+<title>PicBox · 말씀 디스플레이 관리자</title>
+<style>
+  :root { --bg:#eef3ef; --card:#ffffff; --bd:#c8d8cb; --txt:#1c2b21; --sub:#5c7062; --acc:#3b7a45; --acc-lt:#e8f3ea; --danger:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif; font-size:13.5px; line-height:1.45; }
+  .hidden { display:none !important; }
+  .wrap { max-width:640px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1.5px solid var(--bd); border-radius:12px; padding:16px; box-shadow:0 4px 16px rgba(15,23,42,.05); }
+  .login-box { max-width:380px; margin:10vh auto 0; }
+  h1 { margin:0 0 6px; font-size:18px; color:var(--acc); }
+  h2 { margin:0 0 10px; font-size:15px; color:var(--acc); display:flex; align-items:center; justify-content:space-between; }
+  .sub { margin:0 0 14px; font-size:12px; color:var(--sub); }
+  .fld { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+  .fld label { font-size:12px; font-weight:700; color:var(--sub); }
+  .in, textarea { width:100%; padding:9px 11px; border:1.5px solid var(--bd); border-radius:8px; font-size:15px; font-family:inherit; background:#fbfdfb; color:var(--txt); outline:none; }
+  .in:focus, textarea:focus { border-color:var(--acc); background:#fff; }
+  textarea { min-height:76px; resize:vertical; }
+  .row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .btn { height:36px; padding:0 13px; border:1.5px solid var(--acc); border-radius:8px; background:#fff; color:var(--acc); font-size:13px; font-weight:800; cursor:pointer; }
+  .btn.pri { background:var(--acc); color:#fff; }
+  .btn.del { border-color:#fca5a5; color:var(--danger); background:#fef2f2; }
+  .btn.sm { height:28px; padding:0 9px; font-size:11.5px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .chip { height:28px; padding:0 9px; border:1px solid var(--bd); border-radius:99px; background:#fff; color:var(--sub); font-size:11.5px; font-weight:700; cursor:pointer; }
+  .chip.active { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .v-item { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid var(--bd); border-radius:9px; background:#f9fcf9; margin-bottom:7px; }
+  .v-num { flex:0 0 26px; height:26px; border-radius:99px; background:var(--acc); color:#fff; font-size:12px; font-weight:900; display:inline-flex; align-items:center; justify-content:center; }
+  .v-body { flex:1; min-width:0; }
+  .v-txt { font-size:13px; font-weight:600; word-break:keep-all; margin:0 0 3px; }
+  .v-ref { font-size:11.5px; color:var(--acc); font-weight:800; }
+  .v-acts { display:flex; flex-direction:column; gap:4px; flex:0 0 auto; }
+  .pv-box { padding:16px 14px; border-radius:10px; background:var(--acc-lt); border:1px dashed var(--acc); text-align:center; min-height:66px; display:flex; align-items:center; justify-content:center; }
+  .pv-txt { margin:0; font-size:12.5px; color:var(--txt); transition:opacity 1.3s ease, filter 1.3s ease, transform 1.3s ease; }
+  .pv-txt.mist-out { opacity:0; filter:blur(6px); transform:translateY(-4px); }
+  .pv-txt.mist-in { opacity:0; filter:blur(6px); transform:translateY(4px); }
+  .toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,.92); color:#fff; padding:7px 14px; border-radius:99px; font-size:12px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; z-index:99; }
+  .toast.show { opacity:1; }
+  .code-out { width:100%; font-family:monospace; font-size:11.5px; background:#0f172a; color:#a7f3d0; padding:8px; border-radius:7px; word-break:break-all; }
+  .st-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .st-box { padding:10px 8px; border-radius:9px; background:var(--acc-lt); border:1px solid var(--bd); text-align:center; }
+  .st-k { font-size:11px; font-weight:800; color:var(--sub); margin-bottom:4px; }
+  .st-v { font-size:20px; font-weight:900; color:var(--acc); line-height:1.1; }
+  .st-sub { font-size:10.5px; color:var(--sub); margin-top:3px; }
+  .st-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; align-items:end; height:86px; padding:8px 6px 4px; border-radius:9px; background:#f8fbf8; border:1px solid var(--bd); margin-bottom:10px; }
+  .st-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
+  .st-bar { width:72%; min-height:4px; border-radius:4px 4px 0 0; background:var(--acc); transition:height .25s ease; }
+  .st-bn { font-size:9.5px; font-weight:800; color:var(--acc); }
+  .st-bd { font-size:9px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div id="toast" class="toast" aria-live="polite"></div>
+
+<section id="loginSec" class="card login-box">
+  <h1>PicBox 말씀 관리자</h1>
+  <p class="sub">DB 없는 고보안 PBKDF2-SHA256 이메일 인증 (5회 오류 시 5분 잠금)</p>
+  <form id="loginForm" autocomplete="off">
+    <div class="fld">
+      <label for="inEmail">관리자 이메일 ID</label>
+      <input type="email" id="inEmail" class="in" placeholder="example@gmail.com" required />
+    </div>
+    <div class="fld">
+      <label for="inPass">보안 암호키</label>
+      <input type="password" id="inPass" class="in" placeholder="보안 암호키 입력" required />
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:12px;">
+      <a href="./index.html" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;">메인으로</a>
+      <button type="submit" id="btnLogin" class="btn pri" style="flex:1;">보안 로그인</button>
+    </div>
+  </form>
+</section>
+
+<main id="adminSec" class="wrap hidden">
+  <section class="card" id="statsCard">
+    <h2><span>PicBox 사용 통계 (일간 · 주간 · 누적)</span><button type="button" id="btnStatsReload" class="btn sm">새로고침</button></h2>
+    <div class="st-grid">
+      <div class="st-box"><div class="st-k">오늘 (1일)</div><div id="stDayV" class="st-v">-</div><div id="stDaySub" class="st-sub">고유 - · 저장 -</div></div>
+      <div class="st-box"><div class="st-k">주간 (최근 7일)</div><div id="stWeekV" class="st-v">-</div><div id="stWeekSub" class="st-sub">고유 - · 저장 -</div></div>
+      <div class="st-box"><div class="st-k">종합 (누적)</div><div id="stTotV" class="st-v">-</div><div id="stTotSub" class="st-sub">고유 - · 저장 -</div></div>
+    </div>
+    <div id="stBars" class="st-bars" aria-label="최근 7일 접속 추이"></div>
+    <div class="fld" style="margin-bottom:6px;">
+      <label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL (저장 후 GitHub 반영 시 전 사용자 자동 집계)</label>
+      <div class="row">
+        <input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
+        <button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button>
+      </div>
+    </div>
+    <div id="stStatus" class="sub" style="margin:0;">연동 URL을 저장하면 전체 사용자 일간/주간/누적 통계가 실시간 표시됩니다.</div>
+  </section>
+  <section class="card">
+    <h2>
+      <span>말씀 디스플레이 설정</span>
+      <div class="row">
+        <a href="./index.html" class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center;">메인 보기</a>
+        <button type="button" id="btnLogout" class="btn sm del">나가기</button>
+      </div>
+    </h2>
+    <div class="row" style="margin-bottom:8px;">
+      <label for="inMin" style="font-weight:800;font-size:12.5px;">전환 시간(분)</label>
+      <input type="number" id="inMin" class="in" min="0.1" max="1440" step="0.1" value="5" style="width:86px;height:32px;text-align:center;" />
+      <button type="button" class="chip" data-min="0.2">12초</button>
+      <button type="button" class="chip" data-min="1">1분</button>
+      <button type="button" class="chip" data-min="3">3분</button>
+      <button type="button" class="chip active" data-min="5">5분</button>
+      <button type="button" class="chip" data-min="10">10분</button>
+      <button type="button" id="btnTestMist" class="btn sm" style="margin-left:auto;">안개효과 테스트</button>
+    </div>
+    <div class="pv-box"><p id="pvMist" class="pv-txt">미리보기 대기 중</p></div>
+  </section>
+
+  <section class="card">
+    <h2 id="formTitle">말씀 등록 / 수정</h2>
+    <div class="fld">
+      <label for="inText">말씀 내용</label>
+      <textarea id="inText" placeholder="표시할 말씀 본문을 입력하세요"></textarea>
+    </div>
+    <div class="fld">
+      <label for="inRef">장절 (예: 요한복음 3:16)</label>
+      <input type="text" id="inRef" class="in" placeholder="요한복음 3:16" />
+    </div>
+    <div class="row">
+      <button type="button" id="btnSaveItem" class="btn pri">+ 말씀 추가</button>
+      <button type="button" id="btnCancelEdit" class="btn hidden">수정 취소</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span>등록된 말씀 목록</span><span id="cntLbl" style="font-size:12px;color:var(--sub);">0개</span></h2>
+    <div id="verseList"></div>
+  </section>
+
+  <section class="card">
+    <h2>저장 및 전 사용자 반영 (방안 A)</h2>
+    <div class="row" style="margin-bottom:10px;">
+      <button type="button" id="btnSaveLocal" class="btn pri">1. 이 기기 즉시반영</button>
+      <button type="button" id="btnSaveJson" class="btn">2. logos_data.json 저장</button>
+    </div>
+    <details>
+      <summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:var(--acc);">3. GitHub API 원클릭 웹 전체반영 (전 사용자 동기화)</summary>
+      <div style="margin-top:10px;">
+        <div class="row" style="margin-bottom:8px;">
+          <input type="text" id="ghRepo" class="in" value="chochomz/picedit" placeholder="owner/repo" style="flex:1;" />
+          <input type="text" id="ghBranch" class="in" value="main" placeholder="branch" style="width:96px;" />
+        </div>
+        <div class="fld">
+          <label for="ghPat">GitHub Fine-grained PAT (data/logos_data.json 쓰기 권한)</label>
+          <input type="password" id="ghPat" class="in" placeholder="github_pat_..." />
+        </div>
+        <div class="row">
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="ghEncSave" checked />이 기기에 AES-256 암호화 보관</label>
+          <button type="button" id="btnDelGhPat" class="btn sm del">저장 토큰 삭제</button>
+          <button type="button" id="btnGhPush" class="btn pri" style="margin-left:auto;">GitHub 웹 즉시반영</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:var(--sub);">보안 이메일/암호키 변경용 해시 생성기</summary>
+      <div style="margin-top:10px;">
+        <div class="fld"><label>새 이메일 ID</label><input type="email" id="newEmail" class="in" /></div>
+        <div class="fld"><label>새 보안 암호키</label><input type="password" id="newPass" class="in" /></div>
+        <button type="button" id="btnGenHash" class="btn sm pri">새 PBKDF2 해시 생성</button>
+        <div id="newHashOut" class="code-out hidden" style="margin-top:8px;"></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  const ADMIN_SALT_HEX = '36d56c16478e2e626567d8cf76296da2';
+  const ADMIN_HASH_HEX = '74750f7d7291944b5561a8b1d3d502df3dda40f6440e0de1d4d78175375ff2c2';
+  const LOCK_KEY = 'picbox_logos_lock', CACHE_KEY = 'picbox_logos_cache', ENC_PAT_KEY = 'picbox_gh_pat_enc';
+  const IDLE_MS = 30 * 60 * 1000, LOCK_MS = 5 * 60 * 1000;
+
+  const $ = (id) => document.getElementById(id);
+  const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
+  const cleanRef = (r) => String(r || '').trim().replace(/^\(+|\)+$/g, '');
+
+  const PRIMES64 = (function () { const a = []; for (let n = 2; a.length < 64; n++) { let ok = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { ok = false; break; } if (ok) a.push(n); } return a; })();
+  const H_INIT = PRIMES64.slice(0, 8).map((p) => Math.floor((Math.sqrt(p) % 1) * 4294967296) >>> 0);
+  const K_ROUND = PRIMES64.map((p) => Math.floor((Math.cbrt(p) % 1) * 4294967296) >>> 0);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  function sha256Bytes(msg) {
+    const len = msg.length, bitLen = len * 8, padLen = ((len + 9 + 63) & ~63);
+    const buf = new Uint8Array(padLen); buf.set(msg, 0); buf[len] = 0x80;
+    const dv = new DataView(buf.buffer); dv.setUint32(padLen - 8, Math.floor(bitLen / 4294967296), false); dv.setUint32(padLen - 4, bitLen >>> 0, false);
+    const h = H_INIT.slice(), w = new Uint32Array(64);
+    for (let off = 0; off < padLen; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) { const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0; }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) { const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K_ROUND[i] + w[i]) >>> 0, S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0; hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0; }
+      h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0; h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    }
+    const out = new Uint8Array(32), odv = new DataView(out.buffer); for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i], false); return out;
+  }
+  function hmacSha256(key, data) {
+    const k = key.length > 64 ? sha256Bytes(key) : key, ipad = new Uint8Array(64 + data.length), opad = new Uint8Array(64 + 32);
+    for (let i = 0; i < 64; i++) { const b = i < k.length ? k[i] : 0; ipad[i] = b ^ 0x36; opad[i] = b ^ 0x5c; }
+    ipad.set(data, 64); opad.set(sha256Bytes(ipad), 64); return sha256Bytes(opad);
+  }
+  const hexToBytes = (h) => new Uint8Array((h.match(/.{2}/g) || []).map((x) => parseInt(x, 16)));
+  const bytesToHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  function constTimeEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+  async function pbkdf2Hex(secret, saltHex, iter) {
+    const salt = hexToBytes(saltHex), enc = new TextEncoder().encode(secret);
+    if (window.crypto && window.crypto.subtle) {
+      try {
+        const km = await crypto.subtle.importKey('raw', enc, 'PBKDF2', false, ['deriveBits']);
+        const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, km, 256);
+        return bytesToHex(new Uint8Array(bits));
+      } catch (_) {}
+    }
+    const sb = new Uint8Array(salt.length + 4); sb.set(salt, 0); sb[salt.length + 3] = 1;
+    let u = hmacSha256(enc, sb); const t = u.slice();
+    for (let i = 1; i < iter; i++) { u = hmacSha256(enc, u); for (let j = 0; j < 32; j++) t[j] ^= u[j]; }
+    return bytesToHex(t);
+  }
+
+  async function deriveAesKey(secret) {
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']);
+    return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: hexToBytes(ADMIN_SALT_HEX), iterations: 60000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  let failCnt = 0, sessionSecret = '', idleTimer = null, editId = null, pvIdx = 0;
+  let data = { version: '2.4.0', intervalMin: 5, updatedAt: '', items: [] };
+
+  function readLock() { let v = 0; try { v = Math.max(v, Number(localStorage.getItem(LOCK_KEY)) || 0, Number(sessionStorage.getItem(LOCK_KEY)) || 0); } catch (_) {} return v; }
+  function writeLock(ts) { try { if (ts) { localStorage.setItem(LOCK_KEY, String(ts)); sessionStorage.setItem(LOCK_KEY, String(ts)); } else { localStorage.removeItem(LOCK_KEY); sessionStorage.removeItem(LOCK_KEY); } } catch (_) {} }
+  function touchIdle() { clearTimeout(idleTimer); if (!sessionSecret) return; idleTimer = setTimeout(() => { doLogout('30분 무활동으로 자동 로그아웃 되었습니다'); }, IDLE_MS); }
+  function doLogout(msg) { sessionSecret = ''; clearTimeout(idleTimer); $('adminSec').classList.add('hidden'); $('loginSec').classList.remove('hidden'); $('inPass').value = ''; $('ghPat').value = ''; if (msg) toast(msg); }
+
+  ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, touchIdle, { passive: true }));
+
+  async function loadData() {
+    let srv = null, loc = null;
+    try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) srv = await r.json(); } catch (_) {}
+    try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && Array.isArray(c.items) && c.items.length) loc = c; } catch (_) {}
+    let loaded = srv;
+    if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) loaded = loc;
+    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.4.0', intervalMin: 5, items: [] }, loaded);
+    else data = { version: '2.4.0', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
+    $('inMin').value = String(Math.max(0.1, Number(data.intervalMin) || 5));
+    syncMinChips(); renderList(); showMistPreview(false);
+    const initSu = data.statsUrl || localStorage.getItem(STATS_URL_KEY) || DEFAULT_STATS_URL || '';
+    if ($('inStatsUrl')) $('inStatsUrl').value = initSu;
+    loadStatsDashboard();
+    if (window.crypto && window.crypto.subtle && sessionSecret) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ENC_PAT_KEY) || 'null');
+        if (raw && raw.iv && raw.ct) {
+          const key = await deriveAesKey(sessionSecret);
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: hexToBytes(raw.iv) }, key, hexToBytes(raw.ct));
+          $('ghPat').value = new TextDecoder().decode(pt);
+        }
+      } catch (_) {}
+    }
+  }
+
+  function syncMinChips() {
+    const v = Number($('inMin').value) || 5;
+    document.querySelectorAll('.chip[data-min]').forEach((b) => b.classList.toggle('active', Math.abs(Number(b.dataset.min) - v) < 0.01));
+  }
+
+  function showMistPreview(animate) {
+    const el = $('pvMist'); if (!el) return;
+    if (!data.items.length) { el.textContent = '등록된 말씀이 없습니다'; return; }
+    const pick = () => {
+      if (data.items.length > 1) { let n = pvIdx; while (n === pvIdx) n = Math.floor(Math.random() * data.items.length); pvIdx = n; } else pvIdx = 0;
+      const it = data.items[pvIdx], rc = cleanRef(it.ref);
+      el.textContent = it.text + (rc ? ' (' + rc + ')' : '');
+    };
+    if (!animate) { pick(); return; }
+    el.classList.add('mist-out');
+    setTimeout(() => {
+      pick(); el.classList.remove('mist-out'); el.classList.add('mist-in');
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('mist-in')));
+    }, 1350);
+  }
+
+  function renderList() {
+    const box = $('verseList'); box.textContent = '';
+    $('cntLbl').textContent = data.items.length + '개';
+    data.items.forEach((it, idx) => {
+      const row = document.createElement('div'); row.className = 'v-item';
+      const num = document.createElement('span'); num.className = 'v-num'; num.textContent = String(idx + 1);
+      const body = document.createElement('div'); body.className = 'v-body';
+      const p = document.createElement('p'); p.className = 'v-txt'; p.textContent = it.text;
+      const rc = cleanRef(it.ref);
+      const r = document.createElement('div'); r.className = 'v-ref'; r.textContent = rc ? '(' + rc + ')' : '';
+      body.append(p, r);
+      const acts = document.createElement('div'); acts.className = 'v-acts';
+      const bEd = document.createElement('button'); bEd.type = 'button'; bEd.className = 'btn sm'; bEd.textContent = '수정';
+      bEd.onclick = () => { editId = it.id; $('inText').value = it.text; $('inRef').value = cleanRef(it.ref); $('formTitle').textContent = (idx + 1) + '번 말씀 수정 중'; $('btnSaveItem').textContent = '수정 저장'; $('btnCancelEdit').classList.remove('hidden'); $('inText').focus(); };
+      const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn sm del'; bDel.textContent = '삭제';
+      bDel.onclick = () => { if (!confirm((idx + 1) + '번 말씀을 삭제할까요?')) return; data.items.splice(idx, 1); if (editId === it.id) cancelEdit(); renderList(); toast('삭제되었습니다 (저장 버튼을 눌러 반영)'); };
+      acts.append(bEd, bDel); row.append(num, body, acts); box.appendChild(row);
+    });
+  }
+
+  function cancelEdit() { editId = null; $('inText').value = ''; $('inRef').value = ''; $('formTitle').textContent = '말씀 등록 / 수정'; $('btnSaveItem').textContent = '+ 말씀 추가'; $('btnCancelEdit').classList.add('hidden'); }
+  const STATS_URL_KEY = 'picbox_stats_url', DEFAULT_STATS_URL = '';
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str); let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function renderStatsBars(daily) {
+    const box = $('stBars'); if (!box) return; box.textContent = '';
+    const list = Array.isArray(daily) && daily.length ? daily : [];
+    const maxV = Math.max(1, ...list.map((x) => Number(x.v) || 0));
+    list.forEach((d) => {
+      const col = document.createElement('div'); col.className = 'st-col';
+      const bn = document.createElement('span'); bn.className = 'st-bn'; bn.textContent = String(d.v || 0);
+      const bar = document.createElement('div'); bar.className = 'st-bar'; bar.style.height = Math.max(6, Math.round(((Number(d.v) || 0) / maxV) * 48)) + 'px';
+      const bd = document.createElement('span'); bd.className = 'st-bd'; bd.textContent = String(d.d || '').slice(5);
+      col.append(bn, bar, bd); box.appendChild(col);
+    });
+  }
+  async function loadStatsDashboard() {
+    const url = (($('inStatsUrl') && $('inStatsUrl').value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || DEFAULT_STATS_URL || '').trim();
+    if ($('inStatsUrl') && !$('inStatsUrl').value && url) $('inStatsUrl').value = url;
+    if (!/^https:\/\/script\.google\.com\//.test(url)) {
+      if ($('stStatus')) $('stStatus').textContent = '구글 Apps Script URL 미설정 · 이 기기 로컬 기록만 표시 가능';
+      try {
+        const ls = JSON.parse(localStorage.getItem('picbox_local_stats') || 'null');
+        if (ls) {
+          const td = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dRec = (ls.days && ls.days[td]) || { v: 0, s: 0 };
+          if ($('stDayV')) $('stDayV').textContent = String(dRec.v); if ($('stDaySub')) $('stDaySub').textContent = '로컬저장 ' + dRec.s;
+          if ($('stTotV')) $('stTotV').textContent = String(ls.totalV || 0); if ($('stTotSub')) $('stTotSub').textContent = '로컬저장 ' + (ls.totalS || 0);
+        }
+      } catch (_) {}
+      return;
+    }
+    if ($('stStatus')) $('stStatus').textContent = '통계 불러오는 중…';
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(url + sep + 'action=summary&t=' + Date.now(), { redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      if (!j || !j.ok) throw new Error('응답 형식 오류');
+      $('stDayV').textContent = String(j.today.v || 0);
+      $('stDaySub').textContent = '고유 ' + (j.today.u || 0) + ' · 저장 ' + (j.today.s || 0);
+      $('stWeekV').textContent = String(j.week.v || 0);
+      $('stWeekSub').textContent = '고유 ' + (j.week.u || 0) + ' · 저장 ' + (j.week.s || 0);
+      $('stTotV').textContent = String(j.total.v || 0);
+      $('stTotSub').textContent = '고유 ' + (j.total.u || 0) + ' · 저장 ' + (j.total.s || 0);
+      renderStatsBars(j.daily || []);
+      $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')';
+    } catch (err) {
+      if ($('stStatus')) $('stStatus').textContent = '통계 조회 실패: ' + err.message + " (웹앱 배포 권한: '모든 사용자' 및 /exec 주소 확인)";
+    }
+  }
+  function buildPayload() {
+    data.version = '2.4.0';
+    data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5));
+    const su = ($('inStatsUrl') && $('inStatsUrl').value || '').trim();
+    if (/^https:\/\/script\.google\.com\//.test(su)) data.statsUrl = su; else if (!su) delete data.statsUrl;
+    data.updatedAt = new Date().toISOString();
+    return JSON.stringify(data, null, 2);
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const now = Date.now(), until = readLock();
+    if (until > now) { toast('잠금 상태 · ' + Math.ceil((until - now) / 1000) + '초 후 재시도'); return; }
+    const em = ($('inEmail').value || '').trim().toLowerCase(), pw = ($('inPass').value || '').trim();
+    $('btnLogin').disabled = true; $('btnLogin').textContent = '암호 검증 중…';
+    try {
+      const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000);
+      if (constTimeEq(h, ADMIN_HASH_HEX)) {
+        failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw;
+        $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden');
+        touchIdle(); await loadData(); toast('보안 인증 완료');
+      } else {
+        failCnt++;
+        if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); }
+        else toast('이메일 또는 보안 암호키 불일치 (' + failCnt + '/5)');
+      }
+    } finally { $('btnLogin').disabled = false; $('btnLogin').textContent = '보안 로그인'; }
+  });
+
+  $('btnLogout').addEventListener('click', () => doLogout('안전하게 로그아웃 되었습니다'));
+  if ($('btnDelGhPat')) $('btnDelGhPat').addEventListener('click', () => { try { localStorage.removeItem(ENC_PAT_KEY); } catch (_) {} $('ghPat').value = ''; toast('이 기기에 암호화 저장된 GitHub 토큰을 완전 삭제했습니다'); });
+  if ($('btnStatsReload')) $('btnStatsReload').addEventListener('click', loadStatsDashboard);
+  if ($('btnSaveStatsUrl')) $('btnSaveStatsUrl').addEventListener('click', () => { const u = ($('inStatsUrl').value || '').trim(); if (u && !/^https:\/\/script\.google\.com\//.test(u)) { toast('https://script.google.com/... 형식의 URL을 입력하세요'); return; } try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {} toast('통계 URL 저장 완료 (전 사용자 반영은 GitHub 즉시반영 클릭)'); loadStatsDashboard(); });
+  $('inMin').addEventListener('input', syncMinChips);
+  document.querySelectorAll('.chip[data-min]').forEach((b) => b.addEventListener('click', () => { $('inMin').value = b.dataset.min; syncMinChips(); }));
+  $('btnTestMist').addEventListener('click', () => showMistPreview(true));
+  $('btnCancelEdit').addEventListener('click', cancelEdit);
+
+  $('btnSaveItem').addEventListener('click', () => {
+    const text = ($('inText').value || '').trim(), ref = cleanRef($('inRef').value);
+    if (!text) { toast('말씀 내용을 입력해 주세요'); $('inText').focus(); return; }
+    if (editId !== null) {
+      const target = data.items.find((x) => x.id === editId);
+      if (target) { target.text = text; target.ref = ref; }
+      cancelEdit(); toast('수정 완료');
+    } else {
+      data.items.push({ id: Date.now(), text, ref });
+      $('inText').value = ''; $('inRef').value = ''; toast('말씀 추가 완료');
+    }
+    renderList(); showMistPreview(false);
+  });
+
+  $('btnSaveLocal').addEventListener('click', () => {
+    try { localStorage.setItem(CACHE_KEY, buildPayload()); toast('이 기기 메인화면에 즉시 반영되었습니다'); }
+    catch (_) { toast('로컬 저장 오류'); }
+  });
+
+  $('btnSaveJson').addEventListener('click', async () => {
+    const json = buildPayload();
+    try { localStorage.setItem(CACHE_KEY, json); } catch (_) {}
+    if (window.showSaveFilePicker) {
+      try {
+        const fh = await window.showSaveFilePicker({ suggestedName: 'logos_data.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+        const w = await fh.createWritable(); await w.write(json); await w.close();
+        toast('data/logos_data.json 저장 완료'); return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'logos_data.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    toast('logos_data.json 다운로드 완료 (data 폴더에 업로드하세요)');
+  });
+
+  $('btnGhPush').addEventListener('click', async () => {
+    const repo = ($('ghRepo').value || '').trim(), branch = ($('ghBranch').value || 'main').trim(), pat = ($('ghPat').value || '').trim();
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]+$/.test(branch) || !pat) { toast('저장소(owner/repo), 브랜치, GitHub PAT 형식을 확인해 주세요'); return; }
+    const json = buildPayload();
+    try { localStorage.setItem(CACHE_KEY, json); } catch (_) {}
+    if ($('ghEncSave').checked && window.crypto && window.crypto.subtle && sessionSecret) {
+      try {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveAesKey(sessionSecret);
+        const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pat));
+        localStorage.setItem(ENC_PAT_KEY, JSON.stringify({ iv: bytesToHex(iv), ct: bytesToHex(new Uint8Array(ct)) }));
+      } catch (_) {}
+    }
+    $('btnGhPush').disabled = true; $('btnGhPush').textContent = 'GitHub 반영 중…';
+    try {
+      const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/data/logos_data.json';
+      const hdrs = { Authorization: 'Bearer ' + pat, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
+      let sha = undefined;
+      const g = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers: hdrs });
+      if (g.ok) { const gj = await g.json(); sha = gj.sha; }
+      const b64 = utf8ToBase64(json);
+      const p = await fetch(apiUrl, { method: 'PUT', headers: hdrs, body: JSON.stringify({ message: 'Update logos_data.json via PicBox Admin', content: b64, branch, sha }) });
+      if (!p.ok) throw new Error('HTTP ' + p.status);
+      toast('GitHub 웹 반영 완료! (1~2분 내 전 사용자 적용)');
+    } catch (err) { toast('GitHub 반영 실패: ' + err.message); }
+    finally { $('btnGhPush').disabled = false; $('btnGhPush').textContent = 'GitHub 웹 즉시반영'; }
+  });
+
+  $('btnGenHash').addEventListener('click', async () => {
+    const em = ($('newEmail').value || '').trim().toLowerCase(), pw = ($('newPass').value || '').trim();
+    if (!em || pw.length < 4) { toast('새 이메일과 4자 이상 암호키를 입력하세요'); return; }
+    const s = new Uint8Array(16); crypto.getRandomValues(s);
+    const sHex = bytesToHex(s), hHex = await pbkdf2Hex(em + '::' + pw, sHex, 100000);
+    const box = $('newHashOut'); box.classList.remove('hidden');
+    box.textContent = "ADMIN_SALT_HEX = '" + sHex + "';\nADMIN_HASH_HEX = '" + hHex + "';";
+    toast('새 보안 해시 생성 완료');
+  });
+})();
+</script>
+</body>
+</html>

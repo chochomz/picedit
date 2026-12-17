@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>PicBox v2.4.0 사용설명서 (검색 · 전체 가이드)</title>
+  <link rel="icon" type="image/png" href="./picbox_logo.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    *::-webkit-scrollbar { display: none; }
+    html, body {
+      min-height: 100%;
+      background: var(--pb-bg, #ecf4e8);
+      color: var(--pb-txt, #24351e);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 13.5px;
+      line-height: 1.58;
+      -webkit-text-size-adjust: 100%;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+
+    body[data-skin="pastel"] { --pb-bg:#f3f5f8; --pb-card:#ffffff; --pb-head:#eef2ff; --pb-bd:#cbd5e1; --pb-ctrl-bg:#f8fafc; --pb-input-bg:#ffffff; --pb-acc:#1d4ed8; --pb-acc-hi:#1d4ed8; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(29,78,216,.10); --pb-acc-bd:#9ec5fe; --pb-txt:#111827; --pb-sub:#64748b; --pb-rad:12px; --pb-pill-bg:#1d4ed8; --pb-pill-txt:#ffffff; --pb-pill-bd:#1d4ed8; }
+    body[data-skin="darkroom"] { --pb-bg:#181716; --pb-card:#22201f; --pb-head:#131211; --pb-bd:#33302e; --pb-ctrl-bg:#1b1918; --pb-input-bg:#151413; --pb-acc:#b83728; --pb-acc-hi:#e06d5e; --pb-acc-txt:#f8f5f2; --pb-acc-soft:rgba(184,55,40,.20); --pb-acc-bd:rgba(184,55,40,.45); --pb-txt:#e6e3df; --pb-sub:#98928b; --pb-rad:10px; --pb-pill-bg:rgba(184,55,40,.22); --pb-pill-txt:#e06d5e; --pb-pill-bd:rgba(184,55,40,.5); }
+    body[data-skin="minimal"] { --pb-bg:#f4f4f2; --pb-card:#ffffff; --pb-head:#ecece9; --pb-bd:#e0e0dc; --pb-ctrl-bg:#f8f8f6; --pb-input-bg:#fafaf8; --pb-acc:#222222; --pb-acc-hi:#222222; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(34,34,34,.08); --pb-acc-bd:#cfcfcb; --pb-txt:#1f1f1f; --pb-sub:#767672; --pb-rad:8px; --pb-pill-bg:#222222; --pb-pill-txt:#ffffff; --pb-pill-bd:#222222; }
+    body[data-skin="vintage"] { --pb-bg:#ede3cf; --pb-card:#f7f1e3; --pb-head:#e0d1b4; --pb-bd:#d3c3a4; --pb-ctrl-bg:#f2ead9; --pb-input-bg:#fbf7ee; --pb-acc:#7d5228; --pb-acc-hi:#7d5228; --pb-acc-txt:#faf5eb; --pb-acc-soft:rgba(125,82,40,.13); --pb-acc-bd:#c2ad88; --pb-txt:#3f2e1d; --pb-sub:#826d55; --pb-rad:8px; --pb-pill-bg:#7d5228; --pb-pill-txt:#faf5eb; --pb-pill-bd:#7d5228; }
+    body[data-skin="family"] { --pb-bg:#fdf1e4; --pb-card:#fffaf4; --pb-head:#f9dec2; --pb-bd:#edd1b5; --pb-ctrl-bg:#fdf4ea; --pb-input-bg:#fffcf8; --pb-acc:#d47635; --pb-acc-hi:#b85e22; --pb-acc-txt:#fffaf4; --pb-acc-soft:rgba(212,118,53,.14); --pb-acc-bd:#e6bc93; --pb-txt:#47301e; --pb-sub:#8f725b; --pb-rad:12px; --pb-pill-bg:rgba(212,118,53,.16); --pb-pill-txt:#b85e22; --pb-pill-bd:rgba(212,118,53,.4); }
+    body[data-skin="season"] { --pb-bg:#ecf4e8; --pb-card:#f9fcf7; --pb-head:#d4e6ca; --pb-bd:#c6dcba; --pb-ctrl-bg:#f2f8ef; --pb-input-bg:#fbfdf9; --pb-acc:#4c8c2b; --pb-acc-hi:#3b7220; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(76,140,43,.13); --pb-acc-bd:#b1cfa1; --pb-txt:#24351e; --pb-sub:#617859; --pb-rad:11px; --pb-pill-bg:rgba(76,140,43,.15); --pb-pill-txt:#3b7220; --pb-pill-bd:rgba(76,140,43,.38); }
+    body[data-skin="season"][data-season="summer"] { --pb-bg:#e9f4f3; --pb-card:#f7fcfb; --pb-head:#cde5e2; --pb-bd:#bad9d5; --pb-ctrl-bg:#eff8f7; --pb-input-bg:#fafdfd; --pb-acc:#2a857d; --pb-acc-hi:#1f6b64; --pb-acc-soft:rgba(42,133,125,.13); --pb-acc-bd:#9ecbc6; --pb-txt:#1c3331; --pb-sub:#577572; --pb-pill-bg:rgba(42,133,125,.15); --pb-pill-txt:#1f6b64; --pb-pill-bd:rgba(42,133,125,.38); }
+    body[data-skin="season"][data-season="autumn"] { --pb-bg:#f6efe8; --pb-card:#fcf9f5; --pb-head:#ead4c0; --pb-bd:#dec1a8; --pb-ctrl-bg:#faf3ec; --pb-input-bg:#fdfaf7; --pb-acc:#bd5e2a; --pb-acc-hi:#9c491d; --pb-acc-soft:rgba(189,94,42,.13); --pb-acc-bd:#d5ae8c; --pb-txt:#3b2619; --pb-sub:#7d6250; --pb-pill-bg:rgba(189,94,42,.15); --pb-pill-txt:#9c491d; --pb-pill-bd:rgba(189,94,42,.38); }
+    body[data-skin="season"][data-season="winter"] { --pb-bg:#eef3f8; --pb-card:#f9fbfd; --pb-head:#d5e2f0; --pb-bd:#c2d4e6; --pb-ctrl-bg:#f2f6fb; --pb-input-bg:#fbfcfe; --pb-acc:#4576ab; --pb-acc-hi:#325c8a; --pb-acc-soft:rgba(69,118,171,.13); --pb-acc-bd:#adc5de; --pb-txt:#1e2d3d; --pb-sub:#5e7287; --pb-pill-bg:rgba(69,118,171,.15); --pb-pill-txt:#325c8a; --pb-pill-bd:rgba(69,118,171,.38); }
+    body[data-skin="cinema"] { --pb-bg:#122027; --pb-card:#192c35; --pb-head:#0e181e; --pb-bd:#27414e; --pb-ctrl-bg:#14242c; --pb-input-bg:#101d24; --pb-acc:#d67834; --pb-acc-hi:#7fd0d8; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(47,125,134,.26); --pb-acc-bd:rgba(47,125,134,.55); --pb-txt:#e0eaed; --pb-sub:#87a6b0; --pb-rad:9px; --pb-pill-bg:rgba(47,125,134,.28); --pb-pill-txt:#7fd0d8; --pb-pill-bd:rgba(47,125,134,.55); }
+    body[data-skin="booth"] { --pb-bg:#fdf7e3; --pb-card:#ffffff; --pb-head:#fce2ec; --pb-bd:#ecd0dc; --pb-ctrl-bg:#fffaf0; --pb-input-bg:#fffdf7; --pb-acc:#dc5c8a; --pb-acc-hi:#c24472; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(220,92,138,.12); --pb-acc-bd:#e6b4c8; --pb-txt:#2b272a; --pb-sub:#787076; --pb-rad:13px; --pb-pill-bg:#dc5c8a; --pb-pill-txt:#ffffff; --pb-pill-bd:#dc5c8a; }
+    body[data-skin="gallery"] { --pb-bg:#f5f5f3; --pb-card:#ffffff; --pb-head:#f0f0ed; --pb-bd:#dededb; --pb-ctrl-bg:#fafafa; --pb-input-bg:#ffffff; --pb-acc:#1c1c1c; --pb-acc-hi:#1c1c1c; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(28,28,28,.08); --pb-acc-bd:#c8c8c4; --pb-txt:#1c1c1c; --pb-sub:#757572; --pb-rad:5px; --pb-pill-bg:#ffffff; --pb-pill-txt:#1c1c1c; --pb-pill-bd:#1c1c1c; }
+    body[data-skin="darkpro"] { --pb-bg:#0e1117; --pb-card:#151a23; --pb-head:#0a0c10; --pb-bd:#232b38; --pb-ctrl-bg:#11151d; --pb-input-bg:#0d1017; --pb-acc:#6c5ce7; --pb-acc-hi:#4ad8bc; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(46,196,166,.16); --pb-acc-bd:rgba(46,196,166,.45); --pb-txt:#e4e9f2; --pb-sub:#828da3; --pb-rad:10px; --pb-pill-bg:rgba(46,196,166,.18); --pb-pill-txt:#4ad8bc; --pb-pill-bd:rgba(46,196,166,.45); }
+
+    body[data-skin="pastel"] .card[data-page="1"] { --c-bg:#f8fafc; --c-head:#eef2ff; --c-bd:#cbd5e1; --c-acc:#334155; }
+    body[data-skin="pastel"] .card[data-page="2"] { --c-bg:#f2f7ff; --c-head:#e0eeff; --c-bd:#9ec5fe; --c-acc:#1d4ed8; }
+    body[data-skin="pastel"] .card[data-page="3"] { --c-bg:#f1fcf6; --c-head:#dcfce7; --c-bd:#86efac; --c-acc:#047857; }
+    body[data-skin="pastel"] .card[data-page="4"] { --c-bg:#f6f3ff; --c-head:#ede9fe; --c-bd:#c4b5fd; --c-acc:#6d28d9; }
+    body[data-skin="pastel"] .card[data-page="5"] { --c-bg:#f0fdfa; --c-head:#ccfbf1; --c-bd:#5eead4; --c-acc:#0f766e; }
+    body[data-skin="pastel"] .card[data-page="6"] { --c-bg:#f0fdfa; --c-head:#ccfbf1; --c-bd:#5eead4; --c-acc:#0f766e; }
+    body[data-skin="pastel"] .card[data-page="7"] { --c-bg:#fff7f2; --c-head:#ffedd5; --c-bd:#fdba74; --c-acc:#c2410c; }
+
+    .wrap { max-width: 560px; margin: 0 auto; padding: 12px 12px 28px; display: flex; flex-direction: column; gap: 10px; }
+    .head { position: sticky; top: 6px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap; min-width: 0; padding: 8px 10px; border-radius: var(--pb-rad, 10px); background: var(--pb-head); border: 1.5px solid var(--pb-bd); box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+    .brand { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .brand img { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 6px; border: 1px solid var(--pb-bd); background: var(--pb-input-bg); padding: 2px; }
+    .brand h1 { font-size: 14.5px; font-weight: 900; color: var(--pb-txt); letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head-actions { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; flex-wrap: nowrap; }
+    .head-btn { height: 29px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--pb-bd); background: var(--pb-ctrl-bg); color: var(--pb-txt); font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .head-btn.active, .head-btn.pri { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt); }
+
+    .search-box { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--pb-rad, 10px); background: var(--pb-card); border: 1.5px solid var(--pb-acc-bd); }
+    .search-row { display: flex; align-items: center; gap: 6px; }
+    .search-in { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1.5px solid var(--pb-bd); background: var(--pb-input-bg); color: var(--pb-txt); font-size: 15px; outline: none; }
+    .search-in:focus { border-color: var(--pb-acc); }
+    .search-clr { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--pb-bd); background: var(--pb-ctrl-bg); color: var(--pb-sub); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .search-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .s-chip { flex: 0 0 auto; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--pb-acc-bd); background: var(--pb-acc-soft); color: var(--pb-acc-hi); font-size: 11px; font-weight: 800; cursor: pointer; }
+    .search-meta { font-size: 11.5px; font-weight: 800; color: var(--pb-acc-hi); display: none; }
+    .search-meta.show { display: block; }
+    .search-empty { display: none; padding: 24px 12px; text-align: center; border-radius: var(--pb-rad, 10px); background: var(--pb-card); border: 1px dashed var(--pb-bd); color: var(--pb-sub); font-weight: 700; }
+    .search-empty.show { display: block; }
+    mark.hl { background: #fde047; color: #0f172a; padding: 0 2px; border-radius: 3px; font-weight: 800; }
+
+    .theme-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; padding: 5px 10px; border-radius: 8px; background: var(--pb-ctrl-bg); border: 1px solid var(--pb-bd); font-size: 11.5px; color: var(--pb-sub); }
+    .theme-pill { padding: 2px 8px; border-radius: 999px; background: var(--pb-acc-soft); border: 1px solid var(--pb-acc-bd); color: var(--pb-acc-hi); font-size: 11px; font-weight: 800; white-space: nowrap; }
+
+    .pager { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 1px; }
+    .p-tab { flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--pb-bd); background: var(--pb-ctrl-bg); color: var(--pb-sub); font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .p-tab.active { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt); }
+
+    .cards-col { display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--c-bg, var(--pb-card)); border: 1.5px solid var(--c-bd, var(--pb-bd)); border-radius: var(--pb-rad, 12px); overflow: hidden; display: none; flex-direction: column; box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+    .card.active { display: flex; }
+    body.show-all .card, body.searching .card.search-hit { display: flex; }
+    body.show-all .nav, body.searching .nav, body.searching .pager { display: none; }
+    body.searching .sec-block.search-miss, body.searching li.search-miss { display: none; }
+
+    .p-head { display: flex; align-items: center; gap: 8px; padding: 10px 13px; background: var(--c-head, var(--pb-head)); border-bottom: 1px solid var(--c-bd, var(--pb-bd)); }
+    .p-num { flex: 0 0 auto; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--c-acc, var(--pb-pill-bg)); border: 1px solid var(--c-acc, var(--pb-pill-bd)); color: var(--pb-pill-txt); font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    body[data-skin="pastel"] .p-num { color: #ffffff; }
+    .p-title { font-size: 15px; font-weight: 900; color: var(--c-acc, var(--pb-txt)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-body { padding: 12px 13px 14px; display: flex; flex-direction: column; gap: 11px; }
+    .sec-block { display: flex; flex-direction: column; gap: 7px; padding: 10px 11px; border-radius: 9px; background: var(--pb-input-bg); border: 1px solid var(--c-bd, var(--pb-bd)); }
+    .sec-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .sec-tag { flex: 0 0 auto; padding: 1px 7px; border-radius: 5px; background: var(--pb-acc-soft); border: 1px solid var(--pb-acc-bd); color: var(--c-acc, var(--pb-acc-hi)); font-size: 11px; font-weight: 800; }
+    .sec-name { font-size: 13.5px; font-weight: 900; color: var(--pb-txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .list li { display: flex; align-items: flex-start; gap: 7px; font-size: 12.8px; color: var(--pb-txt); }
+    .dot { flex: 0 0 18px; height: 18px; border-radius: 50%; margin-top: 2px; background: var(--pb-acc-soft); border: 1px solid var(--pb-acc-bd); color: var(--c-acc, var(--pb-acc-hi)); font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .li-txt { flex: 1; min-width: 0; }
+    .li-txt b { color: var(--c-acc, var(--pb-acc-hi)); font-weight: 800; }
+    .key-badge { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 4px; background: var(--pb-ctrl-bg); border: 1px solid var(--pb-bd); color: var(--pb-txt); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+    .tip { background: var(--pb-acc-soft); border-left: 3.5px solid var(--c-acc, var(--pb-acc)); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--pb-txt); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .nav-btn { flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--pb-bd); background: var(--pb-card); color: var(--pb-txt); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .nav-btn.next { background: var(--pb-acc); border-color: var(--pb-acc); color: var(--pb-acc-txt); }
+    .nav-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .p-idx { font-size: 12px; font-weight: 800; color: var(--pb-sub); min-width: 48px; text-align: center; }
+
+    body[data-skin="t_neumorph"] { --pb-bg:#e4e8ef; --pb-card:#edf0f6; --pb-head:#e4e8ef; --pb-bd:#cbd3e1; --pb-ctrl-bg:#e4e8ef; --pb-input-bg:#f4f6fa; --pb-acc:#5a72e8; --pb-acc-hi:#4a60d4; --pb-acc-txt:#fff; --pb-acc-soft:rgba(90,114,232,.13); --pb-acc-bd:#b8c4f4; --pb-txt:#364154; --pb-sub:#667289; }
+    body[data-skin="t_glass"] { --pb-bg:#2a225c; --pb-card:rgba(255,255,255,.14); --pb-head:rgba(255,255,255,.22); --pb-bd:rgba(255,255,255,.32); --pb-ctrl-bg:rgba(255,255,255,.14); --pb-input-bg:rgba(15,23,42,.42); --pb-acc:#38bdf8; --pb-acc-hi:#7dd3fc; --pb-acc-txt:#0f172a; --pb-acc-soft:rgba(56,189,248,.22); --pb-acc-bd:rgba(125,211,252,.5); --pb-txt:#f8fafc; --pb-sub:#cbd5e1; }
+    body[data-skin="t_kraft"] { --pb-bg:#c8a169; --pb-card:#f5e6c6; --pb-head:#ebd6ad; --pb-bd:#a98a55; --pb-ctrl-bg:#efe0be; --pb-input-bg:#fbf3e0; --pb-acc:#8a5a1f; --pb-acc-hi:#6f4514; --pb-acc-txt:#fff6e0; --pb-acc-soft:rgba(138,90,31,.14); --pb-acc-bd:#b9945a; --pb-txt:#4a3216; --pb-sub:#7c5e3a; }
+    body[data-skin="t_ceramic"] { --pb-bg:#e7eaef; --pb-card:#ffffff; --pb-head:#f4f6f9; --pb-bd:#d8dde6; --pb-ctrl-bg:#f7f8fa; --pb-input-bg:#ffffff; --pb-acc:#3a63d8; --pb-acc-hi:#2c50b8; --pb-acc-txt:#fff; --pb-acc-soft:rgba(58,99,216,.11); --pb-acc-bd:#b6c8f5; --pb-txt:#2c3340; --pb-sub:#656f80; }
+    body[data-skin="t_concrete"] { --pb-bg:#9a9d9f; --pb-card:#c4c7c9; --pb-head:#b5b8ba; --pb-bd:#7c7f81; --pb-ctrl-bg:#bcbec0; --pb-input-bg:#d5d8da; --pb-acc:#202223; --pb-acc-hi:#202223; --pb-acc-txt:#f1f3f4; --pb-acc-soft:rgba(32,34,35,.12); --pb-acc-bd:#6d7072; --pb-txt:#1d1f20; --pb-sub:#46494b; }
+    body[data-skin^="t_"]:not([data-skin="t_neumorph"]):not([data-skin="t_glass"]):not([data-skin="t_kraft"]):not([data-skin="t_ceramic"]):not([data-skin="t_concrete"]) {
+      --pb-bg:#14181d; --pb-card:#1e242b; --pb-head:#262d36; --pb-bd:#3c4652; --pb-ctrl-bg:#181d23; --pb-input-bg:#11151a; --pb-acc:#d4af5f; --pb-acc-hi:#f3d889; --pb-acc-txt:#14181d; --pb-acc-soft:rgba(212,175,95,.18); --pb-acc-bd:rgba(212,175,95,.48); --pb-txt:#e8edf2; --pb-sub:#98a4b2;
+    }
+    body[data-skin="t_pcb"] { --pb-bg:#072c22; --pb-card:#0c3b2d; --pb-head:#124d3b; --pb-bd:#c49a43; --pb-acc:#e5bc5b; --pb-acc-hi:#f4d88c; --pb-txt:#e3f7e2; --pb-sub:#9ed2b4; }
+    body[data-skin="t_segled"] { --pb-bg:#0a0b0d; --pb-card:#141518; --pb-head:#1a1b1f; --pb-bd:#4a2929; --pb-acc:#ff3b30; --pb-acc-hi:#ff6b63; --pb-acc-txt:#fff; --pb-txt:#ffd4d1; --pb-sub:#b97470; }
+    body[data-skin="t_scope"] { --pb-bg:#071b13; --pb-card:#0c2b1e; --pb-head:#103b28; --pb-bd:#3a9b67; --pb-acc:#4dff98; --pb-acc-hi:#80ffad; --pb-acc-txt:#061f14; --pb-txt:#c8ffdc; --pb-sub:#77c999; }
+    body[data-skin="t_vumeter"], body[data-skin="t_nixie"] { --pb-bg:#130e09; --pb-card:#1f160f; --pb-head:#2d1e13; --pb-bd:#8e5924; --pb-acc:#ff9a50; --pb-acc-hi:#ffc36c; --pb-acc-txt:#1e1005; --pb-txt:#ffe6c7; --pb-sub:#c89c70; }
+  </style>
+</head>
+<body data-skin="season">
+  <div class="wrap">
+    <header class="head">
+      <div class="brand">
+        <img src="./picbox_logo.png" alt="PicBox" />
+        <h1>PicBox v2.4.0 사용설명서</h1>
+      </div>
+      <div class="head-actions">
+        <button type="button" id="btnShowAll" class="head-btn">전체보기</button>
+        <button type="button" id="btnBack" class="head-btn pri">← 돌아가기</button>
+      </div>
+    </header>
+
+    <div class="search-box" role="search">
+      <div class="search-row">
+        <input type="search" id="helpSearch" class="search-in" placeholder="기능 검색 (예: 접기, 들뜸, 반구, 문단크기, 한글폰트, 색도표)" aria-label="설명서 기능 검색" />
+        <button type="button" id="btnSearchClr" class="search-clr">지움</button>
+      </div>
+      <div class="search-chips" id="searchChips">
+        <button type="button" class="s-chip" data-q="접기">3D접기·들뜸</button>
+        <button type="button" class="s-chip" data-q="문단">문단별크기</button>
+        <button type="button" class="s-chip" data-q="반구">문자배경5종</button>
+        <button type="button" class="s-chip" data-q="한글 18종">한글18폰트</button>
+        <button type="button" class="s-chip" data-q="내 저장 문구">내문구저장</button>
+        <button type="button" class="s-chip" data-q="색도표">색도표</button>
+        <button type="button" class="s-chip" data-q="화살표">화살표휘기</button>
+        <button type="button" class="s-chip" data-q="카톡">카톡공유</button>
+      </div>
+      <div id="searchMeta" class="search-meta"></div>
+    </div>
+
+    <div class="theme-bar">
+      <span>사용 중인 사진관 테마가 자동 적용되었습니다.</span>
+      <span id="themePill" class="theme-pill">6. 네이처 · 계절</span>
+    </div>
+
+    <div class="pager" id="pager" role="tablist" aria-label="설명서 목차">
+      <button type="button" class="p-tab active" data-p="1">00 빠른바</button>
+      <button type="button" class="p-tab" data-p="2">01 규격</button>
+      <button type="button" class="p-tab" data-p="3">02 불러오기</button>
+      <button type="button" class="p-tab" data-p="4">03 사진맞추기</button>
+      <button type="button" class="p-tab" data-p="5">04 필터·보정·자르기·회전</button>
+      <button type="button" class="p-tab" data-p="6">04 효과·테두리·텍스트·스티커</button>
+      <button type="button" class="p-tab" data-p="7">05 저장·테마</button>
+    </div>
+
+    <div id="searchEmpty" class="search-empty">검색어와 일치하는 세부 기능이 없습니다. 다른 단어로 검색해 보세요.</div>
+
+    <div class="cards-col" id="cardsCol">
+      <section class="card active" data-page="1">
+        <div class="p-head"><span class="p-num">00</span><h2 class="p-title">빠른 기능바 · 테마 30선 · 새로고침</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">빠른바 5종</span><span class="sec-name">홈추가 · 링크공유 · 테마 · 도움말 · 나가기</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">홈추가</span>: 아이폰 Safari <span class="key-badge">[↑] → 홈 화면에 추가</span>, 갤럭시 <span class="key-badge">[≡] → 현재 페이지 추가</span>, PC는 <span class="key-badge">Ctrl+D</span>로 앱처럼 바로 실행합니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">링크공유</span>: 카카오톡 피드 카드 또는 기기 공유 시트로 PicBox 링크를 바로 보냅니다.</span></li>
+              <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">테마</span>: 사진관 10선 + 입체·질감 20선(총 30선) 및 4계절 테마를 선택하면 기기에 자동 기억됩니다.</span></li>
+              <li><span class="dot">4</span><span class="li-txt"><span class="key-badge">도움말</span>: 작업 화면을 벗어나지 않고 열리며, <span class="key-badge">← 돌아가기</span>로 작업하던 위치로 그대로 복귀합니다.</span></li>
+              <li><span class="dot">5</span><span class="li-txt"><span class="key-badge">나가기</span>: 확인 창을 거쳐 작업 중인 사진을 초기화하고 안전하게 종료합니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">화면조작</span><span class="sec-name">손가락 확대·축소 & 최신 버전 새로고침</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">메인 화면 어디서든 두 손가락으로 자유롭게 화면을 확대·축소해 볼 수 있습니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt">모바일은 화면 맨 위 빈 공간을 아래로 <b>3.0초 길게 당기기</b>, PC는 <span class="key-badge">Ctrl+Alt+R</span>로 최신 버전으로 갱신합니다.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="2">
+        <div class="p-head"><span class="p-num">01</span><h2 class="p-title">용도 · 규격 · 포맷 · 용량 선택</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">4대 모드</span><span class="sec-name">증명 · 인물 · 사물·기계 · 풍경 (17종)</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">증명</span>: 여권/운전/민증(3.5×4.5), 반명함(3×4), 일반 증명(4×5), 대형(5×7), 소형(2.5×3)</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">인물·사물·풍경</span>: 원본 지정(원본화질), 상반신 3:4, 포트레이트 4:5, 전신 9:16, 정사각 1:1, 표준 4:3, 와이드 16:9, 시네마 21:9, 파노라마 3:1, 일상 고화질, 사용자 지정</span></li>
+              <li><span class="dot">3</span><span class="li-txt">가로×세로 픽셀 직접 입력 및 <span class="key-badge">비율유지 / 자유비율</span> 스위치 지원.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">포맷·화질</span><span class="sec-name">JPG · PNG · GIF · PDF / DPI / 제한용량</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><b>포맷</b>: jpg, png(투명 라운드 지원), gif(개별/움짤 0.5초·1초), pdf(규격맞춤/A4·4×6 인화배열)</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><b>화질(DPI)</b>: 100~2400 dpi 실제 헤더 기록 / <b>제한 용량</b>: 50kb~2mb 자동 이진탐색 압축.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="3">
+        <div class="p-head"><span class="p-num">02</span><h2 class="p-title">사진선택 / 불러오기 & 적용</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">불러오기</span><span class="sec-name">스마트폰 30장 · 태블릿 350장 · PC 최대 1,000장 스트리밍</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">JPG, PNG, GIF, WEBP, BMP, 아이폰 HEIC 지원(파일당 30MB·50MP 안전선 검사, 원본 지정 고해상도 완벽 지원).</span></li>
+              <li><span class="dot">2</span><span class="li-txt">환한 썸네일을 체크(✓)해 <span class="key-badge">선택적용</span>(03·04 편집)하거나, <span class="key-badge">모두적용</span>을 눌러 전체 사진을 01 규격으로 05번 [모두저장]에 즉시 보냅니다.</span></li>
+              <li><span class="dot">3</span><span class="li-txt">여러 장 적용 시 03·04 상단 <span class="key-badge">◀ ▶</span> 버튼으로 사진을 넘기며 연속 작업할 수 있습니다.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="4">
+        <div class="p-head"><span class="p-num">03</span><h2 class="p-title">사진 맞추기 (증명·규격 크롭 & 자석스냅)</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">정밀 크롭</span><span class="sec-name">자석스냅 · 다중규격선 · 지능형선</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">한 손가락 이동, 두 손가락 핀치(PC 휠) 확대, 하단 스위치로 <span class="key-badge">확대 / 회전</span> 미세 조절.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">자석ON</span>: 인물 정수리·눈높이, 사물 외곽, 풍경 지평선에 자석처럼 흡착됩니다.</span></li>
+              <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">규격선</span>·<span class="key-badge">얼굴선/3분할</span>·<span class="key-badge">가로↔세로</span>·<span class="key-badge">지능형선</span>(배경 밝기별 안내선 자동 반전)을 제공합니다.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="5">
+        <div class="p-head"><span class="p-num">04①</span><h2 class="p-title">사진 꾸미기 · 필터 · 보정 · 자르기 · 회전</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">연결 UI</span><span class="sec-name">상위 8대 도구 컬러 연결 레일 + 좌우 스크롤 0%</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">상단 2×4 도구 중 하나를 선택하면 <b>같은 색띠와 연결 레일</b>로 하부 1~3단 세부 설정이 하나로 묶여 표시됩니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt">모든 세부 기능 버튼이 <b>좌우 스크롤 없이 한 화면 균등 그리드</b>로 표시되어 직관적으로 바로 누를 수 있습니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">1. 필터</span><span class="sec-name">고급 필터 21종 · 4열 썸네일 · 2겹 · 부분필터</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><b>기본7</b>(흑백4분할·세피아·빈티지·따뜻·차갑·필름·네거티브), <b>감성7</b>(아날로그·폴라로이드·90s캠코더·몽환·안개·석양빛·새벽빛), <b>그레이딩5</b>, <b>듀오·트리톤</b>을 4열 실시간 썸네일로 한눈에 비교합니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><b>1차+2차 필터 겹치기</b>, 손가락으로 칠한 영역만 적용하는 <span class="key-badge">부분필터</span>, <span class="key-badge">+필터저장</span>을 지원합니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">2. 보정</span><span class="sec-name">19항목 정밀 슬라이더 · 자동보정 · 누름 원본보기</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><b>기본9</b>(밝기·대비·채도·선명도·색온도·색조·노출·하이라이트·그림자), <b>선명세부3</b>, <b>색상별4</b>(빨강·노랑·초록·파랑), <b>질감3</b>(비네트·그레인·소프트포커스).</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">자동보정</span> 원터치 최적화 및 길게 눌러 비교하는 <span class="key-badge">누름 원본보기</span>를 제공합니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">3·8 자르기/회전</span><span class="sec-name">비파괴 9비율 자르기 & 수평 눈금자</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">자르기</span>: 03 증명규격과 독립 작동하며 9비율을 캔버스에서 직접 드래그해 자릅니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">회전</span>: 90° 좌/우 회전, 좌우·상하 반전, <b>수평 눈금자(-45°~+45°, 0° 자석스냅)</b> 지원.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="6">
+        <div class="p-head"><span class="p-num">04②</span><h2 class="p-title">사진 꾸미기 · 3D접기/들뜸 · 테두리 · 텍스트 · 스티커</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">4. 테두리</span><span class="sec-name">14종 스타일 · 둥글기 동심통합 · 날짜스탬프</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">단색실선·굵은선·이중테두리·점선·4각라운드·폴라로이드·필름스트립·화이트/클래식액자·그라데이션·물방울/체크패턴·천조각표지(바느질 스티치).</span></li>
+              <li><span class="dot">2</span><span class="li-txt">입체 <b>그림자</b> 및 구석 <b>필름 날짜스탬프</b>(우하/좌하/우상/좌상)를 중첩할 수 있습니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">5. 효과·3D</span><span class="sec-name">전체합성 3D 구부림 (말림 · 접기 · 들뜸) & 26종 효과</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">3D구부림</span>: 테두리·날짜스탬프·문자·스티커까지 <b>모두 적용된 완성 사진 전체</b>에 구부림이 자연스럽게 반영됩니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt">3가지 정밀 스타일 — <span class="key-badge">말림(3D)</span>(원통 말림), <span class="key-badge">접기(종이)</span>(직선 접힘선 능선 광택·접촉그림자), <span class="key-badge">들뜸(부양)</span>(귀퉁이를 원하는 만큼 살짝 들어 올려 입체 부각) + <span class="key-badge">작게/중간/크게/페이지</span> 4단계!</span></li>
+              <li><span class="dot">3</span><span class="li-txt">흐림6 · 왜곡9 · 빛4 · 합성4 · 포커스3 + 손가락 <span class="key-badge">부분칠</span>(모자이크·흐림·지우개).</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">6. 텍스트</span><span class="sec-name">배경 5종 · 한글 18종 · 자동확장 문단별 크기 · 내 저장 문구</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><b>한 화면 직관 설정</b>: <span class="key-badge">가늘게 | 굵게</span>, <span class="key-badge">그림자</span>, 5종 배경 <span class="key-badge">기본 | 글테두리 | 사각 | 둥근 | 반구</span>를 숨김 없이 바로 선택합니다.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><b>자동확장·축소 [T] 편집창 & 문단별 크기</b>: <span class="key-badge">T</span>를 누르면 글자 수에 맞춰 창이 자동으로 커지고 줄어들며, 원하는 문단 줄에 커서를 놓고 상단 <span class="key-badge">크기 - 20 +</span>로 각 문단 크기를 자유롭게 조절합니다.</span></li>
+              <li><span class="dot">3</span><span class="li-txt"><b>무료 글꼴 28종</b>: 컴팩트 2열 탭 모달에서 <b>한글 18종</b>(나눔고딕·나눔명조·나눔붓·개구쟁이·감자꽃·귀여운폰트·연성체·동글 등) + <b>영문 10종</b>을 선택합니다.</span></li>
+              <li><span class="dot">4</span><span class="li-txt"><b>내 저장 문구 카드</b>: 점선 메모 카드에 자주 쓰는 문구를 저장해 두고 원클릭 적용 또는 <span class="key-badge">×</span>로 개별 삭제합니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">7. 스티커·색도표</span><span class="sec-name">도형28 · 화살표휘기 · 테이프[T] · 전문 색도표</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><b>도형 28종</b>(화살표 4종은 초록 조절점으로 자유 휘기 가능), <b>이모지 40종</b>(8열 그리드), <b>웹북장식 6종</b>, <b>날짜·날씨</b>, <b>내 사진 원형/사각 스티커</b>.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><b>전문 웹 색도표(🎨)</b>: 2D 채도·명도(SV), Hue 바, HEX 입력, 현재 사진 추출 추천색 6개, 최근 사용색 8개 지원.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" data-page="7">
+        <div class="p-head"><span class="p-num">05</span><h2 class="p-title">미리보기 · 저장 3종 · 사진관 테마 30선</h2></div>
+        <div class="card-body">
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">미리보기</span><span class="sec-name">개별·꾸밈 vs 모두저장(01규격) 2-트랙 분리 · 롱프레스 확대</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt">03 사진 맞추기 또는 04 사진꾸미기에서 작업한 사진만 자동 표시·저장됩니다. 여러 장일 때는 짧은 터치로 선택/해제, <b>길게 누르면 확대 확인</b>됩니다.</span></li>
+            </ul>
+          </div>
+          <div class="sec-block">
+            <div class="sec-head"><span class="sec-tag">저장·공유 3종</span><span class="sec-name">기기별 원터치 즉시 저장 (삼성/아이폰/PC)</span></div>
+            <ul class="list">
+              <li><span class="dot">1</span><span class="li-txt"><span class="key-badge">파일저장</span>: 아이폰·갤럭시 공유·파일저장 시트 / PC 폴더 선택 저장.</span></li>
+              <li><span class="dot">2</span><span class="li-txt"><span class="key-badge">바로저장</span>: 삼성(갤러리 자동 반영), 아이폰(ZIP 없이 10장씩 사진첩 분할 저장), PC(폴더 1회 선택 수백 장 스트리밍 저장).</span></li>
+              <li><span class="dot">3</span><span class="li-txt"><span class="key-badge">카톡·공유</span>: 불필요한 문구 없이 순수 사진만 카카오톡 등 공유 시트로 전송합니다.</span></li>
+            </ul>
+          </div>
+          <div class="tip"><b>참고 안내</b> · PicBox의 모든 사진 편집·필터·변환 작업은 내 기기 안에서 빠르게 바로 처리됩니다.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="nav">
+      <button type="button" id="btnPrev" class="nav-btn" disabled>← 이전</button>
+      <span id="pageIdx" class="p-idx">1 / 7</span>
+      <button type="button" id="btnNext" class="nav-btn next">다음 →</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if (window.top !== window.self) {
+        try { if (window.parent.location.origin !== location.origin) { document.body.textContent = ''; return; } }
+        catch (_) { document.body.textContent = ''; return; }
+      }
+
+      const STORE_SKIN = 'picbox_skin', STORE_SEASON = 'picbox_season';
+      const ALLOWED_SKINS = new Set(['darkroom','minimal','vintage','family','pastel','season','cinema','booth','gallery','darkpro','t_neumorph','t_glass','t_brushed','t_camleather','t_kraft','t_carbon','t_champagne','t_stitch','t_ceramic','t_concrete','t_titanium','t_gunmetal','t_copper','t_stainless','t_diamond','t_pcb','t_segled','t_scope','t_vumeter','t_nixie']);
+      const ALLOWED_SEASONS = new Set(['auto','spring','summer','autumn','winter']);
+      const SKIN_NAMES = { darkroom:'사진관 · 클래식 암실', minimal:'사진관 · 모던 미니멀', vintage:'사진관 · 빈티지 필름', family:'사진관 · 웜 패밀리', pastel:'사진관 · 파스텔 소프트', season:'사진관 · 네이처 계절', cinema:'사진관 · 시네마틱', booth:'사진관 · 포토부스', gallery:'사진관 · 갤러리', darkpro:'사진관 · 다크 프로', t_neumorph:'입체① · 네오모피즘', t_glass:'입체① · 글라스모피즘', t_brushed:'입체① · 브러시드 메탈', t_camleather:'입체① · 카메라 가죽', t_kraft:'입체① · 크래프트 박스', t_carbon:'입체① · 카본 파이버', t_champagne:'입체① · 샴페인 골드', t_stitch:'입체① · 가죽 스티치', t_ceramic:'입체① · 세라믹 화이트', t_concrete:'입체① · 콘크리트', t_titanium:'입체② · 티타늄 새틴', t_gunmetal:'입체② · 건메탈 블랙', t_copper:'입체② · 구리·청동', t_stainless:'입체② · 헤어라인 스틸', t_diamond:'입체② · 다이아몬드판', t_pcb:'입체② · PCB 기판', t_segled:'입체② · 7세그먼트 LED', t_scope:'입체② · 오실로스코프', t_vumeter:'입체② · 앰버 VU 미터', t_nixie:'입체② · 닉시관' };
+      const SEASON_NAMES = { spring:'봄', summer:'여름', autumn:'가을', winter:'겨울' };
+
+      function readCookie(name) { try { const ps = (document.cookie || '').split(';'), pre = name + '='; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length)); } } catch (_) {} return ''; }
+      function readPref(k, fb) { const ck = readCookie(k); if (ck) return ck; try { const ls = localStorage.getItem(k); if (ls) return ls; } catch (_) {} return fb; }
+      function detectSeason() { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); }
+
+      function applySelectedTheme() {
+        let skin = readPref(STORE_SKIN, 'season'); if (!ALLOWED_SKINS.has(skin)) skin = 'season';
+        let season = readPref(STORE_SEASON, 'auto'); if (!ALLOWED_SEASONS.has(season)) season = 'auto';
+        document.body.dataset.skin = skin;
+        let rs = '';
+        if (skin === 'season') { rs = season === 'auto' ? detectSeason() : season; document.body.dataset.season = rs; }
+        else document.body.removeAttribute('data-season');
+        const pill = document.getElementById('themePill');
+        if (pill) pill.textContent = (SKIN_NAMES[skin] || '6. 네이처 · 계절') + (skin === 'season' ? ' (' + (SEASON_NAMES[rs] || '') + ')' : '');
+      }
+      applySelectedTheme();
+      window.addEventListener('focus', applySelectedTheme);
+      window.addEventListener('storage', applySelectedTheme);
+      window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.type === 'PICBOX_SYNC_THEME') applySelectedTheme(); });
+
+      document.getElementById('btnBack').addEventListener('click', () => {
+        if (window.parent && window.parent !== window) {
+          try { window.parent.postMessage({ type: 'PICBOX_CLOSE_HELP' }, location.origin); return; } catch (_) {}
+        }
+        if (window.opener && !window.opener.closed) { window.close(); return; }
+        if (history.length > 1) history.back(); else location.href = './index.html';
+      });
+
+      let cur = 1, total = 7, showAll = false;
+      const cards = Array.from(document.querySelectorAll('.card[data-page]'));
+      const tabs = Array.from(document.querySelectorAll('.p-tab'));
+      const prev = document.getElementById('btnPrev'), next = document.getElementById('btnNext');
+      const idxEl = document.getElementById('pageIdx'), btnShowAll = document.getElementById('btnShowAll');
+
+      function show(n) {
+        cur = Math.max(1, Math.min(total, n));
+        if (showAll) { showAll = false; document.body.classList.remove('show-all'); btnShowAll.classList.remove('active'); btnShowAll.textContent = '전체보기'; }
+        cards.forEach((c) => c.classList.toggle('active', Number(c.dataset.page) === cur));
+        tabs.forEach((t) => { const on = Number(t.dataset.p) === cur; t.classList.toggle('active', on); });
+        idxEl.textContent = cur + ' / ' + total;
+        prev.disabled = cur === 1; next.disabled = cur === total;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      document.getElementById('pager').addEventListener('click', (e) => { const b = e.target.closest('.p-tab'); if (b) show(Number(b.dataset.p)); });
+      btnShowAll.addEventListener('click', () => {
+        showAll = !showAll; document.body.classList.toggle('show-all', showAll);
+        btnShowAll.classList.toggle('active', showAll); btnShowAll.textContent = showAll ? '페이지보기' : '전체보기';
+        if (!showAll) show(cur);
+      });
+      prev.addEventListener('click', () => show(cur - 1));
+      next.addEventListener('click', () => show(cur + 1));
+
+      const searchIn = document.getElementById('helpSearch'), searchMeta = document.getElementById('searchMeta'), searchEmpty = document.getElementById('searchEmpty');
+      function clearMarks(root) {
+        const marks = root.querySelectorAll('mark.hl');
+        marks.forEach((m) => { const p = m.parentNode; if (!p) return; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+      }
+      function highlightNode(root, qLower) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        const targets = [];
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.toLowerCase().includes(qLower)) targets.push(node);
+        }
+        targets.forEach((tn) => {
+          const raw = tn.nodeValue, low = raw.toLowerCase(), frag = document.createDocumentFragment();
+          let pos = 0, idx;
+          while ((idx = low.indexOf(qLower, pos)) !== -1) {
+            if (idx > pos) frag.appendChild(document.createTextNode(raw.slice(pos, idx)));
+            const mk = document.createElement('mark'); mk.className = 'hl'; mk.textContent = raw.slice(idx, idx + qLower.length);
+            frag.appendChild(mk); pos = idx + qLower.length;
+          }
+          if (pos < raw.length) frag.appendChild(document.createTextNode(raw.slice(pos)));
+          if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+        });
+      }
+
+      function runSearch(rawQ) {
+        const col = document.getElementById('cardsCol');
+        clearMarks(col);
+        const q = String(rawQ || '').trim().toLowerCase();
+        cards.forEach((c) => c.classList.remove('search-hit'));
+        col.querySelectorAll('.sec-block, li').forEach((n) => n.classList.remove('search-miss'));
+        if (!q) {
+          document.body.classList.remove('searching');
+          searchMeta.classList.remove('show'); searchEmpty.classList.remove('show');
+          return;
+        }
+        document.body.classList.add('searching');
+        let hitItems = 0;
+        cards.forEach((card) => {
+          let cardHit = false;
+          const blocks = card.querySelectorAll('.sec-block');
+          blocks.forEach((blk) => {
+            const headHit = (blk.querySelector('.sec-head') ? blk.querySelector('.sec-head').textContent : '').toLowerCase().includes(q);
+            const lis = blk.querySelectorAll('li');
+            let blkHit = headHit;
+            lis.forEach((li) => {
+              const liHit = headHit || li.textContent.toLowerCase().includes(q);
+              li.classList.toggle('search-miss', !liHit);
+              if (liHit) { blkHit = true; hitItems++; highlightNode(li, q); }
+            });
+            if (headHit) highlightNode(blk.querySelector('.sec-head'), q);
+            blk.classList.toggle('search-miss', !blkHit);
+            if (blkHit) cardHit = true;
+          });
+          if (cardHit) card.classList.add('search-hit');
+        });
+        searchMeta.textContent = '"' + rawQ.trim() + '" 검색 결과: ' + hitItems + '개 항목';
+        searchMeta.classList.add('show');
+        searchEmpty.classList.toggle('show', hitItems === 0);
+      }
+
+      searchIn.addEventListener('input', () => runSearch(searchIn.value));
+      document.getElementById('btnSearchClr').addEventListener('click', () => { searchIn.value = ''; runSearch(''); searchIn.focus(); });
+      document.getElementById('searchChips').addEventListener('click', (e) => {
+        const b = e.target.closest('.s-chip'); if (!b) return;
+        searchIn.value = b.dataset.q || ''; runSearch(searchIn.value);
+      });
+    })();
+  </script>
+</body>
+</html>
