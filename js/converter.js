@@ -397,6 +397,47 @@ window.ImageConverter = (function () {
     return doc ? doc.output('blob') : null;
   }
 
+  async function toSmartPhotoPdfSequential(count, getCanvasAt, opt) {
+    const { jsPDF } = window.jspdf;
+    const dpi = Math.max(72, Number(opt && opt.dpi) || 300);
+    let doc = null, pendingLand = null;
+    const addPageWith = (pw, ph, drawFn) => {
+      const o = pw > ph ? 'landscape' : 'portrait';
+      if (!doc) doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] });
+      else doc.addPage([pw, ph], o);
+      drawFn(doc);
+    };
+    const flushPendingLand = () => {
+      if (!pendingLand) return;
+      const p = pendingLand; pendingLand = null;
+      addPageWith(p.mmW, p.mmH, (d) => { d.addImage(p.url, 'JPEG', 0, 0, p.mmW, p.mmH); });
+    };
+    for (let i = 0; i < count; i++) {
+      const c = await getCanvasAt(i); if (!c) continue;
+      const cw = Math.max(1, c.width), ch = Math.max(1, c.height);
+      const mmW = Math.max(10, (cw / dpi) * 25.4), mmH = Math.max(10, (ch / dpi) * 25.4);
+      const url = c.toDataURL('image/jpeg', 0.94); c.width = 0; c.height = 0;
+      if (cw > ch) {
+        if (!pendingLand) { pendingLand = { url, mmW, mmH }; }
+        else {
+          const p1 = pendingLand; pendingLand = null;
+          const pageW = Math.max(p1.mmW, mmW);
+          const h1 = p1.mmH * (pageW / p1.mmW), h2 = mmH * (pageW / mmW);
+          const gap = Math.max(1.5, Math.min(4, pageW * 0.018));
+          addPageWith(pageW, h1 + gap + h2, (d) => {
+            d.addImage(p1.url, 'JPEG', 0, 0, pageW, h1);
+            d.addImage(url, 'JPEG', 0, h1 + gap, pageW, h2);
+          });
+        }
+      } else {
+        flushPendingLand();
+        addPageWith(mmW, mmH, (d) => { d.addImage(url, 'JPEG', 0, 0, mmW, mmH); });
+      }
+    }
+    flushPendingLand();
+    return doc ? doc.output('blob') : null;
+  }
+
   function toGifBlob(canvases, delayMs) {
     const w = canvases[0].width, h = canvases[0].height;
     return window.SimpleGifEncoder.encode(canvases.map((c) => c.getContext('2d').getImageData(0, 0, w, h)), w, h, delayMs);
@@ -410,6 +451,6 @@ window.ImageConverter = (function () {
 
   return {
     MOBILE_LIMITS, detectDeviceProfile, calcMobileLimits, loadSafeImage, loadLazyMeta, ensurePhotoDecoded,
-    renderPhotoCanvas, toRasterBlob, toPdfBlob, toPdfBlobSequential, toGifBlob, toGifBlobFromFrames, toZipBlob
+    renderPhotoCanvas, toRasterBlob, toPdfBlob, toPdfBlobSequential, toSmartPhotoPdfSequential, toGifBlob, toGifBlobFromFrames, toZipBlob
   };
 })();

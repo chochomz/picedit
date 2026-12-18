@@ -309,7 +309,7 @@ window.ProStudio = (function () {
     { id: 'filter',  label: '필터',  sub: '고급 필터 21 · 2겹 · 부분칠', icon: [['rect',{x:3.5,y:4.5,width:17,height:15,rx:2.2}],['circle',{cx:15.2,cy:9.2,r:1.7}],['path',{d:'M4.2 16.5l4.4-4.6 3.5 3.4 2.4-2.3 5.2 4.6'}]] },
     { id: 'adjust',  label: '보정',  sub: '정밀 19항목 · 자동보정',      icon: [['path',{d:'M4 6.5h16M4 12h16M4 17.5h16'}],['circle',{cx:9,cy:6.5,r:2,fill:'currentColor'}],['circle',{cx:15.5,cy:12,r:2,fill:'currentColor'}],['circle',{cx:10.5,cy:17.5,r:2,fill:'currentColor'}]] },
     { id: 'crop',    label: '자르기', sub: '9비율 자유 자르기',           icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
-    { id: 'border',  label: '테두리', sub: '15종 액자·스킨 · 날짜스탬프', icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
+    { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17', icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
     { id: 'effect',  label: '효과',  sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
     { id: 'text',    label: '텍스트', sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
     { id: 'sticker', label: '스티커', sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] },
@@ -322,7 +322,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1'
+    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee'
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -336,14 +336,82 @@ window.ProStudio = (function () {
     const u = URL.createObjectURL(file); studioBlobUrls.add(u); return u;
   }
   function pickLocalImageUrl(onLoaded) {
-    const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = 'image/*,.heic,.heif';
-    inp.addEventListener('change', async () => {
-      const f = inp.files && inp.files[0]; if (!f) return;
+    let inp = document.getElementById('psLocalImgInput');
+    if (!inp) {
+      inp = document.createElement('input'); inp.id = 'psLocalImgInput';
+      inp.type = 'file'; inp.accept = 'image/*,.heic,.heif'; inp.className = 'hidden';
+      document.body.appendChild(inp);
+    }
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
       try { const u = await loadSafeLocalUrl(f); if (onLoaded) onLoaded(u); }
       catch (err) { toast(err && err.message === 'INVALID_MAGIC' ? '유효하지 않은 이미지 형식 차단' : '지원하지 않거나 용량이 큰 이미지입니다'); }
-    });
-    inp.click();
+    };
+    inp.value = ''; inp.click();
+  }
+
+  const BG_RATIOS = { '3:4':[1080,1440], 'a4':[1050,1485], '1:1':[1080,1080], '4:3':[1440,1080], '16:9':[1600,900] };
+  const BG_GRADS = {
+    sunset:['#ff7e5f','#feb47b'], sky:['#a1c4fd','#c2e9fb'], mint:['#84fab0','#8fd3f4'],
+    lavender:['#d4c2fc','#f3e7e9'], peach:['#ffecd2','#fcb69f'], midnight:['#141e30','#243b55']
+  };
+  function generateBgSheetBlob(opts) {
+    const dim = BG_RATIOS[opts.ratio] || [1080, 1440], w = dim[0], h = dim[1];
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'), k = opts.key || 'white';
+    const drawAndExport = () => new Promise((res) => c.toBlob((blob) => { c.width = 0; c.height = 0; res({ blob, w, h, name: opts.label || '배경지' }); }, 'image/jpeg', 0.94));
+    if (opts.imgUrl) {
+      return new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => {
+          const sr = im.naturalWidth / Math.max(1, im.naturalHeight), dr = w / h;
+          let sx = 0, sy = 0, sw = im.naturalWidth, sh = im.naturalHeight;
+          if (sr > dr) { sw = sh * dr; sx = (im.naturalWidth - sw) * 0.5; } else { sh = sw / dr; sy = (im.naturalHeight - sh) * 0.5; }
+          ctx.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); drawAndExport().then(res);
+        };
+        im.onerror = rej; im.src = opts.imgUrl;
+      });
+    }
+    if (opts.cat === 'solid') {
+      const map = { white:'#ffffff', ivory:'#faf6ee', gray:'#eef2f6', custom: opts.c1 || '#ffffff' };
+      ctx.fillStyle = map[k] || '#ffffff'; ctx.fillRect(0, 0, w, h);
+    } else if (opts.cat === 'grad') {
+      const pair = (k === 'customGrad') ? [opts.c1 || '#a1c4fd', opts.c2 || '#fbc2eb'] : (BG_GRADS[k] || BG_GRADS.sunset);
+      const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    } else {
+      if (k === 'grid') {
+        ctx.fillStyle = '#fcfcfd'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = 'rgba(100,116,139,.18)'; ctx.lineWidth = 1.5;
+        const step = Math.round(Math.min(w, h) / 22);
+        for (let x = step; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = step; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      } else if (k === 'lined') {
+        ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = 'rgba(148,163,184,.34)'; ctx.lineWidth = 1.6;
+        const step = Math.round(h / 20);
+        for (let y = step * 2; y < h - step; y += step) { ctx.beginPath(); ctx.moveTo(w * 0.08, y); ctx.lineTo(w * 0.92, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(239,68,68,.28)'; ctx.beginPath(); ctx.moveTo(w * 0.14, 0); ctx.lineTo(w * 0.14, h); ctx.stroke();
+      } else if (k === 'hanji') {
+        ctx.fillStyle = '#f3e8d2'; ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2400; i++) {
+          const rx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1, ry = ((Math.sin(i * 78.233) * 28461.1353) % 1 + 1) % 1;
+          ctx.fillStyle = i % 2 ? 'rgba(139,94,42,.08)' : 'rgba(255,252,240,.22)'; ctx.fillRect(rx * w, ry * h, 4, 2);
+        }
+      } else if (k === 'dots') {
+        ctx.fillStyle = '#fff5f7'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(244,114,182,.26)';
+        const step = Math.round(Math.min(w, h) / 14);
+        for (let y = step * 0.5; y < h; y += step) for (let x = step * 0.5; x < w; x += step) { ctx.beginPath(); ctx.arc(x + ((Math.round(y / step) % 2) ? step * 0.5 : 0), y, step * 0.14, 0, Math.PI * 2); ctx.fill(); }
+      } else if (k === 'invite') {
+        ctx.fillStyle = '#faf7f0'; ctx.fillRect(0, 0, w, h);
+        const m = Math.round(Math.min(w, h) * 0.065);
+        ctx.strokeStyle = '#c59d45'; ctx.lineWidth = 4; ctx.strokeRect(m, m, w - m * 2, h - m * 2);
+        ctx.lineWidth = 1.6; ctx.strokeRect(m + 14, m + 14, w - (m + 14) * 2, h - (m + 14) * 2);
+      } else {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, w, h * 0.34);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(w * 0.08, h * 0.34 - 5, w * 0.24, 10);
+      }
+    }
+    return drawAndExport();
   }
   let thumbCacheKey = '', thumbMap = {}, thumbSeq = 0, thumbQueueSlots = [];
 
@@ -794,6 +862,61 @@ window.ProStudio = (function () {
       }));
     }
     wrap.appendChild(footBox);
+
+    const bgBox = el('div', 'ps-sub-box ps-bg-sec');
+    bgBox.appendChild(el('div', 'ps-bg-hd', '🎨 배경 만들기 (사진 없이 바로 꾸미기 · 이미지/PDF 저장)'));
+    const ratRow = el('div', 'ps-btn-grid cols-5');
+    [['3:4','세로3:4'],['a4','A4세로'],['1:1','정사각'],['4:3','가로4:3'],['16:9','와이드']].forEach(([rk, lb]) => {
+      const b = el('button', 'ps-chip slim' + (subState.bgRatio === rk ? ' active' : ''), lb); b.type = 'button';
+      b.addEventListener('click', () => { subState.bgRatio = rk; renderActivePanel(); }); ratRow.appendChild(b);
+    });
+    bgBox.appendChild(ratRow);
+    const bgTabs = el('div', 'ps-sub-tabs cols-4');
+    [['solid','단색 4'],['grad','그라데 6'],['cover','표지 6'],['photo','사진배경']].forEach(([ck, lb]) => {
+      const b = el('button', 'ps-sub-tab' + (subState.bgCat === ck ? ' active' : ''), lb); b.type = 'button';
+      b.addEventListener('click', () => { subState.bgCat = ck; renderActivePanel(); }); bgTabs.appendChild(b);
+    });
+    bgBox.appendChild(bgTabs);
+    const runBg = (opts) => {
+      if (!hooks || !hooks.applyBackgroundSheet) return;
+      generateBgSheetBlob(Object.assign({ ratio: subState.bgRatio, c1: subState.bgColor1, c2: subState.bgColor2 }, opts)).then((res) => { if (res && res.blob) hooks.applyBackgroundSheet(res); }).catch(() => toast('배경 생성 오류'));
+    };
+    if (subState.bgCat === 'solid') {
+      const r = el('div', 'ps-btn-grid cols-4');
+      [['white','순백'],['ivory','미색'],['gray','연회색']].forEach(([k, lb]) => {
+        const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => { subState.bgKey = k; runBg({ cat: 'solid', key: k, label: lb + '배경' }); renderActivePanel(); }); r.appendChild(b);
+      });
+      const bCol = el('button', 'ps-color-pill'); bCol.type = 'button';
+      const dot = el('span', 'ps-col-dot'); dot.style.backgroundColor = subState.bgColor1;
+      bCol.append(el('span', '', '직접색'), dot);
+      bCol.addEventListener('click', () => openColorPicker(subState.bgColor1, (hx) => { subState.bgColor1 = hx; subState.bgKey = 'custom'; runBg({ cat: 'solid', key: 'custom', c1: hx, label: '단색배경' }); renderActivePanel(); }));
+      r.appendChild(bCol); bgBox.appendChild(r);
+    } else if (subState.bgCat === 'grad') {
+      const r = el('div', 'ps-btn-grid cols-3');
+      [['sunset','노을'],['sky','하늘'],['mint','민트'],['lavender','라벤더'],['peach','피치'],['midnight','미드나잇']].forEach(([k, lb]) => {
+        const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => { subState.bgKey = k; runBg({ cat: 'grad', key: k, label: lb + '배경' }); renderActivePanel(); }); r.appendChild(b);
+      });
+      bgBox.appendChild(r);
+      const cRow = el('div', 'ps-btn-grid cols-3');
+      const mkGC = (lb, cur, onP) => { const bt = el('button', 'ps-color-pill'); bt.type = 'button'; const d = el('span', 'ps-col-dot'); d.style.backgroundColor = cur; bt.append(el('span', '', lb), d); bt.addEventListener('click', () => openColorPicker(cur, onP)); return bt; };
+      const bAppG = el('button', 'ps-chip slim pri', '2색 적용'); bAppG.type = 'button'; bAppG.addEventListener('click', () => { subState.bgKey = 'customGrad'; runBg({ cat: 'grad', key: 'customGrad', label: '맞춤그라데' }); });
+      cRow.append(mkGC('시작색', subState.bgColor1, (hx) => { subState.bgColor1 = hx; renderActivePanel(); }), mkGC('끝색', subState.bgColor2, (hx) => { subState.bgColor2 = hx; renderActivePanel(); }), bAppG);
+      bgBox.appendChild(cRow);
+    } else if (subState.bgCat === 'cover') {
+      const r = el('div', 'ps-btn-grid cols-3');
+      [['grid','모눈노트'],['lined','줄노트'],['hanji','한지종이'],['dots','도트카드'],['invite','초대장금선'],['magazine','매거진표지']].forEach(([k, lb]) => {
+        const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => { subState.bgKey = k; runBg({ cat: 'cover', key: k, label: lb }); renderActivePanel(); }); r.appendChild(b);
+      });
+      bgBox.appendChild(r);
+    } else {
+      const bPic = el('button', 'ps-chip pri', '+ 내 기기에서 배경 사진 불러오기'); bPic.type = 'button';
+      bPic.addEventListener('click', () => pickLocalImageUrl((u) => runBg({ cat: 'photo', imgUrl: u, label: '사진배경' })));
+      bgBox.appendChild(bPic);
+    }
+    wrap.appendChild(bgBox);
   }
   function buildEffectPanel(wrap) {
     const PE = window.ProEffects; if (!PE) return;
@@ -984,7 +1107,14 @@ window.ProStudio = (function () {
     if (subState.stickerCat === 'shape') {
       const extRow = el('div', 'ps-btn-grid cols-4');
       EXTRA_SHAPES.forEach((sh) => { const b = el('button', 'ps-chip', '+ ' + sh.name); b.type = 'button'; b.addEventListener('click', () => { if (ensureReady() && hooks.addShape) hooks.addShape(sh.id); }); extRow.appendChild(b); });
-      wrap.appendChild(extRow); return;
+      wrap.appendChild(extRow);
+      const sel = hooks && hooks.getSelected ? hooks.getSelected() : null;
+      if (sel && sel.kind === 'shape' && window.OverlayEditor && window.OverlayEditor.isClosedShape(sel)) {
+        const bFill = el('button', 'ps-chip pri', '🖼 선택한 도형 안에 사진 채우기'); bFill.type = 'button';
+        bFill.addEventListener('click', () => { if (!ensureReady()) return; pickLocalImageUrl((u) => { window.OverlayEditor.setShapePhoto(sel.id, u); toast('도형에 사진 채우기 완료'); }); });
+        wrap.appendChild(bFill);
+      }
+      return;
     }
     if (subState.stickerCat === 'emoji') {
       EMOJI_GROUPS.forEach((eg) => {
@@ -1009,11 +1139,19 @@ window.ProStudio = (function () {
       wrap.appendChild(r2); return;
     }
     if (subState.stickerCat === 'photo') {
-      const r = el('div', 'ps-photo-pick-row');
-      [['circle','원형추가'],['rect','사각추가']].forEach(([sh, lb]) => { const b = el('button', 'ps-chip' + (subState.photoShape === sh ? ' active' : ''), lb); b.type = 'button'; b.addEventListener('click', () => { subState.photoShape = sh; renderActivePanel(); }); r.appendChild(b); });
-      const bAdd = el('button', 'ps-chip pri', '+추가사진넣기'); bAdd.type = 'button';
+      const sel = hooks && hooks.getSelected ? hooks.getSelected() : null;
+      const curShape = (sel && sel.kind === 'stickerImg' && sel.clipShape) ? sel.clipShape : subState.photoShape;
+      const sr = el('div', 'ps-btn-grid cols-5');
+      [['circle','원형'],['roundRect','둥근'],['rect','사각'],['heart','하트'],['star','별']].forEach(([sh, lb]) => {
+        const b = el('button', 'ps-chip slim' + (curShape === sh ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => { subState.photoShape = sh; if (sel && sel.kind === 'stickerImg' && hooks.updateSelected) hooks.updateSelected({ clipShape: sh }, true); renderActivePanel(); });
+        sr.appendChild(b);
+      });
+      wrap.appendChild(sr);
+      const bAdd = el('button', 'ps-chip pri', '+ 내 사진 스티커 추가하기'); bAdd.type = 'button';
       bAdd.addEventListener('click', () => { if (!ensureReady()) return; pickLocalImageUrl((u) => { if (hooks && hooks.addPhotoSticker) hooks.addPhotoSticker(u, subState.photoShape); }); });
-      r.appendChild(bAdd); wrap.appendChild(r); wrap.appendChild(el('div', 'ps-mini-tip', '고른 사진을 원형·사각 스티커로 추가해 크기/회전/투명도를 자유 조절'));
+      wrap.appendChild(bAdd);
+      wrap.appendChild(el('div', 'ps-mini-tip', '아래 (3)에서 테두리 색상 · 테두리/채움(선OFF) · 굵기 · 투명도를 조절하세요'));
     }
   }
 
@@ -1072,7 +1210,7 @@ window.ProStudio = (function () {
     parseAutoNumPattern, formatPatternAt, getTitleGroups, recommendTextColor,
     listPhrases, savePhrase, deletePhrase, openColorPicker, extractPhotoPalette, pickLocalImageUrl,
     init, setTool, getTool: () => activeTool, getCanvasMode,
-    getStickerCat: () => subState.stickerCat,
+    getStickerCat: () => subState.stickerCat, setStickerCat: (c) => { subState.stickerCat = c; renderActivePanel(); },
     refresh: renderActivePanel, invalidateThumbs: () => { thumbCacheKey = ''; thumbMap = {}; thumbSeq++; }, onBaseCanvasReady
   };
 })();

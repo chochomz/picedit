@@ -648,3 +648,8 @@ body[data-skin='t_brushed'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_ca
 @keyframes pbEdgePulse { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-3px); } 70% { transform: translateY(3px); } }
 @media (hover: hover) and (pointer: fine) { .edge-scroll-rail, .edge-hint-tip { display: none !important; } }
 /* === PICBOX_V252_END === */
+
+/* === PICBOX_V253_START === */
+.ps-bg-sec { margin-top: 2px; padding-top: 6px; border-top: 1.5px solid var(--tool-bd, var(--pb-bd)); }
+.ps-bg-hd { font-size: 10.5px; font-weight: 900; color: var(--tool-txt, var(--pb-txt)); margin-bottom: 2px; }
+/* === PICBOX_V253_END === */

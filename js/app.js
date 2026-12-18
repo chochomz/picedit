@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.5.2';
+  window.__PICBOX_VER = '2.5.3';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -412,7 +412,7 @@
     const isBg = isTextTool && (state.ovStyle.colorTarget === 'bg');
     if ($('ovTextColorTargetChk')) $('ovTextColorTargetChk').checked = isBg;
     if ($('ovCommonStepLbl')) {
-      $('ovCommonStepLbl').textContent = isTextTool ? (isBg ? '배경 색상 · 투명도' : '문구 색상 · 투명도') : '도형 색상 · 채움 · 굵기 · 투명도';
+      $('ovCommonStepLbl').textContent = isTextTool ? (isBg ? '배경 색상 · 투명도' : '문구 색상 · 투명도') : (state.ovStyle.tab === 'photo' ? '내사진 테두리 · 색상 · 굵기 · 투명도' : '도형 색상 · 채움 · 굵기 · 투명도');
     }
     const showCol = isBg ? (state.ovStyle.bgColor || '#111827') : state.ovStyle.color;
     const showOp = isBg ? (state.ovStyle.bgOpacity != null ? state.ovStyle.bgOpacity : 85) : state.ovStyle.opacity;
@@ -455,6 +455,13 @@
       state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
       if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill; if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth); if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
       const sg = $('ovShapeGrid'); if (sg) sg.querySelectorAll('.ov-shape-btn').forEach((b) => b.classList.toggle('active', b.dataset.shape === sel.shape));
+      syncTextColorTargetUI();
+      if (window.ProStudio && window.ProStudio.getTool() === 'sticker') window.ProStudio.refresh();
+    } else if (sel.kind === 'stickerImg') {
+      if (window.ProStudio) { if (window.ProStudio.getTool() !== 'sticker') window.ProStudio.setTool('sticker'); if (window.ProStudio.getStickerCat && window.ProStudio.getStickerCat() !== 'photo' && window.ProStudio.setStickerCat) window.ProStudio.setStickerCat('photo'); }
+      state.ovStyle.tab = 'photo'; state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
+      if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill; if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth); if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
+      if ($('ovCommonBar')) $('ovCommonBar').classList.remove('hidden'); if ($('ovShapeCtrlRow')) $('ovShapeCtrlRow').classList.remove('hidden'); if ($('ovOpWrap')) $('ovOpWrap').classList.remove('hidden');
       syncTextColorTargetUI();
     } else if (sel.kind === 'text') {
       if (window.ProStudio && window.ProStudio.getTool() !== 'text') window.ProStudio.setTool('text');
@@ -931,7 +938,7 @@
       else { const useZip = (state.pvTab === 'batch' && selCnt > 1 && state.batchOutMode === 'zip'); bMain.textContent = useZip ? `📦 ZIP/PDF 파일 저장 (${selCnt}장)` : `🖼️ 갤러리 바로저장 (${selCnt}장)`; }
     }
     if (bKakao) { bKakao.disabled = disabled; bKakao.textContent = selCnt > 10 && dev.isMobile ? '💬 카톡·공유 (10장씩)' : '💬 카톡 · 공유'; }
-    if (bFile) { bFile.disabled = disabled; bFile.textContent = selCnt > 1 ? '📦 파일저장(ZIP/PDF)' : '📦 단일 파일저장'; }
+    if (bFile) { bFile.disabled = disabled; bFile.textContent = selCnt > 1 ? '📄 PDF 파일저장 (' + selCnt + '장)' : '📄 PDF 파일저장'; }
   }
 
   function openPvZoomModal(idx) {
@@ -1218,8 +1225,19 @@
     try {
       await ensureSelectedFonts(selIndices);
       if (actionType === 'file') {
-        const ok = await savePackFiles(selIndices, forceBatch);
-        if (ok) { if ($('statusText')) $('statusText').textContent = `파일 저장 완료 (${selIndices.length}장)`; markStat(); }
+        const f0Opts = getPhotoOpts(state.photos[selIndices[0]]);
+        const pdfBlob = await window.ImageConverter.toSmartPhotoPdfSequential(selIndices.length, async (i) => {
+          if (state.saveAborted) return null;
+          showProgress(true, i + 1, selIndices.length, `무왜곡 PDF 생성 중 (${i + 1}/${selIndices.length}장)…`);
+          await nextTick();
+          return await renderOnePhotoCanvas(selIndices[i], forceBatch, true);
+        }, { dpi: f0Opts.dpi });
+        if (pdfBlob && !state.saveAborted) {
+          const pdfName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: 'pdf' }), forceBatch) : `PicBox_사진문서_${selIndices.length}장.pdf`;
+          await deliverPackFile(pdfBlob, pdfName);
+          if ($('statusText')) $('statusText').textContent = `PDF 저장 완료 (${selIndices.length}장)`;
+          markStat();
+        }
       } else if (actionType === 'kakao') {
         const shareIds = (dev.isMobile && selIndices.length > 10) ? selIndices.slice(0, 10) : selIndices;
         if (dev.isMobile && selIndices.length > 10) toast('모바일 카톡 공유는 1회 최대 10장까지 안전 전송됩니다');
@@ -1371,19 +1389,47 @@
           }
         });
         if (window.ProStudio) {
+          const applyBackgroundSheet = ({ blob, w, h, name }) => {
+            if (!isUnlocked() || !blob) return;
+            const url = URL.createObjectURL(blob), fname = (name || '배경지') + '.jpg';
+            const fObj = new File([blob], fname, { type: 'image/jpeg' });
+            const curPh = getEditPhoto();
+            if (curPh && curPh.isBgSheet) {
+              saveCurrentCropData();
+              if (curPh.safeUrl) { try { URL.revokeObjectURL(curPh.safeUrl); } catch (_) {} }
+              if (curPh.thumbUrl && curPh.thumbUrl !== curPh.safeUrl) { try { URL.revokeObjectURL(curPh.thumbUrl); } catch (_) {} }
+              if (curPh.pvUrl) { try { URL.revokeObjectURL(curPh.pvUrl); } catch (_) {} curPh.pvUrl = ''; }
+              curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url;
+              curPh.width = w; curPh.height = h; curPh.origWidth = w; curPh.origHeight = h; curPh.origBytes = blob.size;
+              curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
+              loadToEditors(state.editIdx); toast(name + ' 배경으로 변경됨 (꾸밈 유지)'); return;
+            }
+            const initOpts = snapshotOpts();
+            const ph = {
+              id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
+              safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: 'jpg', width: w, height: h, origWidth: w, origHeight: h,
+              presetSpec: { mode: state.mode, presetId: 'portrait_orig', w, h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
+              cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
+              _analyzing: false, checked: true, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
+              edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
+            };
+            state.photos.push(ph); const idx = state.photos.length - 1; state.activeIdx = idx;
+            renderSlots(); loadToEditors(idx); toast(name + ' 배경 캔버스 열림 · 문자·스티커로 꾸며보세요');
+          };
           const syncLegacySubPanels = (tool) => {
             const stCat = window.ProStudio.getStickerCat ? window.ProStudio.getStickerCat() : 'shape';
             const showShape = (tool === 'sticker' && stCat === 'shape');
+            const showPhotoSt = (tool === 'sticker' && stCat === 'photo');
             const showText = (tool === 'text');
-            const showCommon = showShape || showText || (tool === 'sticker' && stCat === 'webbook');
+            const showCommon = showShape || showPhotoSt || showText || (tool === 'sticker' && stCat === 'webbook');
             if ($('ovPanelShape')) $('ovPanelShape').classList.toggle('hidden', !showShape);
             if ($('ovPanelText')) $('ovPanelText').classList.toggle('hidden', !showText);
             if ($('ovCommonBar')) $('ovCommonBar').classList.toggle('hidden', !showCommon);
-            if ($('ovShapeCtrlRow')) $('ovShapeCtrlRow').classList.toggle('hidden', !showShape);
+            if ($('ovShapeCtrlRow')) $('ovShapeCtrlRow').classList.toggle('hidden', !(showShape || showPhotoSt));
             if ($('ovOpWrap')) $('ovOpWrap').classList.toggle('hidden', !showCommon);
             if ($('ovTextColorTargetWrap')) $('ovTextColorTargetWrap').classList.toggle('hidden', !showText);
             if ($('ovFlowWrap')) $('ovFlowWrap').dataset.activeTool = tool;
-            state.ovStyle.tab = showText ? 'text' : (showShape ? 'shape' : 'filter');
+            state.ovStyle.tab = showText ? 'text' : (showPhotoSt ? 'photo' : (showShape ? 'shape' : 'filter'));
             syncTextColorTargetUI();
             syncMaskRowVisibility();
           };
@@ -1396,6 +1442,7 @@
             getFilter: () => window.OverlayEditor.getFilter(),
             setFilter: (p, u) => window.OverlayEditor.setFilter(p, u),
             getBorder: () => window.OverlayEditor.getBorder(),
+            applyBackgroundSheet,
             setBorder: (p, u) => window.OverlayEditor.setBorder(p, u),
             hasDateStamp: () => !!(window.OverlayEditor.hasDateStamp && window.OverlayEditor.hasDateStamp()),
             upsertDateStamp: (pos, col) => window.OverlayEditor.upsertDateStamp && window.OverlayEditor.upsertDateStamp(pos, col),

@@ -28,7 +28,7 @@ window.OverlayEditor = (function () {
   let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
   let rafId = 0, dirty = false, ready = false, resizeObs = null;
   let onChangeCb = null, onSelectCb = null, onInlineEditCb = null, onShapePhotoCb = null;
-  let drag = null, lastTap = { time: 0, id: null };
+  let drag = null, pendingPhotoItem = null, lastTap = { time: 0, id: null };
 
   const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
   const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
@@ -391,10 +391,14 @@ window.OverlayEditor = (function () {
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
     } else if (it.kind === 'stickerImg') {
       const img = stickerImgCache.get(it.imgUrl), hw = box.w * 0.5, hh = box.h * 0.5;
-      c.save();
-      if (it.clipShape === 'circle') { c.beginPath(); c.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2); }
-      else drawRoundRectPath(c, -hw, -hh, box.w, box.h, Math.min(box.w, box.h) * 0.12);
-      c.save(); c.clip();
+      const shName = it.clipShape || 'circle';
+      const buildClip = () => {
+        if (shName === 'circle') { c.beginPath(); c.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2); }
+        else if (shName === 'rect') { c.beginPath(); c.rect(-hw, -hh, box.w, box.h); }
+        else if (shName === 'heart' || shName === 'star') { buildClosedShapePath(c, shName, box); }
+        else drawRoundRectPath(c, -hw, -hh, box.w, box.h, Math.min(box.w, box.h) * 0.16);
+      };
+      c.save(); buildClip(); c.save(); c.clip();
       if (img && img.naturalWidth > 0) {
         const sr = img.naturalWidth / img.naturalHeight, dr = box.w / box.h;
         let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
@@ -402,7 +406,13 @@ window.OverlayEditor = (function () {
         c.drawImage(img, sx, sy, sw, sh, -hw, -hh, box.w, box.h);
       } else { c.fillStyle = '#334155'; c.fillRect(-hw, -hh, box.w, box.h); }
       c.restore();
-      c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2, refMin * 0.01); c.stroke(); c.restore();
+      if (!it.fill) {
+        buildClip();
+        c.strokeStyle = it.color || '#ffffff';
+        c.lineWidth = Math.max(1.5, (Number(it.strokeWidth) || 3) * (refMin / 320));
+        c.lineJoin = 'round'; c.stroke();
+      }
+      c.restore();
     } else {
       const hw = box.w * 0.5, hh = box.h * 0.5, lw = Math.max(1.5, (it.strokeWidth || 3) * (refMin / 320)), col = it.color || '#ef4444';
       c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -680,10 +690,19 @@ window.OverlayEditor = (function () {
     notifySelect(); notifyChange(true); requestDraw(); return true;
   }
 
+  function onCanvasClick() {
+    if (!pendingPhotoItem) return;
+    const target = pendingPhotoItem; pendingPhotoItem = null;
+    if (onShapePhotoCb) onShapePhotoCb(target);
+  }
   function onPointerDown(e) {
     if (!ready || !baseCanvas || compareOrig) return;
+    const pt = getLocalPt(e); pendingPhotoItem = null;
+    if (canvasMode.mode !== 'filterBrush' && canvasMode.mode !== 'fxBrush' && canvasMode.mode !== 'crop') {
+      const selPre = items.find((x) => x.id === selectedId);
+      if (selPre && hitTestHandles(pt, selPre) === 'fillPhoto') { pendingPhotoItem = cloneItems([selPre])[0]; return; }
+    }
     e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-    const pt = getLocalPt(e);
 
     if (canvasMode.mode === 'filterBrush' || canvasMode.mode === 'fxBrush') {
       pushUndo(); const np = toNormPt(pt);
@@ -777,7 +796,7 @@ window.OverlayEditor = (function () {
     canvas = document.createElement('canvas'); canvas.className = 'ov-canvas'; ctx = canvas.getContext('2d');
     stageEl.insertBefore(canvas, stageEl.firstChild);
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false }); canvas.addEventListener('pointermove', onPointerMove, { passive: false });
-    canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp); canvas.addEventListener('click', onCanvasClick);
     canvas.addEventListener('touchstart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturestart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturechange', blockPinchCollision, { passive: false });
     if (typeof ResizeObserver !== 'undefined') { resizeObs = new ResizeObserver(() => resizeStage()); resizeObs.observe(stageEl); }
     ready = true; resizeStage(); syncBlinkTimer();
@@ -841,7 +860,9 @@ window.OverlayEditor = (function () {
 
   function addPhotoSticker(url, clipShape, style) {
     if (!baseCanvas || !url) return null; compareOrig = false; pushUndo();
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'stickerImg', imgUrl: url, clipShape: clipShape === 'rect' ? 'rect' : 'circle', x: 0.5, y: 0.5, w: 0.32, h: 0.32, rot: 0, opacity: Number(style && style.opacity) || 100 };
+    const allowed = ['circle', 'roundRect', 'rect', 'heart', 'star'];
+    const cs = allowed.includes(clipShape) ? clipShape : 'circle';
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'stickerImg', imgUrl: url, clipShape: cs, x: 0.5, y: 0.5, w: 0.34, h: 0.34, rot: 0, color: (style && style.color) || '#ffffff', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100 };
     items.push(item); selectedId = item.id; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return item;
   }
 
@@ -929,7 +950,7 @@ window.OverlayEditor = (function () {
     }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) {
       if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; });
       if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; });
@@ -1054,7 +1075,7 @@ window.OverlayEditor = (function () {
     if (resizeObs) { try { resizeObs.disconnect(); } catch (_) {} resizeObs = null; }
     if (canvas) {
       canvas.removeEventListener('pointerdown', onPointerDown); canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp); canvas.removeEventListener('click', onCanvasClick); pendingPhotoItem = null;
       canvas.removeEventListener('touchstart', blockPinchCollision); canvas.removeEventListener('gesturestart', blockPinchCollision); canvas.removeEventListener('gesturechange', blockPinchCollision);
       canvas.width = 0; canvas.height = 0; canvas.remove(); canvas = null;
     }
