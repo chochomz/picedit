@@ -73,6 +73,7 @@
   const detectSeason = () => { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); };
   function buildSvg(shapes) {
     const svg = document.createElementNS(SVG_NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.95'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
     for (let i = 0; i < shapes.length; i++) {
       const [tag, attrs] = shapes[i], el = document.createElementNS(SVG_NS, tag);
       Object.keys(attrs).forEach((k) => el.setAttribute(k, String(attrs[k])));
@@ -104,7 +105,7 @@
     const mEl = document.getElementById('metaThemeColor');
     if (mEl) mEl.setAttribute('content', th.id === 'season' ? (SEASON_META[rs] || th.meta) : th.meta);
     const bIco = document.getElementById('skinBtnIcon');
-    if (bIco) { bIco.textContent = ''; bIco.appendChild(buildSvg(th.shapes)); }
+    if (bIco) { bIco.textContent = ''; bIco.classList.toggle('tex-sw', th.cat !== 'studio'); if (th.cat !== 'studio') bIco.dataset.sw = th.id; else bIco.removeAttribute('data-sw'); bIco.appendChild(buildSvg(th.shapes)); }
     const sRow = document.getElementById('skinSeasonRow');
     if (sRow) {
       sRow.classList.toggle('hidden', th.id !== 'season' || activeCat !== 'studio');

@@ -215,7 +215,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.0', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.2', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
@@ -312,7 +312,7 @@
 
     const btnHelp = document.getElementById('btnHelp'), helpModal = document.getElementById('helpOverlayModal'), helpFrame = document.getElementById('helpFrame');
     const closeHelpOverlay = () => { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); };
-    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.5.0'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
+    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.5.2'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
     window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
     window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행'); setTimeout(() => { hardRefreshClearCache(); }, 120); } });

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.5.1';
+  window.__PICBOX_VER = '2.5.2';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -134,11 +134,12 @@
     state.openAcc = next;
     const card = document.querySelector(`.acc-card[data-step="${next}"]`);
     if (card) { card.classList.add('open'); const h = card.querySelector('.acc-head'); if (h) h.setAttribute('aria-expanded', 'true'); }
+    const flashEdgeHint = (wrapId) => { const w = $(wrapId); if (!w || w.dataset.hinted === '1') return; w.dataset.hinted = '1'; w.classList.add('edge-hint'); setTimeout(() => w.classList.remove('edge-hint'), 2600); };
     if (next === '3') {
-      syncEditorEmptyMessages(); renderEditorNavBars();
+      syncEditorEmptyMessages(); renderEditorNavBars(); flashEdgeHint('cropStageWrap');
       if (state.editIdx >= 0 && window.CropSnapEngine && window.CropSnapEngine.forceResize) { requestAnimationFrame(() => window.CropSnapEngine.forceResize()); setTimeout(() => { if (state.openAcc === '3') window.CropSnapEngine.forceResize(); }, 280); }
     } else if (next === '4') {
-      syncEditorEmptyMessages(); renderEditorNavBars();
+      syncEditorEmptyMessages(); renderEditorNavBars(); flashEdgeHint('ovStageWrap');
       if ($('ovToolsScroll')) $('ovToolsScroll').scrollTop = 0;
       if (window.ProStudio && window.ProStudio.onBaseCanvasReady) window.ProStudio.onBaseCanvasReady();
       setTimeout(() => { if (state.openAcc === '4' && card) { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} } }, 160);

@@ -332,6 +332,7 @@ window.ProStudio = (function () {
       if (safe.thumbUrl && safe.thumbUrl !== safe.url) { try { URL.revokeObjectURL(safe.thumbUrl); } catch (_) {} }
       studioBlobUrls.add(safe.url); return safe.url;
     }
+    if (!file || file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) throw new Error('INVALID_MAGIC');
     const u = URL.createObjectURL(file); studioBlobUrls.add(u); return u;
   }
   function pickLocalImageUrl(onLoaded) {

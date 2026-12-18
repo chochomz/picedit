@@ -580,3 +580,71 @@ body[data-skin-dark="1"] .ps-mp-add { color: #0f172a; }
   .ov-picker-ico { font-size: 12px; }
 }
 /* === PICBOX_V251_END === */
+
+/* === PICBOX_V252_START === */
+/* 1. 상단 성경 말씀 영역 고정 높이 (줄 수 변경 시 하단 UI 흔들림 0px) */
+.main-verse { width: 86%; height: 68px; min-height: 68px; max-height: 68px; margin: 12px auto 10px; overflow: hidden; contain: layout style; }
+.verse-text { line-height: 1.46; max-height: 100%; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 2. 최상단 테마 버튼 SVG 검정사각점 제거 + 스킨별 맞춤 배지 */
+.q-icon-wrap svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.unlocked .q-skin-wrap { transition: background .2s ease, color .2s ease, border-color .2s ease; }
+body.unlocked .q-skin-wrap.tex-sw { padding: 4px; }
+body.unlocked .q-skin-wrap svg { width: 19px; height: 19px; fill: none; stroke: currentColor; }
+body.unlocked .q-skin-wrap[data-sw='t_neumorph']   { background:#e4e8ef; color:#5a72e8; border-color:#c6cedd; box-shadow:inset 1px 1px 2px #fff, 1px 1px 3px #b8c0d0; }
+body.unlocked .q-skin-wrap[data-sw='t_glass']      { background:linear-gradient(135deg,#4a3aff,#ff9ad5,#5ee7ff); color:#fff; border-color:rgba(255,255,255,.55); }
+body.unlocked .q-skin-wrap[data-sw='t_brushed']    { background:linear-gradient(180deg,#eef0f3,#adb3bc); color:#c93818; border-color:#6d7580; }
+body.unlocked .q-skin-wrap[data-sw='t_camleather'] { background:#2a2422; color:#f1948a; border-color:#a9aeb5; }
+body.unlocked .q-skin-wrap[data-sw='t_kraft']      { background:#f5e6c6; color:#8a5a1f; border:1.5px dashed #a98a55; }
+body.unlocked .q-skin-wrap[data-sw='t_carbon']     { background:linear-gradient(135deg,#18181b,#323238); color:#ff4b45; border-color:#52525b; }
+body.unlocked .q-skin-wrap[data-sw='t_champagne']  { background:linear-gradient(135deg,#f6e7b8,#a8812f); color:#352506; border-color:#7d5f1c; }
+body.unlocked .q-skin-wrap[data-sw='t_stitch']     { background:linear-gradient(180deg,#8a5a3a,#6b4228); color:#fbeedd; border:1.5px dashed #e8c9a0; }
+body.unlocked .q-skin-wrap[data-sw='t_ceramic']    { background:linear-gradient(180deg,#fff,#e4e8f0); color:#3a63d8; border-color:#cbd5e1; }
+body.unlocked .q-skin-wrap[data-sw='t_concrete']   { background:#b5b8ba; color:#1c1e1f; border-color:#7a7d7f; }
+body.unlocked .q-skin-wrap[data-sw='t_titanium']   { background:linear-gradient(120deg,#dce5ec,#8799a9); color:#151f29; border-color:#546778; }
+body.unlocked .q-skin-wrap[data-sw='t_gunmetal']   { background:linear-gradient(145deg,#343a40,#14171c); color:#d7e0e7; border-color:#5a6570; }
+body.unlocked .q-skin-wrap[data-sw='t_copper']     { background:linear-gradient(120deg,#f0b18a,#81442f); color:#163833; border-color:#6b4130; }
+body.unlocked .q-skin-wrap[data-sw='t_stainless']  { background:linear-gradient(100deg,#aeb6bd,#edf0f2,#89949d); color:#1f252b; border-color:#68747e; }
+body.unlocked .q-skin-wrap[data-sw='t_diamond']    { background:linear-gradient(145deg,#727b82,#333a40); color:#f0f2f3; border-color:#8a949c; }
+body.unlocked .q-skin-wrap[data-sw='t_pcb']        { background:linear-gradient(135deg,#155b42,#073b2c); color:#f4da90; border-color:#c49a43; }
+body.unlocked .q-skin-wrap[data-sw='t_segled']     { background:#090b0d; color:#ff473d; border-color:#782c2c; }
+body.unlocked .q-skin-wrap[data-sw='t_scope']      { background:#071b13; color:#55ff96; border-color:#3a9b67; }
+body.unlocked .q-skin-wrap[data-sw='t_vumeter']    { background:linear-gradient(180deg,#ffe5ad,#c47426); color:#361d06; border-color:#8e5924; }
+body.unlocked .q-skin-wrap[data-sw='t_nixie']      { background:radial-gradient(#263039,#090d12); color:#ff9a50; border-color:rgba(255,154,80,.55); }
+
+/* 3. 입체·질감 테마 헤더/기능바 CSS 특이도 교정 (3,4,7,11,13,14,19번 고대비 각인) */
+body[data-skin^='t_']:not([data-skin='pastel']) .card[data-step] .card-head .card-title { color: var(--pb-head-txt, var(--pb-txt)); text-shadow: var(--pb-head-ts, none); }
+body[data-skin^='t_']:not([data-skin='pastel']) .card[data-step] .card-head .badge,
+body[data-skin^='t_']:not([data-skin='pastel']) .card[data-step] .card-head .acc-arrow,
+body[data-skin^='t_']:not([data-skin='pastel']) .card[data-step] .card-head .status-txt,
+body[data-skin^='t_']:not([data-skin='pastel']) .card[data-step] .card-head .step-ico { color: var(--pb-head-sub, var(--pb-head-txt, var(--pb-sub))); opacity: 0.94; }
+body[data-skin^='t_']:not([data-skin='pastel']) .quick-icon-bar .quick-icon-btn .q-icon-lbl { color: var(--pb-head-txt, var(--pb-txt)); text-shadow: var(--pb-head-ts, none); }
+body[data-skin='t_brushed'], body[data-skin='t_camleather'], body[data-skin='t_champagne'], body[data-skin='t_titanium'], body[data-skin='t_copper'], body[data-skin='t_stainless'], body[data-skin='t_vumeter'] { --pb-head-ts: 0 1px 0 rgba(255,255,255,.42); }
+body[data-skin='t_brushed']    { --pb-head-txt:#14171b; --pb-head-sub:#2b3139; }
+body[data-skin='t_camleather'] { --pb-head-txt:#161618; --pb-head-sub:#33373d; }
+body[data-skin='t_champagne']  { --pb-head-txt:#2b1d04; --pb-head-sub:#4d350b; }
+body[data-skin='t_titanium']   { --pb-head-txt:#101a24; --pb-head-sub:#283c4e; }
+body[data-skin='t_copper']     { --pb-head-txt:#241008; --pb-head-sub:#421f11; }
+body[data-skin='t_stainless']  { --pb-head-txt:#171c22; --pb-head-sub:#313b45; }
+body[data-skin='t_vumeter']    { --pb-head-txt:#2e1704; --pb-head-sub:#522c0c; }
+body[data-skin='t_brushed'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_camleather'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_champagne'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_titanium'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_copper'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_stainless'] .quick-icon-btn.logout-btn .q-icon-lbl, body[data-skin='t_vumeter'] .quick-icon-btn.logout-btn .q-icon-lbl { color: #991b1b; text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+body[data-skin='t_brushed'] .quick-icon-btn .q-help-wrap, body[data-skin='t_camleather'] .quick-icon-btn .q-help-wrap, body[data-skin='t_champagne'] .quick-icon-btn .q-help-wrap, body[data-skin='t_titanium'] .quick-icon-btn .q-help-wrap, body[data-skin='t_copper'] .quick-icon-btn .q-help-wrap, body[data-skin='t_stainless'] .quick-icon-btn .q-help-wrap, body[data-skin='t_vumeter'] .quick-icon-btn .q-help-wrap { background: rgba(15,23,42,.11); border-color: rgba(15,23,42,.28); color: var(--pb-head-txt); }
+body[data-skin='t_brushed'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_camleather'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_champagne'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_titanium'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_copper'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_stainless'] .quick-icon-btn .q-logout-wrap, body[data-skin='t_vumeter'] .quick-icon-btn .q-logout-wrap { background: rgba(185,28,28,.13); border-color: rgba(185,28,28,.35); color: #991b1b; }
+
+/* 4. 04 필터 미로드 시 그라데이션 움직임 아주 서서히 완화 */
+.ps-th-pic.loading::after { background: linear-gradient(110deg, rgba(255,255,255,.015) 28%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.015) 72%); background-size: 240% 100%; animation: pbThumbShimmer 5.2s ease-in-out infinite; }
+
+/* 5. 03/04 모바일 옆면 엣지 상하 스크롤 전용 안전 레일 */
+.stage-scroll-wrap { position: relative; display: flex; align-items: stretch; width: 100%; min-width: 0; }
+.stage-scroll-wrap > .crop-stage, .stage-scroll-wrap > .ov-stage { flex: 1 1 auto; min-width: 0; }
+.edge-scroll-rail { flex: 0 0 18px; width: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: pan-y !important; user-select: none; -webkit-user-select: none; color: var(--pb-sub, #64748b); opacity: 0.56; transition: opacity .25s ease, background .25s ease; }
+.edge-scroll-rail.left { border-radius: 6px 0 0 6px; padding-right: 1px; }
+.edge-scroll-rail.right { border-radius: 0 6px 6px 0; padding-left: 1px; }
+.edge-rail-bar { width: 3px; height: 38px; border-radius: 99px; background: currentColor; opacity: 0.45; }
+.edge-rail-arr { font-size: 8px; line-height: 1; font-weight: 900; opacity: 0.78; }
+.stage-scroll-wrap.edge-hint .edge-scroll-rail { opacity: 0.98; color: var(--pb-acc-hi, var(--pb-acc, #1d4ed8)); background: var(--pb-acc-soft, rgba(29,78,216,.12)); animation: pbEdgePulse 1.15s ease-in-out 2; }
+.edge-hint-tip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 9; padding: 3px 10px; border-radius: 99px; background: rgba(15,23,42,.86); color: #fef08a; font-size: 10px; font-weight: 800; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .28s ease; }
+.stage-scroll-wrap.edge-hint .edge-hint-tip { opacity: 1; }
+@keyframes pbEdgePulse { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-3px); } 70% { transform: translateY(3px); } }
+@media (hover: hover) and (pointer: fine) { .edge-scroll-rail, .edge-hint-tip { display: none !important; } }
+/* === PICBOX_V252_END === */

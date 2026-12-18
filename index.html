@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.1" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.2" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.1" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.2" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.5.1" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.5.1" />
+  <link rel="stylesheet" href="./css/app.css?v=2.5.2" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.5.2" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -349,10 +349,15 @@
                   <span id="cropNavTag" class="enav-tag">미작업</span>
                   <button type="button" id="btnCropNext" class="enav-btn" aria-label="다음 적용 사진">▶</button>
                 </div>
-                <div id="cropStage" class="crop-stage">
-                  <div id="cropEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
+                <div id="cropStageWrap" class="stage-scroll-wrap">
+                  <div class="edge-scroll-rail left" aria-hidden="true"><span class="edge-rail-arr">▲</span><span class="edge-rail-bar"></span><span class="edge-rail-arr">▼</span></div>
+                  <div id="cropStage" class="crop-stage">
+                    <div id="cropEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
 사진을 불러온 뒤 [선택적용]을 눌러주세요</div>
-                  <img id="cropImage" class="hidden" alt="" />
+                    <img id="cropImage" class="hidden" alt="" />
+                  </div>
+                  <div class="edge-scroll-rail right" aria-hidden="true"><span class="edge-rail-arr">▲</span><span class="edge-rail-bar"></span><span class="edge-rail-arr">▼</span></div>
+                  <span class="edge-hint-tip" aria-hidden="true">↕ 양옆 엣지 바를 밀어 화면 스크롤</span>
                 </div>
                 <div class="slider-row adj-row">
                   <label class="adj-switch" for="adjModeChk" aria-label="확대 또는 회전 모드 전환">
@@ -399,28 +404,33 @@
                   <span id="ovNavTag" class="enav-tag">미작업</span>
                   <button type="button" id="btnOvNext" class="enav-btn" aria-label="다음 적용 사진">▶</button>
                 </div>
-                <div id="ovStage" class="ov-stage">
-                  <div id="ovEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
+                <div id="ovStageWrap" class="stage-scroll-wrap">
+                  <div class="edge-scroll-rail left" aria-hidden="true"><span class="edge-rail-arr">▲</span><span class="edge-rail-bar"></span><span class="edge-rail-arr">▼</span></div>
+                  <div id="ovStage" class="ov-stage">
+                    <div id="ovEmpty" class="crop-empty">02번 [사진선택/불러오기]에서
 사진을 불러온 뒤 [선택적용]을 눌러주세요</div>
-                  <div id="ovInlineWrap" class="ov-inline-wrap hidden">
-                    <div id="ovInlineTools" class="ov-inline-tools">
-                      <button type="button" id="btnInlineFont" class="ov-in-btn" title="현재 문단 글꼴 변경">글꼴▾</button>
-                      <label class="adj-switch ov-in-sw" for="ovInlineModeChk" aria-label="크기 또는 줄간격 선택">
-                        <input type="checkbox" id="ovInlineModeChk" class="ratio-chk" />
-                        <span class="ratio-lbl lbl-lock">크기</span>
-                        <span class="ratio-track"><span class="ratio-thumb"></span></span>
-                        <span class="ratio-lbl lbl-free">줄간격</span>
-                      </label>
-                      <span class="ov-in-sz-grp" aria-label="글자 크기 또는 줄간격 조절">
-                        <button type="button" id="btnInlineDec" class="ov-in-btn sz-btn" title="감소">-</button>
-                        <span id="ovInlineSizeVal" class="ov-in-sz-val">20</span>
-                        <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="증가">+</button>
-                      </span>
-                      <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
+                    <div id="ovInlineWrap" class="ov-inline-wrap hidden">
+                      <div id="ovInlineTools" class="ov-inline-tools">
+                        <button type="button" id="btnInlineFont" class="ov-in-btn" title="현재 문단 글꼴 변경">글꼴▾</button>
+                        <label class="adj-switch ov-in-sw" for="ovInlineModeChk" aria-label="크기 또는 줄간격 선택">
+                          <input type="checkbox" id="ovInlineModeChk" class="ratio-chk" />
+                          <span class="ratio-lbl lbl-lock">크기</span>
+                          <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                          <span class="ratio-lbl lbl-free">줄간격</span>
+                        </label>
+                        <span class="ov-in-sz-grp" aria-label="글자 크기 또는 줄간격 조절">
+                          <button type="button" id="btnInlineDec" class="ov-in-btn sz-btn" title="감소">-</button>
+                          <span id="ovInlineSizeVal" class="ov-in-sz-val">20</span>
+                          <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="증가">+</button>
+                        </span>
+                        <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
+                      </div>
+                      <div id="ovInlineEditor" class="ov-inline-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 문자 편집"></div>
+                      <div id="ovInlineResize" class="ov-inline-resize" title="드래그 확대·축소" aria-hidden="true">↘</div>
                     </div>
-                    <div id="ovInlineEditor" class="ov-inline-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 문자 편집"></div>
-                    <div id="ovInlineResize" class="ov-inline-resize" title="드래그 확대·축소" aria-hidden="true">↘</div>
                   </div>
+                  <div class="edge-scroll-rail right" aria-hidden="true"><span class="edge-rail-arr">▲</span><span class="edge-rail-bar"></span><span class="edge-rail-arr">▼</span></div>
+                  <span class="edge-hint-tip" aria-hidden="true">↕ 양옆 엣지 바를 밀어 화면 스크롤</span>
                 </div>
 
                 </div>
@@ -633,17 +643,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.5.1"></script>
-  <script src="./js/skin.js?v=2.5.1"></script>
-  <script src="./js/presets.js?v=2.5.1"></script>
-  <script src="./js/gif-encoder.js?v=2.5.1"></script>
-  <script src="./js/crop-snap.js?v=2.5.1"></script>
-  <script src="./js/filter-engine.js?v=2.5.1"></script>
-  <script src="./js/pro-filters.js?v=2.5.1"></script>
-  <script src="./js/pro-effects.js?v=2.5.1"></script>
-  <script src="./js/pro-studio.js?v=2.5.1"></script>
-  <script src="./js/overlay-editor.js?v=2.5.1"></script>
-  <script src="./js/converter.js?v=2.5.1"></script>
-  <script src="./js/app.js?v=2.5.1"></script>
+  <script src="./js/gate.js?v=2.5.2"></script>
+  <script src="./js/skin.js?v=2.5.2"></script>
+  <script src="./js/presets.js?v=2.5.2"></script>
+  <script src="./js/gif-encoder.js?v=2.5.2"></script>
+  <script src="./js/crop-snap.js?v=2.5.2"></script>
+  <script src="./js/filter-engine.js?v=2.5.2"></script>
+  <script src="./js/pro-filters.js?v=2.5.2"></script>
+  <script src="./js/pro-effects.js?v=2.5.2"></script>
+  <script src="./js/pro-studio.js?v=2.5.2"></script>
+  <script src="./js/overlay-editor.js?v=2.5.2"></script>
+  <script src="./js/converter.js?v=2.5.2"></script>
+  <script src="./js/app.js?v=2.5.2"></script>
 </body>
 </html>
