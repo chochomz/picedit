@@ -49,7 +49,6 @@ window.OverlayEditor = (function () {
     }
   }
 
-  /* 0-1) 이동점 M(mx, my) 위치에서 정확히 정점이 형성되는 2구간 C1 스플라인 */
   function getArrowCurveGeom(it, box) {
     const hw = box.w * 0.5;
     const bx = (it.bendX != null) ? Number(it.bendX) : (it.shape === 'curveArrow' ? -0.04 : 0);
@@ -451,7 +450,6 @@ window.OverlayEditor = (function () {
           c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore();
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
         } else if (fillImg && fillImg.naturalWidth > 0) {
-          /* 0-3) 닫힌 도형 내부에 불러온 사진 클리핑 채우기 */
           c.save();
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
           c.clip();
@@ -537,7 +535,6 @@ window.OverlayEditor = (function () {
       ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore();
     }
-    /* 0-3) 닫힌 도형 하단 중앙: 내사진 채우기 아이콘 */
     if (isClosedShape(it)) {
       ctx.beginPath(); ctx.arc(0, hh, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.save(); ctx.translate(0, hh);
@@ -899,7 +896,6 @@ window.OverlayEditor = (function () {
     return addText(String(text), Object.assign({ x: 0.14, y: 0.12, fontSize: 24, bgStyle: 'pill', bold: false, isAutoNum: true }, style || {}));
   }
 
-  /* 1-6) 날짜 스탬프 이미지 위 직접 편집 개체 */
   function hasDateStamp() { return items.some((x) => x.kind === 'text' && x.isDateStamp); }
   function upsertDateStamp(pos, color) {
     const map = { br: { x: 0.80, y: 0.90, align: 'right' }, bl: { x: 0.20, y: 0.90, align: 'left' }, tr: { x: 0.80, y: 0.10, align: 'right' }, tl: { x: 0.20, y: 0.10, align: 'left' } };

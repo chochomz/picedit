@@ -111,7 +111,6 @@ window.ProStudio = (function () {
     if (document.fonts && document.fonts.ready) { try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]); } catch (_) {} }
   }
 
-  /* 스마트 연번 패턴 파서: 1, 01, a, A, - 1 -, #1, ① 등 */
   function alphaToNum(str) {
     const up = str.toUpperCase();
     let v = 0;
@@ -171,7 +170,6 @@ window.ProStudio = (function () {
     return { dot: y + '.' + m + '.' + dd, en: months[d.getMonth()] + ' ' + dd + ', ' + y, ko: y + '년 ' + Number(m) + '월 ' + Number(dd) + '일' };
   }
 
-  /* 1-5) 샘플 문자 기본값 모두 '가늘게' (bold: false) */
   function getTitleGroups() {
     const dt = getTodayStrs();
     return [
@@ -275,7 +273,7 @@ window.ProStudio = (function () {
     infoRow.append(cmpBox, hexIn); card.appendChild(infoRow);
     const drawSv = () => { const sctx = svCanvas.getContext('2d'), w = svCanvas.width, h = svCanvas.height, [hr, hg, hb] = hsvToRgb(curH, 1, 1); sctx.fillStyle = rgbToHexStr(hr, hg, hb); sctx.fillRect(0, 0, w, h); const gw = sctx.createLinearGradient(0, 0, w, 0); gw.addColorStop(0, '#ffffff'); gw.addColorStop(1, 'rgba(255,255,255,0)'); sctx.fillStyle = gw; sctx.fillRect(0, 0, w, h); const gb = sctx.createLinearGradient(0, 0, 0, h); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, '#000000'); sctx.fillStyle = gb; sctx.fillRect(0, 0, w, h); svDot.style.left = (curS * 100).toFixed(1) + '%'; svDot.style.top = ((1 - curV) * 100).toFixed(1) + '%'; svDot.style.backgroundColor = curHex; };
     const drawHue = () => { const hctx = hueCanvas.getContext('2d'), w = hueCanvas.width, h = hueCanvas.height, g = hctx.createLinearGradient(0, 0, w, 0); [0, 60, 120, 180, 240, 300, 360].forEach((deg, idx) => g.addColorStop(idx / 6, 'hsl(' + deg + ',100%,50%)')); hctx.fillStyle = g; hctx.fillRect(0, 0, w, h); hueThumb.style.left = ((curH / 360) * 100).toFixed(1) + '%'; };
-    const syncColor = (fromHexInput) => { const [rr, gg, bb] = hsvToRgb(curH, curS, curV); curHex = rgbToHexStr(rr, gg, bb); swNew.backgroundColor = curHex; swNew.style.backgroundColor = curHex; if (!fromHexInput) hexIn.value = curHex.toUpperCase(); drawSv(); drawHue(); };
+    const syncColor = (fromHexInput) => { const [rr, gg, bb] = hsvToRgb(curH, curS, curV); curHex = rgbToHexStr(rr, gg, bb); swNew.style.backgroundColor = curHex; if (!fromHexInput) hexIn.value = curHex.toUpperCase(); drawSv(); drawHue(); };
     const pickDirectHex = (hx) => { const c = normalizeHex(hx), [rr, gg, bb] = hexToRgbArr(c); [curH, curS, curV] = rgbToHsv(rr, gg, bb); curHex = c; syncColor(false); };
     const mkSwatchRow = (titleTxt, hexList) => { if (!hexList || !hexList.length) return; const sec = el('div', 'cp-sw-sec'); sec.appendChild(el('div', 'cp-sw-lbl', titleTxt)); const row = el('div', 'cp-sw-grid'); hexList.forEach((hx) => { const b = el('button', 'cp-sw-btn'); b.type = 'button'; b.style.backgroundColor = hx; b.title = hx; b.addEventListener('click', () => pickDirectHex(hx)); row.appendChild(b); }); sec.appendChild(row); card.appendChild(sec); };
     const photoCols = extractPhotoPalette(baseCanvasOpt || (hooks && hooks.getBaseCanvas ? hooks.getBaseCanvas() : null));
@@ -307,7 +305,6 @@ window.ProStudio = (function () {
     return s;
   }
 
-  /* 1-3) 텍스트 부제목: '글꼴28 · 배경5종' (말줄임표 없이 깔끔히 표시) */
   const TOOL_MENUS = Object.freeze([
     { id: 'filter',  label: '필터',  sub: '고급 필터 21 · 2겹 · 부분칠', icon: [['rect',{x:3.5,y:4.5,width:17,height:15,rx:2.2}],['circle',{cx:15.2,cy:9.2,r:1.7}],['path',{d:'M4.2 16.5l4.4-4.6 3.5 3.4 2.4-2.3 5.2 4.6'}]] },
     { id: 'adjust',  label: '보정',  sub: '정밀 19항목 · 자동보정',      icon: [['path',{d:'M4 6.5h16M4 12h16M4 17.5h16'}],['circle',{cx:9,cy:6.5,r:2,fill:'currentColor'}],['circle',{cx:15.5,cy:12,r:2,fill:'currentColor'}],['circle',{cx:10.5,cy:17.5,r:2,fill:'currentColor'}]] },
@@ -765,7 +762,6 @@ window.ProStudio = (function () {
 
     if (st !== 'none') wrap.appendChild(optBox);
 
-    /* 1-6) 테두리 날짜스탬프: 검은 입력창 삭제 + 이미지 위 직접 편집 개체 생성/이동/회전/T수정 */
     const footBox = el('div', 'ps-sub-box');
     if (st !== 'none' && st !== 'round' && st !== 'shadowCard') {
       footBox.appendChild(makeSliderRow('둥글기', 0, 50, 1, Number(bd.radius) || 0, '%', (v) => { if (ensureReady()) patchBorder({ radius: v }, false); }));
@@ -798,7 +794,6 @@ window.ProStudio = (function () {
     }
     wrap.appendChild(footBox);
   }
-
   function buildEffectPanel(wrap) {
     const PE = window.ProEffects; if (!PE) return;
     const cfg = getCfg(), fx = Object.assign(PE.defaultFx(), cfg.fx || {});
@@ -872,7 +867,6 @@ window.ProStudio = (function () {
     });
   }
 
-  /* 6. 텍스트 ([자동색추천] + [번호넣기] 스마트 패턴 입력 & 최근 4샘플) */
   function buildTextPanel(wrap) {
     const bAutoCol = el('button', 'ps-hd-act', '자동색추천'); bAutoCol.type = 'button';
     bAutoCol.addEventListener('click', () => {
