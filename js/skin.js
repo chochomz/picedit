@@ -2,7 +2,7 @@
   const STORE_SKIN = 'picbox_skin', STORE_SEASON = 'picbox_season', SVG_NS = 'http://www.w3.org/2000/svg';
 
   const THEMES = [
-    /* === 탭1: 사진관 테마 (기존 10선 100% 보존) === */
+    /* === 탭1: 사진관 테마 (10선) === */
     { cat:'studio', id:'darkroom', num:1,  dark:true,  name:'클래식 암실',   sub:'필름 스트립',   meta:'#131211', dots:['#181716','#33302e','#b83728'], shapes:[['rect',{x:2.5,y:5.5,width:19,height:13,rx:2}],['rect',{x:5,y:9.2,width:5.8,height:5.6,rx:0.6}],['rect',{x:13.2,y:9.2,width:5.8,height:5.6,rx:0.6}],['path',{d:'M5 7.3h.8M8.3 7.3h.8M11.6 7.3h.8M14.9 7.3h.8M18.2 7.3h.8M5 16.7h.8M8.3 16.7h.8M11.6 16.7h.8M14.9 16.7h.8M18.2 16.7h.8'}]] },
     { cat:'studio', id:'minimal',  num:2,  dark:false, name:'모던 미니멀',   sub:'조리개 프레임', meta:'#ecece9', dots:['#f4f4f2','#d4d4d0','#222222'], shapes:[['rect',{x:4,y:4,width:16,height:16,rx:3}],['circle',{cx:12,cy:12,r:4}],['circle',{cx:12,cy:12,r:1,fill:'currentColor',stroke:'none'}],['circle',{cx:16.8,cy:7.2,r:1,fill:'currentColor',stroke:'none'}]] },
     { cat:'studio', id:'vintage',  num:3,  dark:false, name:'빈티지 필름',   sub:'옛날 카메라',   meta:'#e0d1b4', dots:['#ede3cf','#d3c3a4','#7d5228'], shapes:[['rect',{x:3,y:7.5,width:18,height:11.5,rx:2}],['path',{d:'M8.5 7.5V5.2h4v2.3M15.2 7.5V6h2.2v1.5'}],['circle',{cx:11.5,cy:13.2,r:3.6}],['circle',{cx:11.5,cy:13.2,r:1.5}],['circle',{cx:17.5,cy:10.5,r:0.9,fill:'currentColor',stroke:'none'}]] },
@@ -14,7 +14,7 @@
     { cat:'studio', id:'gallery',  num:9,  dark:false, name:'갤러리',        sub:'액자',         meta:'#f0f0ed', dots:['#f5f5f3','#ffffff','#1c1c1c'], shapes:[['rect',{x:3.5,y:4,width:17,height:12.5,rx:1.2}],['rect',{x:6,y:6.3,width:12,height:8,rx:0.4}],['circle',{cx:8.8,cy:8.7,r:0.9}],['path',{d:'M6.4 13.8l3.1-3.2 2.3 2.1 2-2.2 3.8 3.3'}],['path',{d:'M9.5 19.5h5'}]] },
     { cat:'studio', id:'darkpro',  num:10, dark:true,  name:'다크 프로',     sub:'조절 슬라이더', meta:'#0a0c10', dots:['#0e1117','#2ec4a6','#6c5ce7'], shapes:[['path',{d:'M4 7h4M12 7h8M4 12h10M18 12h2M4 17h6M14 17h6'}],['circle',{cx:10,cy:7,r:2}],['circle',{cx:16,cy:12,r:2}],['circle',{cx:12,cy:17,r:2}]] },
 
-    /* === 탭2: 입체·질감 ① (클래식·오브제 10선) === */
+    /* === 탭2: 입체·질감 ① (10선) === */
     { cat:'tex1', id:'t_neumorph',   num:1,  dark:false, name:'네오모피즘',    sub:'부드러운 양각 입체', meta:'#e4e8ef', dots:['#e4e8ef','#b8c0d0','#5a72e8'], shapes:[['rect',{x:4,y:4,width:16,height:16,rx:4}],['circle',{cx:12,cy:12,r:3.6}]] },
     { cat:'tex1', id:'t_glass',      num:2,  dark:true,  name:'글라스모피즘',  sub:'오로라 반투명 유리', meta:'#4a3aff', dots:['#4a3aff','#ff9ad5','#5ee7ff'], shapes:[['rect',{x:4,y:5,width:16,height:14,rx:3.5}],['path',{d:'M7 9l4-2M7 13l7-3.5'}]] },
     { cat:'tex1', id:'t_brushed',    num:3,  dark:true,  name:'브러시드 메탈', sub:'알루미늄 결 광택',   meta:'#23262a', dots:['#2b2e33','#c9cdd2','#ff5a36'], shapes:[['rect',{x:3.5,y:5,width:17,height:14,rx:2}],['path',{d:'M6 9h12M6 12h12M6 15h9'}]] },
@@ -26,7 +26,7 @@
     { cat:'tex1', id:'t_ceramic',    num:9,  dark:false, name:'세라믹 화이트', sub:'매끈한 도자기 유약', meta:'#eceff4', dots:['#ffffff','#dfe2e8','#3a63d8'], shapes:[['circle',{cx:12,cy:12,r:8}],['path',{d:'M8.5 8.5a5 5 0 0 1 6.5-.5'}]] },
     { cat:'tex1', id:'t_concrete',   num:10, dark:false, name:'콘크리트',      sub:'노출 시멘트 음각',  meta:'#9a9d9f', dots:['#9a9d9f','#b5b8ba','#202223'], shapes:[['rect',{x:4,y:4,width:16,height:16,rx:1}],['path',{d:'M8 9h8M8 15h8M12 9v6'}]] },
 
-    /* === 탭3: 입체·질감 ② (메탈·계측기 10선) === */
+    /* === 탭3: 입체·질감 ② (10선) === */
     { cat:'tex2', id:'t_titanium',   num:11, dark:true,  name:'티타늄 새틴',   sub:'쿨블루 새틴 메탈',  meta:'#1c252f', dots:['#252d36','#aebdca','#65798a'], shapes:[['polygon',{points:'12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5'}],['circle',{cx:12,cy:12,r:3}]] },
     { cat:'tex2', id:'t_gunmetal',   num:12, dark:true,  name:'건메탈 블랙',   sub:'무광 PVD 챔퍼 엣지', meta:'#121519', dots:['#16191d','#343a40','#8fa3b3'], shapes:[['rect',{x:4,y:5,width:16,height:14,rx:2}],['path',{d:'M7 8l10 8M17 8L7 16'}]] },
     { cat:'tex2', id:'t_copper',     num:13, dark:true,  name:'구리·청동',     sub:'로즈코퍼·녹청',     meta:'#291b17', dots:['#b76542','#f0b18a','#3f9b8c'], shapes:[['circle',{cx:12,cy:12,r:7.5}],['circle',{cx:12,cy:12,r:3.2}],['path',{d:'M12 4.5v2M12 17.5v2M4.5 12h2M17.5 12h2'}]] },
@@ -72,7 +72,14 @@
 
   const detectSeason = () => { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); };
   function buildSvg(shapes) {
-    const svg = document.createElementNS(SVG_NS, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.85');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < shapes.length; i++) {
       const [tag, attrs] = shapes[i], el = document.createElementNS(SVG_NS, tag);
       Object.keys(attrs).forEach((k) => el.setAttribute(k, String(attrs[k])));
@@ -104,7 +111,13 @@
     const mEl = document.getElementById('metaThemeColor');
     if (mEl) mEl.setAttribute('content', th.id === 'season' ? (SEASON_META[rs] || th.meta) : th.meta);
     const bIco = document.getElementById('skinBtnIcon');
-    if (bIco) { bIco.textContent = ''; bIco.appendChild(buildSvg(th.shapes)); }
+    if (bIco) {
+      bIco.textContent = '';
+      bIco.classList.toggle('tex-sw', th.cat !== 'studio');
+      if (th.cat !== 'studio') { bIco.dataset.sw = th.id; bIco.removeAttribute('data-studio-sw'); }
+      else { bIco.removeAttribute('data-sw'); bIco.dataset.studioSw = th.id; }
+      bIco.appendChild(buildSvg(th.shapes));
+    }
     const sRow = document.getElementById('skinSeasonRow');
     if (sRow) {
       sRow.classList.toggle('hidden', th.id !== 'season' || activeCat !== 'studio');
