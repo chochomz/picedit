@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.0" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.1" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.0" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.1" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.5.0" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.5.0" />
+  <link rel="stylesheet" href="./css/app.css?v=2.5.1" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.5.1" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -323,7 +323,6 @@
           </div>
         </section>
       </div>
-
       <div class="col-right">
         <section class="card acc-card no-head-line" data-step="3">
           <div class="card-head acc-head" data-acc="3" role="button" tabindex="0" aria-expanded="false">
@@ -405,11 +404,16 @@
                   <div id="ovInlineWrap" class="ov-inline-wrap hidden">
                     <div id="ovInlineTools" class="ov-inline-tools">
                       <button type="button" id="btnInlineFont" class="ov-in-btn" title="현재 문단 글꼴 변경">글꼴▾</button>
-                      <span class="ov-in-sz-grp" aria-label="현재 문단 글자 크기">
-                        <span class="ov-in-sz-lbl">크기</span>
-                        <button type="button" id="btnInlineDec" class="ov-in-btn sz-btn" title="현재 문단 축소">-</button>
+                      <label class="adj-switch ov-in-sw" for="ovInlineModeChk" aria-label="크기 또는 줄간격 선택">
+                        <input type="checkbox" id="ovInlineModeChk" class="ratio-chk" />
+                        <span class="ratio-lbl lbl-lock">크기</span>
+                        <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                        <span class="ratio-lbl lbl-free">줄간격</span>
+                      </label>
+                      <span class="ov-in-sz-grp" aria-label="글자 크기 또는 줄간격 조절">
+                        <button type="button" id="btnInlineDec" class="ov-in-btn sz-btn" title="감소">-</button>
                         <span id="ovInlineSizeVal" class="ov-in-sz-val">20</span>
-                        <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="현재 문단 확대">+</button>
+                        <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="증가">+</button>
                       </span>
                       <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
                     </div>
@@ -465,17 +469,21 @@
                       <div class="ov-ctrl-row">
                         <button type="button" id="btnOvFontPopup" class="ov-font-btn"><span id="ovFontCurLabel">본고딕</span><span aria-hidden="true">▾</span></button>
                         <div id="ovBoldGroup" class="ov-seg-pair" role="group" aria-label="글자 굵기">
-                          <button type="button" class="ov-seg-btn" data-bold="0">가늘게</button>
-                          <button type="button" class="ov-seg-btn active" data-bold="1">굵게</button>
+                          <button type="button" class="ov-seg-btn active" data-bold="0">가늘게</button>
+                          <button type="button" class="ov-seg-btn" data-bold="1">굵게</button>
                         </div>
                         <button type="button" id="ovTextShadow" class="mini-pill">그림자</button>
                       </div>
-                      <div id="ovTextBgGroup" class="ov-bg-grid" role="group" aria-label="문자 배경 모양 5종">
-                        <button type="button" class="ov-bg-btn" data-bg="none">기본</button>
-                        <button type="button" class="ov-bg-btn active" data-bg="stroke">글테두리</button>
-                        <button type="button" class="ov-bg-btn" data-bg="rectBg">사각</button>
-                        <button type="button" class="ov-bg-btn" data-bg="roundBg">둥근</button>
-                        <button type="button" class="ov-bg-btn" data-bg="pill">반구</button>
+                      <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종">
+                        <div class="ov-seg-pair ov-bg-seg2">
+                          <button type="button" class="ov-seg-btn" data-bg="none">기본</button>
+                          <button type="button" class="ov-seg-btn active" data-bg="stroke">글테두리</button>
+                        </div>
+                        <div class="ov-seg-trio ov-bg-seg3">
+                          <button type="button" class="ov-seg-btn" data-bg="rectBg">사각배경</button>
+                          <button type="button" class="ov-seg-btn" data-bg="roundBg">둥근</button>
+                          <button type="button" class="ov-seg-btn" data-bg="pill">반구</button>
+                        </div>
                       </div>
                       <div class="ov-ctrl-row">
                         <span class="ov-lbl">크기</span>
@@ -485,7 +493,15 @@
                     </div>
 
                     <div id="ovCommonBar" class="ov-common-bar hidden">
-                      <div class="ov-flow-hd"><span class="ov-flow-dot">3</span><span id="ovCommonStepLbl">색상 · 채움 · 굵기 · 투명도</span></div>
+                      <div class="ov-flow-hd ov-flow-hd-split">
+                        <span class="ov-flow-hd-l"><span class="ov-flow-dot">3</span><span id="ovCommonStepLbl">색상 · 채움 · 굵기 · 투명도</span></span>
+                        <label id="ovTextColorTargetWrap" class="adj-switch ov-ctgt-sw hidden" for="ovTextColorTargetChk" aria-label="문구 또는 배경 색상 조절 전환">
+                          <input type="checkbox" id="ovTextColorTargetChk" class="ratio-chk" />
+                          <span class="ratio-lbl lbl-lock">문구</span>
+                          <span class="ratio-track"><span class="ratio-thumb"></span></span>
+                          <span class="ratio-lbl lbl-free">배경</span>
+                        </label>
+                      </div>
                       <div id="ovColorPalette" class="ov-palette cols-11" aria-label="색상 선택">
                         <button type="button" class="ov-swatch" data-color="#ffffff" aria-label="흰색"></button>
                         <button type="button" class="ov-swatch" data-color="#111827" aria-label="검정"></button>
@@ -514,7 +530,7 @@
                       </div>
                       <div id="ovOpWrap" class="ov-op-wrap">
                         <span class="ov-lbl">투명</span>
-                        <input type="range" id="ovOpacitySlider" class="ov-range" min="20" max="100" step="5" value="100" />
+                        <input type="range" id="ovOpacitySlider" class="ov-range" min="10" max="100" step="5" value="100" />
                         <span id="ovOpacityVal" class="ov-val">100%</span>
                       </div>
                       <div id="ovMaskRow" class="ov-mask-row">
@@ -616,17 +632,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.5.0"></script>
-  <script src="./js/skin.js?v=2.5.0"></script>
-  <script src="./js/presets.js?v=2.5.0"></script>
-  <script src="./js/gif-encoder.js?v=2.5.0"></script>
-  <script src="./js/crop-snap.js?v=2.5.0"></script>
-  <script src="./js/filter-engine.js?v=2.5.0"></script>
-  <script src="./js/pro-filters.js?v=2.5.0"></script>
-  <script src="./js/pro-effects.js?v=2.5.0"></script>
-  <script src="./js/pro-studio.js?v=2.5.0"></script>
-  <script src="./js/overlay-editor.js?v=2.5.0"></script>
-  <script src="./js/converter.js?v=2.5.0"></script>
-  <script src="./js/app.js?v=2.5.0"></script>
+  <script src="./js/gate.js?v=2.5.1"></script>
+  <script src="./js/skin.js?v=2.5.1"></script>
+  <script src="./js/presets.js?v=2.5.1"></script>
+  <script src="./js/gif-encoder.js?v=2.5.1"></script>
+  <script src="./js/crop-snap.js?v=2.5.1"></script>
+  <script src="./js/filter-engine.js?v=2.5.1"></script>
+  <script src="./js/pro-filters.js?v=2.5.1"></script>
+  <script src="./js/pro-effects.js?v=2.5.1"></script>
+  <script src="./js/pro-studio.js?v=2.5.1"></script>
+  <script src="./js/overlay-editor.js?v=2.5.1"></script>
+  <script src="./js/converter.js?v=2.5.1"></script>
+  <script src="./js/app.js?v=2.5.1"></script>
 </body>
 </html>

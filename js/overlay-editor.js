@@ -1,8 +1,10 @@
 /* =========================================================================
- * PicBox v2.5.0 · OverlayEditor (js/overlay-editor.js)
- * - 15종+천조각 내접/확장 테두리 통합 렌더링 + 네온 미리보기 펄스
- * - 문자 배경 5종 + 자동 연번(isAutoNum) 개체 지원
- * - 테두리·문자·번호·스티커 전체 합성 후 3D 구부림(말림/접기/들뜸) 최종 실행
+ * PicBox v2.5.1 · OverlayEditor (js/overlay-editor.js)
+ * - 인라인/캔버스 줄간격(lineHeight 0.9~2.3) 지원
+ * - 문자 배경색(bgColor) & 배경투명도(bgOpacity) 독립 지원
+ * - 화살표 이동점 위치에서 정확히 휘는 2구간 C1 스플라인 곡선
+ * - 닫힌 도형 하단 중앙 사진 아이콘 + 도형 맞춤 사진 채우기(fillImgUrl)
+ * - 이미지 위 직접 편집 날짜스탬프(isDateStamp) & 번호 위치/서식 승계
  * ========================================================================= */
 window.OverlayEditor = (function () {
   let stageEl = null, canvas = null, ctx = null;
@@ -18,14 +20,14 @@ window.OverlayEditor = (function () {
   let filterCfg = defFilter();
   let compareOrig = false, selectedId = null, editingId = null;
   let canvasMode = { mode: 'normal' };
-  let doubleExpImg = null;
+  let doubleExpImg = null, lastAutoNumTpl = null;
   let blinkTimer = null, blinkPhase = 0;
   const stickerImgCache = new Map();
-  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; stopBlinkTimer(); });
+  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; lastAutoNumTpl = null; stopBlinkTimer(); });
 
   let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
   let rafId = 0, dirty = false, ready = false, resizeObs = null;
-  let onChangeCb = null, onSelectCb = null, onInlineEditCb = null;
+  let onChangeCb = null, onSelectCb = null, onInlineEditCb = null, onShapePhotoCb = null;
   let drag = null, lastTap = { time: 0, id: null };
 
   const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
@@ -47,18 +49,35 @@ window.OverlayEditor = (function () {
     }
   }
 
+  /* 0-1) 이동점 M(mx, my) 위치에서 정확히 정점이 형성되는 2구간 C1 스플라인 */
   function getArrowCurveGeom(it, box) {
     const hw = box.w * 0.5;
     const bx = (it.bendX != null) ? Number(it.bendX) : (it.shape === 'curveArrow' ? -0.04 : 0);
     const by = (it.bendY != null) ? Number(it.bendY) : (it.shape === 'curveArrow' ? -0.28 : 0);
-    const mx = Math.max(-hw * 0.82, Math.min(hw * 0.82, bx * box.w));
+    const mx = Math.max(-hw * 0.84, Math.min(hw * 0.84, bx * box.w));
     const my = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, by * box.w));
-    const t = Math.max(0.16, Math.min(0.84, (mx + hw) / Math.max(1, box.w)));
-    const denom = 2 * (1 - t) * t;
     const p0x = -hw, p0y = 0, p2x = hw, p2y = 0;
-    const cpx = (mx - (1 - t) * (1 - t) * p0x - t * t * p2x) / denom;
-    const cpy = (my - (1 - t) * (1 - t) * p0y - t * t * p2y) / denom;
-    return { p0x, p0y, p2x, p2y, mx, my, cpx, cpy, t };
+    const c1x = p0x + (mx - p0x) * 0.45, c1y = my;
+    const c2x = p2x - (p2x - mx) * 0.45, c2y = my;
+    return { p0x, p0y, p2x, p2y, mx, my, c1x, c1y, c2x, c2y };
+  }
+  function evalArrowSplineAt(g, u) {
+    if (u <= 0.5) {
+      const t = u * 2, m = 1 - t;
+      return {
+        x: m * m * g.p0x + 2 * m * t * g.c1x + t * t * g.mx,
+        y: m * m * g.p0y + 2 * m * t * g.c1y + t * t * g.my,
+        dx: 2 * m * (g.c1x - g.p0x) + 2 * t * (g.mx - g.c1x),
+        dy: 2 * m * (g.c1y - g.p0y) + 2 * t * (g.my - g.c1y)
+      };
+    }
+    const t = (u - 0.5) * 2, m = 1 - t;
+    return {
+      x: m * m * g.mx + 2 * m * t * g.c2x + t * t * g.p2x,
+      y: m * m * g.my + 2 * m * t * g.c2y + t * t * g.p2y,
+      dx: 2 * m * (g.c2x - g.mx) + 2 * t * (g.p2x - g.c2x),
+      dy: 2 * m * (g.c2y - g.my) + 2 * t * (g.p2y - g.c2y)
+    };
   }
   function drawArrowHead(c, ex, ey, ang, head) {
     c.save(); c.translate(ex, ey); c.rotate(ang);
@@ -66,16 +85,15 @@ window.OverlayEditor = (function () {
     c.restore();
   }
   function buildBentBlockArrowPath(c, box, g) {
-    const hh = box.h * 0.5, steps = 12, sEnd = 0.72;
+    const hh = box.h * 0.5, steps = 16, sEnd = 0.72;
     const shaftH = Math.min(hh * 0.42, box.w * 0.12), headH = Math.min(hh * 0.92, shaftH * 2.25);
-    const evalPt = (u) => ({ x: (1 - u) * (1 - u) * g.p0x + 2 * (1 - u) * u * g.cpx + u * u * g.p2x, y: 2 * (1 - u) * u * g.cpy });
-    const evalN = (u) => { const dx = 2 * (1 - u) * (g.cpx - g.p0x) + 2 * u * (g.p2x - g.cpx), dy = 2 * (1 - 2 * u) * g.cpy, L = Math.max(0.001, Math.hypot(dx, dy)); return { nx: -dy / L, ny: dx / L }; };
+    const evalN = (u) => { const p = evalArrowSplineAt(g, u), L = Math.max(0.001, Math.hypot(p.dx, p.dy)); return { x: p.x, y: p.y, nx: -p.dy / L, ny: p.dx / L }; };
     const top = [], bot = [];
-    for (let i = 0; i <= steps; i++) { const u = (i / steps) * sEnd, p = evalPt(u), n = evalN(u); top.push([p.x + n.nx * shaftH, p.y + n.ny * shaftH]); bot.push([p.x - n.nx * shaftH, p.y - n.ny * shaftH]); }
-    const pE = evalPt(sEnd), nE = evalN(sEnd);
+    for (let i = 0; i <= steps; i++) { const u = (i / steps) * sEnd, q = evalN(u); top.push([q.x + q.nx * shaftH, q.y + q.ny * shaftH]); bot.push([q.x - q.nx * shaftH, q.y - q.ny * shaftH]); }
+    const qE = evalN(sEnd);
     c.beginPath(); c.moveTo(top[0][0], top[0][1]);
     for (let i = 1; i < top.length; i++) c.lineTo(top[i][0], top[i][1]);
-    c.lineTo(pE.x + nE.nx * headH, pE.y + nE.ny * headH); c.lineTo(g.p2x, g.p2y); c.lineTo(pE.x - nE.nx * headH, pE.y - nE.ny * headH);
+    c.lineTo(qE.x + qE.nx * headH, qE.y + qE.ny * headH); c.lineTo(g.p2x, g.p2y); c.lineTo(qE.x - qE.nx * headH, qE.y - qE.ny * headH);
     for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
     c.closePath();
   }
@@ -101,6 +119,7 @@ window.OverlayEditor = (function () {
 
   function pushUndo() { undoStack.push(snapshotState()); if (undoStack.length > 25) undoStack.shift(); redoStack = []; }
   function isLightColor(hex) { const m = String(hex || '').replace('#', ''); if (m.length !== 6) return false; return (parseInt(m.slice(0, 2), 16) * 0.299 + parseInt(m.slice(2, 4), 16) * 0.587 + parseInt(m.slice(4, 6), 16) * 0.114) > 168; }
+  function hexToRgbSimple(hex) { const m = String(hex || '').replace('#', '').trim(); if (m.length === 3) return [parseInt(m[0] + m[0], 16), parseInt(m[1] + m[1], 16), parseInt(m[2] + m[2], 16)]; if (m.length !== 6) return null; return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)]; }
 
   function drawRoundRectPath(c, x, y, w, h, r) {
     const rr = Math.max(0, Math.min(r, Math.abs(w) * 0.5, Math.abs(h) * 0.5));
@@ -141,9 +160,9 @@ window.OverlayEditor = (function () {
   function normalizeRuns(runs, fallbackText, fb) {
     const f = fb || {};
     if (Array.isArray(runs) && runs.length) {
-      return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : true), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10 }));
+      return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10 }));
     }
-    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : true, sizeRatio: f.fontRatio || 0.10 }];
+    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10 }];
   }
 
   function splitRunsToLines(runs) {
@@ -155,8 +174,9 @@ window.OverlayEditor = (function () {
     return lines;
   }
 
-  function measureRichLines(c, runs, refMin, scaleMult) {
-    const mult = scaleMult || 1, rawLines = splitRunsToLines(runs), measured = [];
+  function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult) {
+    const mult = scaleMult || 1, lh = Math.max(0.85, Math.min(2.5, Number(lineHeightMult) || 1.3));
+    const rawLines = splitRunsToLines(runs), measured = [];
     let maxW = 0, totalH = 0, maxFontPx = 6;
     for (let li = 0; li < rawLines.length; li++) {
       const segs = rawLines[li], outSegs = [];
@@ -168,13 +188,13 @@ window.OverlayEditor = (function () {
         const w = c.measureText(s.text).width; c.restore();
         outSegs.push(Object.assign({}, s, { fpx, w })); lineW += w;
       }
-      const lineH = lineMaxF * 1.28; if (lineW > maxW) maxW = lineW; totalH += lineH;
+      const lineH = lineMaxF * lh; if (lineW > maxW) maxW = lineW; totalH += lineH;
       measured.push({ segs: outSegs, lineW, lineH, lineMaxF });
     }
     return { lines: measured, maxW, totalH, maxFontPx };
   }
 
-  function drawRichLines(c, m, bgStyle, fallbackColor, align, shadowOn) {
+  function drawRichLines(c, m, bgStyle, fallbackColor, align, shadowOn, customBgColor, customBgAlpha) {
     let curY = -m.totalH * 0.5;
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (let li = 0; li < m.lines.length; li++) {
@@ -188,7 +208,11 @@ window.OverlayEditor = (function () {
           c.shadowBlur = Math.max(2, seg.fpx * (shadowOn ? 0.18 : 0.11));
           c.shadowOffsetY = Math.max(1, seg.fpx * (shadowOn ? 0.08 : 0.04));
         }
-        if (bgStyle === 'stroke') { c.strokeStyle = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)'; c.lineWidth = Math.max(1.4, seg.fpx * 0.14); c.strokeText(seg.text, curX, ly); }
+        if (bgStyle === 'stroke') {
+          let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
+          if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${customBgAlpha != null ? customBgAlpha : 0.9})`; }
+          c.strokeStyle = stCol; c.lineWidth = Math.max(1.4, seg.fpx * 0.14); c.strokeText(seg.text, curX, ly);
+        }
         c.fillStyle = col; c.fillText(seg.text, curX, ly); c.restore();
         curX += seg.w;
       }
@@ -199,7 +223,7 @@ window.OverlayEditor = (function () {
   function measureItemBoxPx(c, it, refW, refH) {
     const refMin = Math.min(refW, refH);
     if (it.kind === 'text') {
-      const m = measureRichLines(c, normalizeRuns(it.runs, it.text || '텍스트', it), refMin, 1);
+      const m = measureRichLines(c, normalizeRuns(it.runs, it.text || '텍스트', it), refMin, 1, it.lineHeight || 1.3);
       const padX = (it.bgStyle === 'pill') ? m.maxFontPx * 1.18 : ((it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg') ? m.maxFontPx * 0.96 : m.maxFontPx * 0.84);
       const padY = (it.bgStyle === 'pill' || it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg') ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56;
       return { w: Math.max(24, m.maxW + padX), h: Math.max(16, m.totalH + padY), rich: m };
@@ -347,18 +371,20 @@ window.OverlayEditor = (function () {
     const box = measureItemBoxPx(c, it, refW, refH), refMin = Math.min(refW, refH), rotRad = ((it.rot || 0) * Math.PI) / 180;
     const isEditingThis = skipTextIfEditing && editingId === it.id;
     c.save();
-    c.globalAlpha = Math.max(0.15, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100));
+    c.globalAlpha = Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100));
     c.translate(cx, cy);
     if (rotRad) c.rotate(rotRad);
 
     if (it.kind === 'text') {
       if (!isEditingThis) {
         const col = it.color || '#ffffff', light = isLightColor(col), bgs = it.bgStyle || 'stroke';
-        const bgFill = light ? 'rgba(15,23,42,0.78)' : 'rgba(255,255,255,0.88)';
+        const bgAlpha = Math.max(0, Math.min(1, (it.bgOpacity != null ? Number(it.bgOpacity) : 85) / 100));
+        let bgFill = light ? `rgba(15,23,42,${bgAlpha})` : `rgba(255,255,255,${bgAlpha})`;
+        if (it.bgColor) { const rgb = hexToRgbSimple(it.bgColor); if (rgb) bgFill = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha})`; }
         if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
         else if (bgs === 'roundBg') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, Math.min(12, box.h * 0.24)); c.fillStyle = bgFill; c.fill(); }
         else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
-        drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow);
+        drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha);
       }
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
@@ -382,6 +408,7 @@ window.OverlayEditor = (function () {
       const hw = box.w * 0.5, hh = box.h * 0.5, lw = Math.max(1.5, (it.strokeWidth || 3) * (refMin / 320)), col = it.color || '#ef4444';
       c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
       const sh = it.shape || 'rect', hasMask = isClosedShape(it) && (it.maskAmt || 0) > 0 && srcImgCanvas;
+      const fillImg = (isClosedShape(it) && it.fillImgUrl) ? stickerImgCache.get(it.fillImgUrl) : null;
       let textBox = { cx: 0, cy: 0, bw: box.w, bh: box.h };
 
       if (drawSpecialVectorShape(c, sh, box, col, lw)) {
@@ -390,22 +417,51 @@ window.OverlayEditor = (function () {
       } else if (sh === 'line') { c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke(); }
       else if (sh === 'arrow' || sh === 'curveArrow') {
         const g = getArrowCurveGeom(it, box), head = Math.max(lw * 3.4, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52));
-        const angEnd = (Math.abs(g.p2x - g.cpx) < 0.01 && Math.abs(g.p2y - g.cpy) < 0.01) ? 0 : Math.atan2(g.p2y - g.cpy, g.p2x - g.cpx);
-        c.beginPath(); c.moveTo(g.p0x, g.p0y); c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62); c.stroke();
+        const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
+        const trimE = Math.min(head * 0.62, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.45);
+        c.beginPath();
+        if (Math.abs(g.my) < 1.5) { c.moveTo(g.p0x, 0); c.lineTo(g.p2x - trimE, 0); }
+        else { c.moveTo(g.p0x, g.p0y); c.quadraticCurveTo(g.c1x, g.c1y, g.mx, g.my); c.quadraticCurveTo(g.c2x, g.c2y, g.p2x - Math.cos(angEnd) * trimE, g.p2y - Math.sin(angEnd) * trimE); }
+        c.stroke();
         drawArrowHead(c, g.p2x, g.p2y, angEnd, head);
       } else if (sh === 'dblArrow') {
         const g = getArrowCurveGeom(it, box), head = Math.max(lw * 3.2, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5));
-        const angEnd = (Math.abs(g.p2x - g.cpx) < 0.01 && Math.abs(g.p2y - g.cpy) < 0.01) ? 0 : Math.atan2(g.p2y - g.cpy, g.p2x - g.cpx);
-        const angStart = (Math.abs(g.p0x - g.cpx) < 0.01 && Math.abs(g.p0y - g.cpy) < 0.01) ? Math.PI : Math.atan2(g.p0y - g.cpy, g.p0x - g.cpx);
-        c.beginPath(); c.moveTo(g.p0x - Math.cos(angStart) * head * 0.62, g.p0y - Math.sin(angStart) * head * 0.62); c.quadraticCurveTo(g.cpx, g.cpy, g.p2x - Math.cos(angEnd) * head * 0.62, g.p2y - Math.sin(angEnd) * head * 0.62); c.stroke();
+        const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
+        const angStart = (Math.abs(g.p0x - g.c1x) < 0.01 && Math.abs(g.p0y - g.c1y) < 0.01) ? Math.PI : Math.atan2(g.p0y - g.c1y, g.p0x - g.c1x);
+        const trimS = Math.min(head * 0.62, Math.hypot(g.mx - g.p0x, g.my - g.p0y) * 0.45);
+        const trimE = Math.min(head * 0.62, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.45);
+        c.beginPath();
+        if (Math.abs(g.my) < 1.5) { c.moveTo(g.p0x + trimS, 0); c.lineTo(g.p2x - trimE, 0); }
+        else { c.moveTo(g.p0x - Math.cos(angStart) * trimS, g.p0y - Math.sin(angStart) * trimS); c.quadraticCurveTo(g.c1x, g.c1y, g.mx, g.my); c.quadraticCurveTo(g.c2x, g.c2y, g.p2x - Math.cos(angEnd) * trimE, g.p2y - Math.sin(angEnd) * trimE); }
+        c.stroke();
         drawArrowHead(c, g.p2x, g.p2y, angEnd, head); drawArrowHead(c, g.p0x, g.p0y, angStart, head);
       } else if (sh === 'blockArrow' && Math.abs(getArrowCurveGeom(it, box).my) >= 1.5) {
-        const g = getArrowCurveGeom(it, box); buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke();
+        const g = getArrowCurveGeom(it, box);
+        if (fillImg && fillImg.naturalWidth > 0) {
+          c.save(); buildBentBlockArrowPath(c, box, g); c.clip();
+          const sr = fillImg.naturalWidth / fillImg.naturalHeight, dr = box.w / box.h;
+          let sx = 0, sy = 0, sw = fillImg.naturalWidth, sh2 = fillImg.naturalHeight;
+          if (sr > dr) { sw = sh2 * dr; sx = (fillImg.naturalWidth - sw) * 0.5; } else { sh2 = sw / dr; sy = (fillImg.naturalHeight - sh2) * 0.5; }
+          c.drawImage(fillImg, sx, sy, sw, sh2, -hw, -hh, box.w, box.h); c.restore();
+          buildBentBlockArrowPath(c, box, g); c.stroke();
+        } else { buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke(); }
         textBox = { cx: g.mx, cy: g.my, bw: box.w * 0.58, bh: box.h * 0.48 };
       } else {
         if (hasMask) {
           c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore();
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
+        } else if (fillImg && fillImg.naturalWidth > 0) {
+          /* 0-3) 닫힌 도형 내부에 불러온 사진 클리핑 채우기 */
+          c.save();
+          textBox = buildClosedShapePath(c, sh, box, it.tailDir);
+          c.clip();
+          const sr = fillImg.naturalWidth / fillImg.naturalHeight, dr = box.w / box.h;
+          let sx = 0, sy = 0, sw = fillImg.naturalWidth, sh2 = fillImg.naturalHeight;
+          if (sr > dr) { sw = sh2 * dr; sx = (fillImg.naturalWidth - sw) * 0.5; } else { sh2 = sw / dr; sy = (fillImg.naturalHeight - sh2) * 0.5; }
+          c.drawImage(fillImg, sx, sy, sw, sh2, -hw, -hh, box.w, box.h);
+          c.restore();
+          buildClosedShapePath(c, sh, box, it.tailDir);
+          c.stroke();
         } else {
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
           if (sh === 'patchRect' || sh === 'patchHeart' || sh === 'labelTag') {
@@ -422,10 +478,10 @@ window.OverlayEditor = (function () {
       }
 
       if (!isEditingThis && isTextableShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
-        const isFilledLook = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh);
+        const isFilledLook = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh) || !!(fillImg && fillImg.naturalWidth > 0);
         const defCol = it.textColor || (isFilledLook ? (isLightColor(col) ? '#111827' : '#ffffff') : col);
-        const inRuns = normalizeRuns(it.innerRuns, it.innerText || '', { fontFamily: it.textFontFamily || "'Noto Sans KR', sans-serif", color: defCol, bold: it.textBold !== undefined ? !!it.textBold : true, fontRatio: it.textSizeRatio || 0.08 });
-        const m = measureRichLines(c, inRuns, refMin, 1);
+        const inRuns = normalizeRuns(it.innerRuns, it.innerText || '', { fontFamily: it.textFontFamily || "'Noto Sans KR', sans-serif", color: defCol, bold: it.textBold !== undefined ? !!it.textBold : false, fontRatio: it.textSizeRatio || 0.08 });
+        const m = measureRichLines(c, inRuns, refMin, 1, it.lineHeight || 1.3);
         const fitSc = Math.min(1, (textBox.bw * 0.78) / Math.max(1, m.maxW), (textBox.bh * 0.76) / Math.max(1, m.totalH));
         c.save(); c.translate(textBox.cx, textBox.cy); if (fitSc < 1) c.scale(fitSc, fitSc);
         drawRichLines(c, m, it.textBgStyle || 'none', defCol, 'center', false); c.restore();
@@ -434,7 +490,6 @@ window.OverlayEditor = (function () {
     c.restore();
     return box;
   }
-
   function requestDraw() { dirty = true; if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; if (dirty && ready) { dirty = false; draw(); } }); }
   function fitStageToImage() {
     if (!stageEl) return;
@@ -468,7 +523,7 @@ window.OverlayEditor = (function () {
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), hw = box.w * 0.5 + 6, hh = box.h * 0.5 + 6, rotRad = ((it.rot || 0) * Math.PI) / 180;
     ctx.save(); ctx.translate(cx, cy); if (rotRad) ctx.rotate(rotRad);
     ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 3]); ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
-    ctx.strokeStyle = it.isAutoNum ? '#f59e0b' : '#0ea5e9'; ctx.lineWidth = 1.4; ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.setLineDash([]);
+    ctx.strokeStyle = it.isAutoNum ? '#f59e0b' : (it.isDateStamp ? '#ff7b24' : '#0ea5e9'); ctx.lineWidth = 1.4; ctx.strokeRect(-hw, -hh, hw * 2, hh * 2); ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, -hh - ROT_OFFSET); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, HANDLE_R - 1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -hh - ROT_OFFSET, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
@@ -481,6 +536,15 @@ window.OverlayEditor = (function () {
       ctx.save(); ctx.translate(-hw, hh); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore();
+    }
+    /* 0-3) 닫힌 도형 하단 중앙: 내사진 채우기 아이콘 */
+    if (isClosedShape(it)) {
+      ctx.beginPath(); ctx.arc(0, hh, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.save(); ctx.translate(0, hh);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.strokeRect(-4.6, -3.6, 9.2, 7.2);
+      ctx.beginPath(); ctx.arc(-1.8, -1.2, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-4, 2.8); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.6); ctx.lineTo(2.8, -0.4); ctx.lineTo(4.2, 2.8); ctx.stroke();
+      ctx.restore();
     }
     ctx.beginPath(); ctx.arc(hw, hh, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(hw - 3.5, hh - 3.5); ctx.lineTo(hw + 3.5, hh + 3.5); ctx.moveTo(hw + 0.5, hh + 3.5); ctx.lineTo(hw + 3.5, hh + 3.5); ctx.lineTo(hw + 3.5, hh + 0.5); ctx.stroke();
@@ -529,6 +593,7 @@ window.OverlayEditor = (function () {
       const srcDraw = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       const hasPost = !compareOrig && window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(filterCfg);
       const needOffscreen = hasPost || (!compareOrig && frameBorder.style === 'pattern' && frameBorder.patKind === 'stamp');
+      const bdNoStamp = Object.assign({}, frameBorder, { stampPos: 'none' });
 
       if (needOffscreen) {
         const pw = Math.max(16, Math.round(imgRect.w * dpr)), ph = Math.max(16, Math.round(imgRect.h * dpr));
@@ -536,13 +601,13 @@ window.OverlayEditor = (function () {
         if (postScratch.width !== pw || postScratch.height !== ph) { postScratch.width = pw; postScratch.height = ph; }
         const pctx = postScratch.getContext('2d');
         pctx.clearRect(0, 0, pw, ph); pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = 'high';
-        if (window.ProEffects && window.ProEffects.renderPhotoWithBorder) window.ProEffects.renderPhotoWithBorder(pctx, srcDraw, frameBorder, 0, 0, pw, ph, { isPng: false, blinkPhase });
+        if (window.ProEffects && window.ProEffects.renderPhotoWithBorder) window.ProEffects.renderPhotoWithBorder(pctx, srcDraw, bdNoStamp, 0, 0, pw, ph, { isPng: false, blinkPhase });
         else pctx.drawImage(srcDraw, 0, 0, pw, ph);
         for (let i = 0; i < items.length; i++) renderItemToCtx(pctx, items[i], 0, 0, pw, ph, true, srcDraw);
         if (hasPost) window.ProEffects.applyPostDecor(postScratch, filterCfg, false);
         ctx.drawImage(postScratch, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
       } else if (!compareOrig && window.ProEffects && window.ProEffects.renderPhotoWithBorder) {
-        window.ProEffects.renderPhotoWithBorder(ctx, srcDraw, frameBorder, imgRect.x, imgRect.y, imgRect.w, imgRect.h, { isPng: false, blinkPhase });
+        window.ProEffects.renderPhotoWithBorder(ctx, srcDraw, bdNoStamp, imgRect.x, imgRect.y, imgRect.w, imgRect.h, { isPng: false, blinkPhase });
         for (let i = 0; i < items.length; i++) renderItemToCtx(ctx, items[i], imgRect.x, imgRect.y, imgRect.w, imgRect.h, true, srcDraw);
       } else {
         ctx.drawImage(srcDraw, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
@@ -580,6 +645,7 @@ window.OverlayEditor = (function () {
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), hw = box.w * 0.5 + 6, hh = box.h * 0.5 + 6, { lx, ly } = toItemLocal(pt, it);
     if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); if (Math.hypot(lx - g.mx, ly - g.my) <= HANDLE_HIT) return 'bend'; }
     if ((it.kind === 'text' || isTextableShape(it)) && Math.hypot(lx + hw, ly + hh) <= HANDLE_HIT) return 'editText';
+    if (isClosedShape(it) && Math.hypot(lx, ly - hh) <= HANDLE_HIT) return 'fillPhoto';
     if (isAsymShape(it) && Math.hypot(lx + hw, ly - hh) <= HANDLE_HIT) return 'flipDir';
     if (Math.hypot(lx - hw, ly + hh) <= HANDLE_HIT) return 'delete';
     if (Math.hypot(lx - hw, ly - hh) <= HANDLE_HIT) return 'resize';
@@ -592,7 +658,7 @@ window.OverlayEditor = (function () {
       if (Math.abs(lx) <= box.w * 0.5 + 10 && Math.abs(ly) <= box.h * 0.5 + 10) return it;
       if (isBendableArrow(it)) {
         const g = getArrowCurveGeom(it, box);
-        for (let k = 0; k <= 8; k++) { const u = k / 8, px = (1 - u) * (1 - u) * g.p0x + 2 * (1 - u) * u * g.cpx + u * u * g.p2x, py = 2 * (1 - u) * u * g.cpy; if (Math.hypot(lx - px, ly - py) <= 16) return it; }
+        for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16) return it; }
       }
     }
     return null;
@@ -607,6 +673,7 @@ window.OverlayEditor = (function () {
   const notifyChange = (emit) => { if (onChangeCb) onChangeCb(cloneItems(items), cloneBorder(frameBorder), cloneFilter(filterCfg), !!emit); };
   const notifySelect = () => { const s = items.find((x) => x.id === selectedId) || null; if (onSelectCb) onSelectCb(s ? cloneItems([s])[0] : null); };
   function blockPinchCollision(e) { if (e.type === 'gesturestart' || e.type === 'gesturechange' || (e.touches && e.touches.length >= 2)) e.preventDefault(); }
+  function syncAutoNumTpl(it) { if (it && it.isAutoNum) lastAutoNumTpl = cloneItems([it])[0]; }
 
   function flipSelectedAsym() {
     const it = items.find((x) => x.id === selectedId); if (!it || !isAsymShape(it)) return false;
@@ -644,6 +711,7 @@ window.OverlayEditor = (function () {
     if (curSel) {
       const h = hitTestHandles(pt, curSel);
       if (h === 'editText') { if (onInlineEditCb) onInlineEditCb(cloneItems([curSel])[0], getItemScreenBox(curSel.id)); return; }
+      if (h === 'fillPhoto') { if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
       if (h === 'flipDir') { flipSelectedAsym(); return; }
       if (h === 'delete') { deleteSelected(); return; }
       if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startDist: Math.max(12, Math.hypot(pt.x - cx, pt.y - cy)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
@@ -692,21 +760,23 @@ window.OverlayEditor = (function () {
       it.rot = Math.round(deg * 10) / 10; requestDraw();
     } else if (drag.kind === 'bend') {
       drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(pt, it), hw = box.w * 0.5;
-      const clX = Math.max(-hw * 0.82, Math.min(hw * 0.82, loc.lx)); let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
+      const clX = Math.max(-hw * 0.84, Math.min(hw * 0.84, loc.lx)); let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
       if (Math.abs(clY) <= 5) clY = 0; it.bendX = Math.round((clX / Math.max(1, box.w)) * 1000) / 1000; it.bendY = Math.round((clY / Math.max(1, box.w)) * 1000) / 1000; requestDraw();
     }
   }
 
   function onPointerUp(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const didMove = drag.moved; drag = null; snapLines = []; lastSnapKey = '';
+    const didMove = drag.moved, dragId = drag.id; drag = null; snapLines = []; lastSnapKey = '';
     if (!didMove && undoStack.length) undoStack.pop();
+    if (didMove && dragId) { const movedIt = items.find((x) => x.id === dragId); if (movedIt) syncAutoNumTpl(movedIt); }
     requestDraw(); if (didMove) notifyChange(true);
   }
 
   function init(stageNode, opts) {
     destroy(); if (!stageNode) return; stageEl = stageNode;
-    onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect; onInlineEditCb = opts && opts.onInlineEdit;
+    onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect;
+    onInlineEditCb = opts && opts.onInlineEdit; onShapePhotoCb = opts && opts.onShapePhoto;
     canvas = document.createElement('canvas'); canvas.className = 'ov-canvas'; ctx = canvas.getContext('2d');
     stageEl.insertBefore(canvas, stageEl.firstChild);
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false }); canvas.addEventListener('pointermove', onPointerMove, { passive: false });
@@ -730,7 +800,11 @@ window.OverlayEditor = (function () {
   function loadState(list, border, filter) {
     items = cloneItems(list); frameBorder = cloneBorder(border); filterCfg = cloneFilter(filter);
     compareOrig = false; selectedId = null; editingId = null; undoStack = []; redoStack = [];
-    items.forEach((it) => { if (it.kind === 'stickerImg' && it.imgUrl && !stickerImgCache.has(it.imgUrl)) loadStickerImage(it.imgUrl); });
+    items.forEach((it) => {
+      if (it.kind === 'stickerImg' && it.imgUrl && !stickerImgCache.has(it.imgUrl)) loadStickerImage(it.imgUrl);
+      if (it.kind === 'shape' && it.fillImgUrl && !stickerImgCache.has(it.fillImgUrl)) loadStickerImage(it.fillImgUrl);
+      if (it.isAutoNum) syncAutoNumTpl(it);
+    });
     if (filterCfg.fx && filterCfg.fx.doubleExpUrl) setDoubleExpUrl(filterCfg.fx.doubleExpUrl);
     rebuildFilteredCache(); syncBlinkTimer(); notifySelect(); requestDraw();
   }
@@ -747,10 +821,19 @@ window.OverlayEditor = (function () {
       id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5,
       w: isLine ? 0.44 : (isSq ? 0.18 : 0.34), h: isLine ? 0.12 : (isSq ? 0.18 : 0.26), rot: 0,
       tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0,
+      fillImgUrl: '',
       color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100,
-      innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : true, textBgStyle: 'none', textSizeRatio: 0.08
+      innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3
     };
     items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
+  }
+
+  function setShapePhoto(id, url) {
+    const it = items.find((x) => x.id === (id || selectedId)); if (!it || !url) return false;
+    compareOrig = false; pushUndo();
+    it.fillImgUrl = url;
+    loadStickerImage(url);
+    notifySelect(); notifyChange(true); requestDraw(); return true;
   }
 
   function addEmoji(emoji, style) {
@@ -774,25 +857,28 @@ window.OverlayEditor = (function () {
     if (!baseCanvas) return null; compareOrig = false;
     const fam = (style && style.fontFamily) || "'Noto Sans KR', sans-serif";
     const baseRatio = Math.max(0.025, Math.min(0.25, (Number(style && style.fontSize) || 20) / 200));
-    const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : true, sizeRatio: baseRatio }];
+    const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : false, sizeRatio: baseRatio }];
     const plain = runs.map((r) => r.text).join(''); if (!plain.trim()) return null;
     pushUndo();
     const item = {
       id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs,
       x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5,
-      fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : true,
-      bgStyle: (style && style.bgStyle) || 'stroke', align: (style && style.align) || 'center',
+      fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false,
+      bgStyle: (style && style.bgStyle) || 'stroke', bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85,
+      lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3,
+      align: (style && style.align) || 'center',
       shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff',
       rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100,
-      isAutoNum: !!(style && style.isAutoNum)
+      isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp)
     };
-    items.push(item); selectedId = item.id; preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
+    items.push(item); selectedId = item.id;
+    if (item.isAutoNum) syncAutoNumTpl(item);
+    preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
   }
 
-  /* v2.5.0: 자동 번호 개체 조회 / 생성·업데이트 */
   function getAutoNumItem() {
     const it = items.find((x) => x.kind === 'text' && x.isAutoNum);
-    return it ? cloneItems([it])[0] : null;
+    return it ? cloneItems([it])[0] : (lastAutoNumTpl ? cloneItems([lastAutoNumTpl])[0] : null);
   }
   function upsertAutoNum(text, style) {
     const existing = items.find((x) => x.kind === 'text' && x.isAutoNum);
@@ -800,9 +886,42 @@ window.OverlayEditor = (function () {
       compareOrig = false; pushUndo();
       existing.text = String(text);
       existing.runs = [{ text: String(text), fontFamily: existing.fontFamily || "'Noto Sans KR', sans-serif", color: existing.color || '#ffffff', bold: !!existing.bold, sizeRatio: existing.fontRatio || 0.12 }];
+      selectedId = existing.id; syncAutoNumTpl(existing); notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0];
+    }
+    if (lastAutoNumTpl) {
+      const t = lastAutoNumTpl;
+      return addText(String(text), {
+        x: t.x, y: t.y, rot: t.rot || 0, fontSize: Math.max(5, Math.min(50, Math.round((t.fontRatio || 0.12) * 200))),
+        fontFamily: t.fontFamily, color: t.color, bold: !!t.bold, bgStyle: t.bgStyle, bgColor: t.bgColor || '', bgOpacity: t.bgOpacity != null ? t.bgOpacity : 85,
+        shadow: !!t.shadow, opacity: t.opacity != null ? t.opacity : 100, lineHeight: t.lineHeight || 1.3, isAutoNum: true
+      });
+    }
+    return addText(String(text), Object.assign({ x: 0.14, y: 0.12, fontSize: 24, bgStyle: 'pill', bold: false, isAutoNum: true }, style || {}));
+  }
+
+  /* 1-6) 날짜 스탬프 이미지 위 직접 편집 개체 */
+  function hasDateStamp() { return items.some((x) => x.kind === 'text' && x.isDateStamp); }
+  function upsertDateStamp(pos, color) {
+    const map = { br: { x: 0.80, y: 0.90, align: 'right' }, bl: { x: 0.20, y: 0.90, align: 'left' }, tr: { x: 0.80, y: 0.10, align: 'right' }, tl: { x: 0.20, y: 0.10, align: 'left' } };
+    const p = map[pos] || map.br, col = color || '#ff7b24';
+    const existing = items.find((x) => x.kind === 'text' && x.isDateStamp);
+    if (existing) {
+      compareOrig = false; pushUndo();
+      existing.x = p.x; existing.y = p.y; existing.align = p.align;
       selectedId = existing.id; notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0];
     }
-    return addText(String(text), Object.assign({ x: 0.14, y: 0.12, fontSize: 24, bgStyle: 'pill', bold: true, isAutoNum: true }, style || {}));
+    const txt = (window.ProEffects && window.ProEffects.formatTodayStamp) ? window.ProEffects.formatTodayStamp() : "'26 12 14";
+    return addText(txt, { x: p.x, y: p.y, align: p.align, fontFamily: "'JetBrains Mono', monospace", fontSize: 16, bold: true, bgStyle: 'none', shadow: true, color: col, opacity: 100, isDateStamp: true });
+  }
+  function removeDateStamp() {
+    const before = items.length;
+    items = items.filter((x) => !x.isDateStamp);
+    if (items.length !== before) { if (!items.some((x) => x.id === selectedId)) selectedId = null; notifySelect(); notifyChange(true); requestDraw(); }
+  }
+  function updateDateStampColor(col) {
+    const existing = items.find((x) => x.kind === 'text' && x.isDateStamp);
+    if (!existing) return;
+    updateItem(existing.id, { color: col }, true);
   }
 
   function updateItem(id, patch, recordUndo) {
@@ -814,13 +933,14 @@ window.OverlayEditor = (function () {
     }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) {
       if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; });
       if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; });
       if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; });
     }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
+    syncAutoNumTpl(it);
     requestDraw(); notifyChange(true); return true;
   }
 
@@ -829,13 +949,13 @@ window.OverlayEditor = (function () {
     if (it.kind === 'text') { const nextR = Math.max(0.025, Math.min(0.25, (it.fontRatio || 0.10) * mult)), realM = nextR / Math.max(0.01, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * realM)); }); }
     else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, (it.sizeRatio || 0.22) * mult)); }
     else { it.w = Math.max(0.08, Math.min(0.95, (it.w || 0.3) * mult)); it.h = Math.max(0.08, Math.min(0.95, (it.h || 0.24) * mult)); it.textSizeRatio = Math.max(0.025, Math.min(0.25, (it.textSizeRatio || 0.08) * mult)); if (Array.isArray(it.innerRuns)) it.innerRuns.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || 0.08) * mult)); }); }
-    requestDraw(); notifyChange(true); return getItemScreenBox(it.id);
+    syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id);
   }
 
   function duplicateSelected() {
     const it = items.find((x) => x.id === selectedId); if (!it) return null;
     compareOrig = false; pushUndo();
-    const copy = cloneItems([it])[0]; copy.id = 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000); copy.isAutoNum = false;
+    const copy = cloneItems([it])[0]; copy.id = 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000); copy.isAutoNum = false; copy.isDateStamp = false;
     copy.x = Math.min(0.9, (copy.x || 0.5) + 0.05); copy.y = Math.min(0.9, (copy.y || 0.5) + 0.05);
     items.push(copy); selectedId = copy.id; notifySelect(); notifyChange(true); requestDraw(); return copy;
   }
@@ -882,7 +1002,7 @@ window.OverlayEditor = (function () {
 
   function compositeToCanvas(targetCanvas, overlayList, borderOpt, filterOpt, isPng) {
     if (!targetCanvas) return targetCanvas;
-    const fOpt = cloneFilter(filterOpt), bOpt = cloneBorder(borderOpt);
+    const fOpt = cloneFilter(filterOpt), bOpt = Object.assign(cloneBorder(borderOpt), { stampPos: 'none' });
     const hasGeo = window.ProEffects && window.ProEffects.hasGeoActive(fOpt.geo);
     const hasFlt = hasAnyFilterOrGeo(fOpt);
     const hasItems = Array.isArray(overlayList) && overlayList.length > 0;
@@ -955,9 +1075,10 @@ window.OverlayEditor = (function () {
     getItems: () => cloneItems(items), getBorder: () => cloneBorder(frameBorder), setBorder,
     getFilter: () => cloneFilter(filterCfg), setFilter, setCompareOrig, getCompareOrig: () => compareOrig,
     getSelected: () => { const s = items.find((x) => x.id === selectedId); return s ? cloneItems([s])[0] : null; },
-    getAutoNumItem, upsertAutoNum, getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
+    getAutoNumItem, upsertAutoNum, hasDateStamp, upsertDateStamp, removeDateStamp, updateDateStampColor,
+    getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
     isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
-    addShape, addEmoji, addPhotoSticker, addText,
+    addShape, setShapePhoto, addEmoji, addPhotoSticker, addText,
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas
   };
