@@ -713,8 +713,11 @@ body[data-skin-dark="1"] .ps-bg-upload-btn { color: #0f172a; }
 /* 1-1. 04 2·3단 서브기능 테마 연동 계층 커넥터 */
 .ps-linked-group { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 .ps-linked-group .ps-sub-tabs { padding: 3px; border-radius: 9px; background: var(--pb-card, rgba(255,255,255,.72)); border: 1px solid var(--tool-bd, var(--pb-bd)); }
-.ps-linked-group .ps-sub-tab { position: relative; border: 0; background: transparent; border-radius: 6px; }
-.ps-linked-group .ps-sub-tab.active { box-shadow: 0 1px 4px rgba(15,23,42,.16); }
+.ps-linked-group .ps-sub-tab { position: relative; border: 0; background: transparent; color: var(--pb-sub, #475569); border-radius: 6px; }
+.ps-linked-group .ps-sub-tab.active { background: var(--tool-acc, var(--pb-acc, #0f766e)) !important; color: #ffffff !important; box-shadow: 0 1px 4px rgba(15,23,42,.18); }
+body[data-skin-dark="1"] .ps-linked-group .ps-sub-tab.active { color: #0f172a !important; }
+.ps-linked-group .ps-chip.active, .ps-linked-group .ps-chip.pri { background: var(--tool-acc, var(--pb-acc, #0f766e)); border-color: var(--tool-acc, var(--pb-acc, #0f766e)); color: #ffffff; }
+body[data-skin-dark="1"] .ps-linked-group .ps-chip.active, body[data-skin-dark="1"] .ps-linked-group .ps-chip.pri { color: #0f172a; }
 .ps-linked-group .ps-sub-box { margin-left: 4px; padding: 6px 6px 6px 9px; border-top: 0; border-radius: 0 8px 8px 0; border-left: 2.5px solid var(--tool-acc, var(--pb-acc)); background: var(--pb-card, rgba(255,255,255,.62)); }
 .ps-linked-group .ps-sec-card { border-left: 3px solid var(--tool-acc, var(--pb-acc)); box-shadow: 0 1px 4px rgba(15,23,42,.05); }
 .ps-linked-group .ov-panel, .ps-linked-group .ov-common-bar { margin-left: 3px; padding: 7px 6px 4px 8px; border-left: 2px dotted var(--tool-bd, var(--pb-bd)); }
@@ -723,14 +726,6 @@ body[data-skin-dark="1"] .ps-bg-upload-btn { color: #0f172a; }
 .ps-bg-top-row { display: grid; grid-template-columns: 3fr 2fr; gap: 3px; width: 100%; }
 .ps-bg-clear-btn { width: 100%; height: 30px; padding: 0 4px; border-radius: 8px; border: 1.5px solid #fca5a5; background: #fef2f2; color: #dc2626; font-size: 11px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
 body[data-skin-dark="1"] .ps-bg-clear-btn { background: rgba(220,38,38,.18); border-color: rgba(248,113,113,.5); color: #fca5a5; }
-
-/* 1-7. 50종 템플릿 상단 5분류 + 하단 좌우 슬라이드 */
-.ps-tpl-strip { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding: 2px 1px 4px; max-width: 100%; }
-.ps-tpl-card { flex: 0 0 68px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px; border-radius: 8px; border: 1.5px solid var(--pb-bd, #cbd5e1); background: var(--pb-ctrl-bg, #fff); color: var(--pb-txt, #1e293b); cursor: pointer; }
-.ps-tpl-card.active { border-color: var(--tool-acc, #7c3aed); background: var(--tool-soft); box-shadow: 0 0 0 1px var(--tool-acc, #7c3aed); }
-.ps-tpl-pic { width: 60px; height: 46px; border-radius: 5px; overflow: hidden; background: #f8fafc; border: 1px solid rgba(15,23,42,.12); display: flex; align-items: center; justify-content: center; }
-.ps-tpl-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.ps-tpl-nm { font-size: 9.5px; font-weight: 800; max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 1-3. 도형 사진이동 버튼 잘림 방지 & 중앙 100% 눈금 슬라이더 */
 .ps-shape-photo-bar .ps-chip.slim { font-size: 9.6px; padding: 0 1px; letter-spacing: -0.65px; }

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.5.5';
+  window.__PICBOX_VER = '2.5.6';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1542,12 +1542,10 @@
             syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); updateCardSummaries();
             toast(removedBg ? '04 배경과 창을 깨끗하게 비웠습니다' : '04 편집창을 비웠습니다');
           };
-          const applyBackgroundSheet = ({ blob, w, h, name, isTemplate, overlays }) => {
+          const applyBackgroundSheet = ({ blob, w, h, name }) => {
             if (!isUnlocked() || !blob) return;
             const url = URL.createObjectURL(blob), fname = (name || '배경지') + '.jpg';
             const fObj = new File([blob], fname, { type: 'image/jpeg' });
-            const tplOvs = (isTemplate && Array.isArray(overlays)) ? overlays.map((x) => Object.assign({}, x)) : null;
-            if (tplOvs && window.ProStudio && window.ProStudio.ensureFontsReady) window.ProStudio.ensureFontsReady(tplOvs).catch(() => {});
             const curPh = getEditPhoto();
             if (curPh && curPh.isBgSheet) {
               saveCurrentCropData();
@@ -1557,20 +1555,19 @@
               curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url;
               curPh.width = w; curPh.height = h; curPh.origWidth = w; curPh.origHeight = h; curPh.origBytes = blob.size;
               curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
-              if (tplOvs) { curPh.overlays = tplOvs; curPh.frameBorder = { style: 'none', color: '#ffffff', width: 12 }; curPh.filterCfg = defFilter(); }
-              loadToEditors(state.editIdx, { only04: true }); toast(name + (tplOvs ? ' 템플릿 적용됨 · 글자/이모지를 눌러 바로 편집' : ' 배경으로 변경됨 (03 미지정 · 04 꾸밈 유지)')); return;
+              loadToEditors(state.editIdx, { only04: true }); toast(name + ' 배경으로 변경됨 (03 미지정 · 04 꾸밈 유지)'); return;
             }
             const initOpts = snapshotOpts();
             const ph = {
               id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
               safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: 'jpg', width: w, height: h, origWidth: w, origHeight: h,
               presetSpec: { mode: state.mode, presetId: 'portrait_orig', w, h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
-              cropData: null, snapMap: null, overlays: tplOvs || [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
+              cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
               _analyzing: false, checked: false, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
               edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
             };
             state.photos.push(ph); const idx = state.photos.length - 1;
-            renderSlots(); loadToEditors(idx, { only04: true }); toast(name + (tplOvs ? ' 템플릿 열림 · 글자와 이모지를 눌러 바로 꾸며보세요' : ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요'));
+            renderSlots(); loadToEditors(idx, { only04: true }); toast(name + ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요');
           };
           const syncLegacySubPanels = (tool) => {
             const stCat = window.ProStudio.getStickerCat ? window.ProStudio.getStickerCat() : 'shape';

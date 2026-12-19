@@ -322,7 +322,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl', tplCat: 'card', tplId: ''
+    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -723,31 +723,22 @@ window.ProStudio = (function () {
       bgCard.appendChild(r);
     }
     const preWrap = el('div', 'ps-bg-preset-wrap');
-    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 템플릿 (50종 · 좌우 슬라이드 · 즉시 편집)'));
-    const BT = window.BgTemplates;
-    if (BT && Array.isArray(BT.CATEGORIES)) {
-      const cTabs = el('div', 'ps-sub-tabs cols-5');
-      BT.CATEGORIES.forEach((cat) => {
-        const b = el('button', 'ps-sub-tab' + (subState.tplCat === cat.id ? ' active' : ''), cat.icon + cat.name); b.type = 'button';
-        b.addEventListener('click', () => { subState.tplCat = cat.id; renderActivePanel(); });
-        cTabs.appendChild(b);
-      });
-      preWrap.appendChild(cTabs);
-      const strip = el('div', 'ps-tpl-strip');
-      BT.listByCat(subState.tplCat).forEach((tpl) => {
-        const card = el('button', 'ps-tpl-card' + (subState.tplId === tpl.id ? ' active' : '')); card.type = 'button';
-        const pic = el('span', 'ps-tpl-pic'), im = document.createElement('img');
-        im.src = BT.getThumbUrl(tpl.id); im.alt = tpl.name; im.draggable = false;
-        pic.appendChild(im); card.append(pic, el('span', 'ps-tpl-nm', tpl.name));
-        card.addEventListener('click', () => {
-          subState.tplId = tpl.id;
-          BT.buildTemplatePayload(tpl.id).then((res) => { if (res && res.blob && hooks && hooks.applyBackgroundSheet) hooks.applyBackgroundSheet(res); renderActivePanel(); }).catch(() => toast('템플릿 생성 오류'));
-        });
-        strip.appendChild(card);
-      });
-      preWrap.appendChild(strip);
-    }
-    bgCard.appendChild(preWrap);
+    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 프리셋 (원터치 추가 · 모든 도구 편집 가능)'));
+    const preRow = el('div', 'ps-bg-preset-row');
+    [
+      { key: 'grid', cat: 'cover', name: '모눈노트' },
+      { key: 'sunset', cat: 'grad', name: '노을' },
+      { key: 'invite', cat: 'cover', name: '초대장' },
+      { key: 'magazine', cat: 'cover', name: '매거진' },
+      { key: 'hanji', cat: 'cover', name: '한지' }
+    ].forEach((pr) => {
+      const b = el('button', 'ps-bg-thumb-btn' + (subState.bgKey === pr.key ? ' active' : '')); b.type = 'button';
+      const sw = el('span', 'ps-bg-thumb-sw'); sw.dataset.pre = pr.key;
+      b.append(sw, el('span', 'ps-bg-thumb-nm', pr.name));
+      b.addEventListener('click', () => { subState.bgCat = pr.cat; subState.bgKey = pr.key; runBg({ cat: pr.cat, key: pr.key, label: pr.name }); renderActivePanel(); });
+      preRow.appendChild(b);
+    });
+    preWrap.appendChild(preRow); bgCard.appendChild(preWrap);
     wrap.appendChild(bgCard);
 
     const bdCard = el('div', 'ps-sec-card');
