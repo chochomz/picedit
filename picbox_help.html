@@ -4,94 +4,167 @@
   <meta charset='UTF-8' />
   <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover' />
   <meta http-equiv='Content-Security-Policy' content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>PicBox 사용설명서</title>
+  <title>PicBox 사용설명서 v2.5.4</title>
   <link rel='icon' type='image/png' href='./picbox_logo.png' />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     *::-webkit-scrollbar { display: none; }
     html { scroll-behavior: smooth; }
-    html, body { min-height: 100%; background: var(--pb-tex-bg, var(--pb-bg, #ecf4e8)); color: var(--pb-txt, #24351e); font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 13.5px; line-height: 1.56; -webkit-text-size-adjust: 100%; word-break: keep-all; overflow-wrap: break-word; }
+    html, body {
+      min-height: 100%;
+      background: var(--pb-tex-bg, var(--pb-bg, #ecf4e8));
+      color: var(--pb-txt, #24351e);
+      font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      font-size: 13.5px;
+      line-height: 1.62;
+      -webkit-text-size-adjust: 100%;
+      -webkit-font-smoothing: antialiased;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
 
     /* === 사진관 10종 테마 === */
-    body[data-skin='pastel']   { --pb-bg:#f4f7fb; --pb-surf:#ffffff; --pb-head:#e6f0ff; --pb-line:rgba(29,78,216,.14); --pb-acc:#1d4ed8; --pb-acc-soft:rgba(29,78,216,.10); --pb-txt:#111827; --pb-sub:#64748b; --pb-th-bg:#eff6ff; }
-    body[data-skin='darkroom'] { --pb-bg:#181716; --pb-surf:#22201f; --pb-head:#141312; --pb-line:rgba(255,255,255,.10); --pb-acc:#d95344; --pb-acc-soft:rgba(184,55,40,.22); --pb-txt:#ebe7e2; --pb-sub:#a09991; --pb-th-bg:#141312; }
-    body[data-skin='minimal']  { --pb-bg:#f4f4f2; --pb-surf:#ffffff; --pb-head:#ecece9; --pb-line:rgba(34,34,34,.11); --pb-acc:#222222; --pb-acc-soft:rgba(34,34,34,.08); --pb-txt:#1f1f1f; --pb-sub:#767672; --pb-th-bg:#f2f2ef; }
-    body[data-skin='vintage']  { --pb-bg:#ede3cf; --pb-surf:#f7f1e3; --pb-head:#e0d1b4; --pb-line:rgba(125,82,40,.18); --pb-acc:#7d5228; --pb-acc-soft:rgba(125,82,40,.13); --pb-txt:#3f2e1d; --pb-sub:#826d55; --pb-th-bg:#efe5d0; }
-    body[data-skin='family']   { --pb-bg:#fdf1e4; --pb-surf:#fffaf4; --pb-head:#f9dec2; --pb-line:rgba(212,118,53,.18); --pb-acc:#d47635; --pb-acc-soft:rgba(212,118,53,.14); --pb-txt:#47301e; --pb-sub:#8f725b; --pb-th-bg:#fbeee0; }
-    body[data-skin='season']   { --pb-bg:#ecf4e8; --pb-surf:#f9fcf7; --pb-head:#d4e6ca; --pb-line:rgba(76,140,43,.17); --pb-acc:#4c8c2b; --pb-acc-soft:rgba(76,140,43,.13); --pb-txt:#24351e; --pb-sub:#617859; --pb-th-bg:#e8f3e3; }
-    body[data-skin='season'][data-season='summer'] { --pb-bg:#e9f4f3; --pb-surf:#f7fcfb; --pb-head:#cde5e2; --pb-line:rgba(42,133,125,.17); --pb-acc:#2a857d; --pb-acc-soft:rgba(42,133,125,.13); --pb-txt:#1c3331; --pb-sub:#577572; --pb-th-bg:#e2f1ef; }
-    body[data-skin='season'][data-season='autumn'] { --pb-bg:#f6efe8; --pb-surf:#fcf9f5; --pb-head:#ead4c0; --pb-line:rgba(189,94,42,.18); --pb-acc:#bd5e2a; --pb-acc-soft:rgba(189,94,42,.13); --pb-txt:#3b2619; --pb-sub:#7d6250; --pb-th-bg:#f4e6d8; }
-    body[data-skin='season'][data-season='winter'] { --pb-bg:#eef3f8; --pb-surf:#f9fbfd; --pb-head:#d5e2f0; --pb-line:rgba(69,118,171,.17); --pb-acc:#4576ab; --pb-acc-soft:rgba(69,118,171,.13); --pb-txt:#1e2d3d; --pb-sub:#5e7287; --pb-th-bg:#e4edf7; }
-    body[data-skin='cinema']   { --pb-bg:#122027; --pb-surf:#192c35; --pb-head:#0e181e; --pb-line:rgba(127,208,216,.16); --pb-acc:#e08642; --pb-acc-soft:rgba(47,125,134,.25); --pb-txt:#e0eaed; --pb-sub:#87a6b0; --pb-th-bg:#101e24; }
-    body[data-skin='booth']    { --pb-bg:#fdf7e3; --pb-surf:#ffffff; --pb-head:#fce2ec; --pb-line:rgba(220,92,138,.18); --pb-acc:#dc5c8a; --pb-acc-soft:rgba(220,92,138,.13); --pb-txt:#2b272a; --pb-sub:#787076; --pb-th-bg:#fff0f6; }
-    body[data-skin='gallery']  { --pb-bg:#f5f5f3; --pb-surf:#ffffff; --pb-head:#efefec; --pb-line:rgba(28,28,28,.12); --pb-acc:#1c1c1c; --pb-acc-soft:rgba(28,28,28,.08); --pb-txt:#1c1c1c; --pb-sub:#757572; --pb-th-bg:#f2f2ef; }
-    body[data-skin='darkpro']  { --pb-bg:#0e1117; --pb-surf:#151a23; --pb-head:#0a0c10; --pb-line:rgba(74,216,188,.16); --pb-acc:#4ad8bc; --pb-acc-soft:rgba(46,196,166,.16); --pb-txt:#e4e9f2; --pb-sub:#8a96ad; --pb-th-bg:#0d1017; }
+    body[data-skin='pastel']   { --pb-bg:#f4f7fb; --pb-surf:#ffffff; --pb-head:rgba(244,247,251,.92); --pb-line:rgba(29,78,216,.13); --pb-acc:#1d4ed8; --pb-acc-soft:rgba(29,78,216,.09); --pb-txt:#111827; --pb-sub:#526074; --pb-th-bg:#eff6ff; --pb-tip-bg:rgba(29,78,216,.055); }
+    body[data-skin='darkroom'] { --pb-bg:#181716; --pb-surf:#22201f; --pb-head:rgba(24,23,22,.92); --pb-line:rgba(255,255,255,.10); --pb-acc:#e06354; --pb-acc-soft:rgba(224,99,84,.20); --pb-txt:#ebe7e2; --pb-sub:#ada69e; --pb-th-bg:#141312; --pb-tip-bg:rgba(224,99,84,.12); }
+    body[data-skin='minimal']  { --pb-bg:#f4f4f2; --pb-surf:#ffffff; --pb-head:rgba(244,244,242,.92); --pb-line:rgba(34,34,34,.10); --pb-acc:#222222; --pb-acc-soft:rgba(34,34,34,.08); --pb-txt:#1f1f1f; --pb-sub:#666662; --pb-th-bg:#f1f1ee; --pb-tip-bg:rgba(34,34,34,.045); }
+    body[data-skin='vintage']  { --pb-bg:#ede3cf; --pb-surf:#f7f1e3; --pb-head:rgba(237,227,207,.92); --pb-line:rgba(125,82,40,.17); --pb-acc:#7d5228; --pb-acc-soft:rgba(125,82,40,.12); --pb-txt:#3f2e1d; --pb-sub:#75604a; --pb-th-bg:#efe5d0; --pb-tip-bg:rgba(125,82,40,.075); }
+    body[data-skin='family']   { --pb-bg:#fdf1e4; --pb-surf:#fffaf4; --pb-head:rgba(253,241,228,.92); --pb-line:rgba(212,118,53,.17); --pb-acc:#d47635; --pb-acc-soft:rgba(212,118,53,.13); --pb-txt:#47301e; --pb-sub:#7d624d; --pb-th-bg:#fbeee0; --pb-tip-bg:rgba(212,118,53,.08); }
+    body[data-skin='season']   { --pb-bg:#ecf4e8; --pb-surf:#f9fcf7; --pb-head:rgba(236,244,232,.92); --pb-line:rgba(76,140,43,.16); --pb-acc:#4c8c2b; --pb-acc-soft:rgba(76,140,43,.12); --pb-txt:#24351e; --pb-sub:#52694b; --pb-th-bg:#e8f3e3; --pb-tip-bg:rgba(76,140,43,.075); }
+    body[data-skin='season'][data-season='summer'] { --pb-bg:#e9f4f3; --pb-surf:#f7fcfb; --pb-head:rgba(233,244,243,.92); --pb-line:rgba(42,133,125,.16); --pb-acc:#2a857d; --pb-acc-soft:rgba(42,133,125,.12); --pb-txt:#1c3331; --pb-sub:#4b6865; --pb-th-bg:#e2f1ef; --pb-tip-bg:rgba(42,133,125,.075); }
+    body[data-skin='season'][data-season='autumn'] { --pb-bg:#f6efe8; --pb-surf:#fcf9f5; --pb-head:rgba(246,239,232,.92); --pb-line:rgba(189,94,42,.17); --pb-acc:#bd5e2a; --pb-acc-soft:rgba(189,94,42,.12); --pb-txt:#3b2619; --pb-sub:#6f5646; --pb-th-bg:#f4e6d8; --pb-tip-bg:rgba(189,94,42,.075); }
+    body[data-skin='season'][data-season='winter'] { --pb-bg:#eef3f8; --pb-surf:#f9fbfd; --pb-head:rgba(238,243,248,.92); --pb-line:rgba(69,118,171,.16); --pb-acc:#4576ab; --pb-acc-soft:rgba(69,118,171,.12); --pb-txt:#1e2d3d; --pb-sub:#51657a; --pb-th-bg:#e4edf7; --pb-tip-bg:rgba(69,118,171,.075); }
+    body[data-skin='cinema']   { --pb-bg:#122027; --pb-surf:#192c35; --pb-head:rgba(18,32,39,.92); --pb-line:rgba(127,208,216,.16); --pb-acc:#e08642; --pb-acc-soft:rgba(224,134,66,.20); --pb-txt:#e0eaed; --pb-sub:#98b6bf; --pb-th-bg:#101e24; --pb-tip-bg:rgba(127,208,216,.10); }
+    body[data-skin='booth']    { --pb-bg:#fdf7e3; --pb-surf:#ffffff; --pb-head:rgba(253,247,227,.92); --pb-line:rgba(220,92,138,.17); --pb-acc:#dc5c8a; --pb-acc-soft:rgba(220,92,138,.12); --pb-txt:#2b272a; --pb-sub:#6b6369; --pb-th-bg:#fff0f6; --pb-tip-bg:rgba(220,92,138,.07); }
+    body[data-skin='gallery']  { --pb-bg:#f5f5f3; --pb-surf:#ffffff; --pb-head:rgba(245,245,243,.92); --pb-line:rgba(28,28,28,.11); --pb-acc:#1c1c1c; --pb-acc-soft:rgba(28,28,28,.08); --pb-txt:#1c1c1c; --pb-sub:#666663; --pb-th-bg:#f1f1ee; --pb-tip-bg:rgba(28,28,28,.045); }
+    body[data-skin='darkpro']  { --pb-bg:#0e1117; --pb-surf:#151a23; --pb-head:rgba(14,17,23,.92); --pb-line:rgba(74,216,188,.16); --pb-acc:#4ad8bc; --pb-acc-soft:rgba(74,216,188,.16); --pb-txt:#e4e9f2; --pb-sub:#97a3b8; --pb-th-bg:#0d1017; --pb-tip-bg:rgba(74,216,188,.09); }
 
     /* === 입체·질감 20종 테마 === */
-    body[data-skin^='t_'] { --pb-bg:#181c22; --pb-surf:#222830; --pb-head:#2b333d; --pb-line:rgba(255,255,255,.11); --pb-acc:#d4af5f; --pb-acc-soft:rgba(212,175,95,.18); --pb-txt:#e8edf2; --pb-sub:#9ca8b6; --pb-th-bg:#14181e; }
-    body[data-skin='t_neumorph']   { --pb-bg:#e4e8ef; --pb-surf:#edf0f6; --pb-head:#e4e8ef; --pb-line:rgba(90,114,232,.14); --pb-acc:#5a72e8; --pb-acc-soft:rgba(90,114,232,.12); --pb-txt:#364154; --pb-sub:#667289; --pb-th-bg:#dfe4ec; }
-    body[data-skin='t_glass']      { --pb-tex-bg:linear-gradient(160deg,#3a2cc6,#6a32cc 52%,#262064); --pb-surf:rgba(22,20,56,.58); --pb-head:rgba(255,255,255,.16); --pb-line:rgba(255,255,255,.18); --pb-acc:#7dd3fc; --pb-acc-soft:rgba(56,189,248,.22); --pb-txt:#f8fafc; --pb-sub:#d5ddf0; --pb-th-bg:rgba(12,12,38,.55); }
-    body[data-skin='t_brushed']    { --pb-bg:#1c1f23; --pb-surf:#252930; --pb-head:#323740; --pb-acc:#ff6b47; --pb-acc-soft:rgba(255,90,54,.18); --pb-txt:#e6e9ed; --pb-sub:#9ea6b2; }
-    body[data-skin='t_camleather'] { --pb-bg:#241e1c; --pb-surf:#2c2523; --pb-head:#362e2b; --pb-acc:#e85b4d; --pb-acc-soft:rgba(192,57,43,.22); --pb-txt:#efe9e2; --pb-sub:#b0a59b; }
-    body[data-skin='t_kraft']      { --pb-bg:#cfa972; --pb-surf:#f6e8cb; --pb-head:#ebd6ad; --pb-line:rgba(138,90,31,.20); --pb-acc:#8a5a1f; --pb-acc-soft:rgba(138,90,31,.14); --pb-txt:#422b12; --pb-sub:#7c5e3a; --pb-th-bg:#efe0be; }
-    body[data-skin='t_carbon']     { --pb-bg:#141416; --pb-surf:#1d1d21; --pb-head:#25252a; --pb-acc:#ff4b45; --pb-acc-soft:rgba(225,6,0,.20); --pb-txt:#ededf0; --pb-sub:#989aa2; }
-    body[data-skin='t_champagne']  { --pb-bg:#18130e; --pb-surf:#221c15; --pb-head:#2d251b; --pb-acc:#f0d284; --pb-acc-soft:rgba(212,175,95,.20); --pb-txt:#f4e8ca; --pb-sub:#bba782; }
-    body[data-skin='t_stitch']     { --pb-bg:#3b2418; --pb-surf:#4c3122; --pb-head:#5f3d2a; --pb-acc:#f2d2a8; --pb-acc-soft:rgba(232,201,160,.18); --pb-txt:#faebd7; --pb-sub:#d1b698; }
-    body[data-skin='t_ceramic']    { --pb-bg:#eaedf2; --pb-surf:#ffffff; --pb-head:#f4f6fa; --pb-line:rgba(58,99,216,.13); --pb-acc:#3a63d8; --pb-acc-soft:rgba(58,99,216,.11); --pb-txt:#2a313e; --pb-sub:#646e80; --pb-th-bg:#eef2f8; }
-    body[data-skin='t_concrete']   { --pb-bg:#a5a8aa; --pb-surf:#cfd2d4; --pb-head:#bfc2c4; --pb-line:rgba(32,34,35,.16); --pb-acc:#1f2122; --pb-acc-soft:rgba(32,34,35,.11); --pb-txt:#1b1d1e; --pb-sub:#46494b; --pb-th-bg:#c1c4c6; }
-    body[data-skin='t_titanium']   { --pb-bg:#1a222b; --pb-surf:#232d38; --pb-head:#2d3a48; --pb-acc:#8ac2ef; --pb-acc-soft:rgba(106,162,208,.20); --pb-txt:#e3eef7; --pb-sub:#9bb2c7; }
-    body[data-skin='t_gunmetal']   { --pb-bg:#0e1115; --pb-surf:#191d23; --pb-head:#222830; --pb-acc:#a7c2d6; --pb-acc-soft:rgba(143,168,189,.18); --pb-txt:#e2e6ea; --pb-sub:#939da8; }
-    body[data-skin='t_copper']     { --pb-bg:#1e1411; --pb-surf:#291c17; --pb-head:#36241d; --pb-acc:#63cbb9; --pb-acc-soft:rgba(63,155,140,.22); --pb-txt:#f2d9c0; --pb-sub:#bf9d80; }
-    body[data-skin='t_stainless']  { --pb-bg:#181d22; --pb-surf:#22282f; --pb-head:#2c343d; --pb-acc:#b8cfe0; --pb-acc-soft:rgba(140,164,184,.20); --pb-txt:#e6ebef; --pb-sub:#9ea9b4; }
-    body[data-skin='t_diamond']    { --pb-bg:#24292e; --pb-surf:#2d3339; --pb-head:#384048; --pb-acc:#c4d2dc; --pb-acc-soft:rgba(160,176,188,.20); --pb-txt:#ebf0f3; --pb-sub:#a7b2ba; }
-    body[data-skin='t_pcb']        { --pb-bg:#072d22; --pb-surf:#0d3b2d; --pb-head:#134c3a; --pb-acc:#f4da90; --pb-acc-soft:rgba(217,174,78,.22); --pb-txt:#e4f8e2; --pb-sub:#9dd1b0; }
-    body[data-skin='t_segled']     { --pb-bg:#0a0c0e; --pb-surf:#141518; --pb-head:#1c1d21; --pb-acc:#ff564d; --pb-acc-soft:rgba(255,59,48,.18); --pb-txt:#ffdad8; --pb-sub:#b87a76; }
-    body[data-skin='t_scope']      { --pb-bg:#071b13; --pb-surf:#0c291d; --pb-head:#113827; --pb-acc:#62ff9e; --pb-acc-soft:rgba(66,232,131,.18); --pb-txt:#ccffde; --pb-sub:#79c997; }
-    body[data-skin='t_vumeter']    { --pb-bg:#16100a; --pb-surf:#221910; --pb-head:#2e2115; --pb-acc:#f6bd68; --pb-acc-soft:rgba(232,160,69,.20); --pb-txt:#ffe7c4; --pb-sub:#c89f6e; }
-    body[data-skin='t_nixie']      { --pb-bg:#0c1116; --pb-surf:#141b22; --pb-head:#1c252e; --pb-acc:#ff9e57; --pb-acc-soft:rgba(255,140,58,.19); --pb-txt:#ffe3ca; --pb-sub:#b0a296; }
+    body[data-skin^='t_'] { --pb-bg:#181c22; --pb-surf:#222830; --pb-head:rgba(24,28,34,.92); --pb-line:rgba(255,255,255,.11); --pb-acc:#d4af5f; --pb-acc-soft:rgba(212,175,95,.18); --pb-txt:#e8edf2; --pb-sub:#aab5c2; --pb-th-bg:#14181e; --pb-tip-bg:rgba(255,255,255,.05); }
+    body[data-skin='t_neumorph']   { --pb-bg:#e4e8ef; --pb-surf:#edf0f6; --pb-head:rgba(228,232,239,.92); --pb-line:rgba(90,114,232,.14); --pb-acc:#5a72e8; --pb-acc-soft:rgba(90,114,232,.12); --pb-txt:#364154; --pb-sub:#5c687e; --pb-th-bg:#dfe4ec; --pb-tip-bg:rgba(90,114,232,.07); }
+    body[data-skin='t_glass']      { --pb-tex-bg:linear-gradient(160deg,#3a2cc6,#6a32cc 52%,#262064); --pb-surf:rgba(22,20,56,.62); --pb-head:rgba(26,22,68,.84); --pb-line:rgba(255,255,255,.19); --pb-acc:#7dd3fc; --pb-acc-soft:rgba(56,189,248,.22); --pb-txt:#f8fafc; --pb-sub:#dbe4f6; --pb-th-bg:rgba(12,12,38,.55); --pb-tip-bg:rgba(255,255,255,.09); }
+    body[data-skin='t_brushed']    { --pb-bg:#1c1f23; --pb-surf:#252930; --pb-head:rgba(28,31,35,.92); --pb-acc:#ff6b47; --pb-acc-soft:rgba(255,90,54,.19); --pb-txt:#e6e9ed; --pb-sub:#acb4bf; }
+    body[data-skin='t_camleather'] { --pb-bg:#241e1c; --pb-surf:#2c2523; --pb-head:rgba(36,30,28,.92); --pb-acc:#e85b4d; --pb-acc-soft:rgba(232,91,77,.20); --pb-txt:#efe9e2; --pb-sub:#bbb0a6; }
+    body[data-skin='t_kraft']      { --pb-bg:#cfa972; --pb-surf:#f6e8cb; --pb-head:rgba(207,169,114,.94); --pb-line:rgba(138,90,31,.20); --pb-acc:#8a5a1f; --pb-acc-soft:rgba(138,90,31,.14); --pb-txt:#422b12; --pb-sub:#6f5333; --pb-th-bg:#efe0be; --pb-tip-bg:rgba(138,90,31,.08); }
+    body[data-skin='t_carbon']     { --pb-bg:#141416; --pb-surf:#1d1d21; --pb-head:rgba(20,20,22,.92); --pb-acc:#ff4b45; --pb-acc-soft:rgba(225,6,0,.20); --pb-txt:#ededf0; --pb-sub:#a7a9b2; }
+    body[data-skin='t_champagne']  { --pb-bg:#18130e; --pb-surf:#221c15; --pb-head:rgba(24,19,14,.92); --pb-acc:#f0d284; --pb-acc-soft:rgba(212,175,95,.20); --pb-txt:#f4e8ca; --pb-sub:#c7b490; }
+    body[data-skin='t_stitch']     { --pb-bg:#3b2418; --pb-surf:#4c3122; --pb-head:rgba(59,36,24,.92); --pb-acc:#f2d2a8; --pb-acc-soft:rgba(232,201,160,.18); --pb-txt:#faebd7; --pb-sub:#dcc2a5; }
+    body[data-skin='t_ceramic']    { --pb-bg:#eaedf2; --pb-surf:#ffffff; --pb-head:rgba(234,237,242,.92); --pb-line:rgba(58,99,216,.13); --pb-acc:#3a63d8; --pb-acc-soft:rgba(58,99,216,.11); --pb-txt:#2a313e; --pb-sub:#596375; --pb-th-bg:#eef2f8; --pb-tip-bg:rgba(58,99,216,.06); }
+    body[data-skin='t_concrete']   { --pb-bg:#a5a8aa; --pb-surf:#cfd2d4; --pb-head:rgba(165,168,170,.94); --pb-line:rgba(32,34,35,.16); --pb-acc:#1f2122; --pb-acc-soft:rgba(32,34,35,.11); --pb-txt:#1b1d1e; --pb-sub:#3f4244; --pb-th-bg:#c1c4c6; --pb-tip-bg:rgba(32,34,35,.06); }
+    body[data-skin='t_titanium']   { --pb-bg:#1a222b; --pb-surf:#232d38; --pb-head:rgba(26,34,43,.92); --pb-acc:#8ac2ef; --pb-acc-soft:rgba(106,162,208,.20); --pb-txt:#e3eef7; --pb-sub:#a7bdd2; }
+    body[data-skin='t_gunmetal']   { --pb-bg:#0e1115; --pb-surf:#191d23; --pb-head:rgba(14,17,21,.92); --pb-acc:#a7c2d6; --pb-acc-soft:rgba(143,168,189,.18); --pb-txt:#e2e6ea; --pb-sub:#a1abb6; }
+    body[data-skin='t_copper']     { --pb-bg:#1e1411; --pb-surf:#291c17; --pb-head:rgba(30,20,17,.92); --pb-acc:#63cbb9; --pb-acc-soft:rgba(63,155,140,.22); --pb-txt:#f2d9c0; --pb-sub:#cba98c; }
+    body[data-skin='t_stainless']  { --pb-bg:#181d22; --pb-surf:#22282f; --pb-head:rgba(24,29,34,.92); --pb-acc:#b8cfe0; --pb-acc-soft:rgba(140,164,184,.20); --pb-txt:#e6ebef; --pb-sub:#aab5c0; }
+    body[data-skin='t_diamond']    { --pb-bg:#24292e; --pb-surf:#2d3339; --pb-head:rgba(36,41,46,.92); --pb-acc:#c4d2dc; --pb-acc-soft:rgba(160,176,188,.20); --pb-txt:#ebf0f3; --pb-sub:#b3bec6; }
+    body[data-skin='t_pcb']        { --pb-bg:#072d22; --pb-surf:#0d3b2d; --pb-head:rgba(7,45,34,.92); --pb-acc:#f4da90; --pb-acc-soft:rgba(217,174,78,.22); --pb-txt:#e4f8e2; --pb-sub:#a9dab9; }
+    body[data-skin='t_segled']     { --pb-bg:#0a0c0e; --pb-surf:#141518; --pb-head:rgba(10,12,14,.92); --pb-acc:#ff564d; --pb-acc-soft:rgba(255,59,48,.18); --pb-txt:#ffdad8; --pb-sub:#c48884; }
+    body[data-skin='t_scope']      { --pb-bg:#071b13; --pb-surf:#0c291d; --pb-head:rgba(7,27,19,.92); --pb-acc:#62ff9e; --pb-acc-soft:rgba(66,232,131,.18); --pb-txt:#ccffde; --pb-sub:#88d6a5; }
+    body[data-skin='t_vumeter']    { --pb-bg:#16100a; --pb-surf:#221910; --pb-head:rgba(22,16,10,.92); --pb-acc:#f6bd68; --pb-acc-soft:rgba(232,160,69,.20); --pb-txt:#ffe7c4; --pb-sub:#d4ab7a; }
+    body[data-skin='t_nixie']      { --pb-bg:#0c1116; --pb-surf:#141b22; --pb-head:rgba(12,17,22,.92); --pb-acc:#ff9e57; --pb-acc-soft:rgba(255,140,58,.19); --pb-txt:#ffe3ca; --pb-sub:#bcb0a4; }
 
-    /* === 무테두리 원스크롤 매거진 레이아웃 === */
-    .top-sticky { position: sticky; top: 0; z-index: 25; background: var(--pb-bg); padding: 10px 12px 8px; border-bottom: 1px solid var(--pb-line); }
-    .top-inner { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
+    /* === 상단 고정 글래스 헤더 === */
+    .top-sticky {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--pb-head, var(--pb-bg));
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: max(10px, env(safe-area-inset-top)) 14px 9px;
+      border-bottom: 1px solid var(--pb-line);
+      box-shadow: 0 2px 12px rgba(0,0,0,.04);
+    }
+    .top-inner { max-width: 580px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand img { width: 26px; height: 26px; border-radius: 7px; background: var(--pb-surf); padding: 2px; }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand img { width: 30px; height: 30px; border-radius: 9px; background: var(--pb-surf); padding: 2px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
     .brand-txt { min-width: 0; }
-    .brand h1 { font-size: 15px; font-weight: 900; line-height: 1.15; }
-    .theme-sub { font-size: 10.5px; color: var(--pb-sub); font-weight: 700; }
-    .back-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--pb-acc); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; flex: 0 0 auto; }
-    body[data-skin='t_glass'] .back-btn, body[data-skin='darkpro'] .back-btn, body[data-skin='t_champagne'] .back-btn, body[data-skin='t_stitch'] .back-btn, body[data-skin='t_pcb'] .back-btn, body[data-skin='t_scope'] .back-btn, body[data-skin='t_vumeter'] .back-btn, body[data-skin='t_nixie'] .back-btn, body[data-skin='t_titanium'] .back-btn, body[data-skin='t_stainless'] .back-btn, body[data-skin='t_diamond'] .back-btn, body[data-skin='t_gunmetal'] .back-btn { color: #0f172a; }
+    .brand-title-row { display: flex; align-items: center; gap: 6px; }
+    .brand h1 { font-size: 15.5px; font-weight: 900; line-height: 1.15; letter-spacing: -0.3px; }
+    .ver-pill { font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 99px; background: var(--pb-acc-soft); color: var(--pb-acc); }
+    .theme-sub { font-size: 10.5px; color: var(--pb-sub); font-weight: 600; margin-top: 1px; }
+    .back-btn { height: 31px; padding: 0 13px; border: 0; border-radius: 99px; background: var(--pb-acc); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; flex: 0 0 auto; transition: transform .12s ease; }
+    .back-btn:active { transform: scale(.95); }
+
+    body[data-skin='t_glass'] .back-btn, body[data-skin='darkpro'] .back-btn, body[data-skin='t_champagne'] .back-btn,
+    body[data-skin='t_stitch'] .back-btn, body[data-skin='t_pcb'] .back-btn, body[data-skin='t_scope'] .back-btn,
+    body[data-skin='t_vumeter'] .back-btn, body[data-skin='t_nixie'] .back-btn, body[data-skin='t_titanium'] .back-btn,
+    body[data-skin='t_stainless'] .back-btn, body[data-skin='t_diamond'] .back-btn, body[data-skin='t_gunmetal'] .back-btn,
+    body[data-skin='t_glass'] .jump-chip.active, body[data-skin='darkpro'] .jump-chip.active, body[data-skin='t_champagne'] .jump-chip.active,
+    body[data-skin='t_stitch'] .jump-chip.active, body[data-skin='t_pcb'] .jump-chip.active, body[data-skin='t_scope'] .jump-chip.active,
+    body[data-skin='t_vumeter'] .jump-chip.active, body[data-skin='t_nixie'] .jump-chip.active, body[data-skin='t_titanium'] .jump-chip.active,
+    body[data-skin='t_stainless'] .jump-chip.active, body[data-skin='t_diamond'] .jump-chip.active, body[data-skin='t_gunmetal'] .jump-chip.active,
+    body[data-skin='t_glass'] .fab-top, body[data-skin='darkpro'] .fab-top, body[data-skin='t_champagne'] .fab-top,
+    body[data-skin='t_stitch'] .fab-top, body[data-skin='t_pcb'] .fab-top, body[data-skin='t_scope'] .fab-top,
+    body[data-skin='t_vumeter'] .fab-top, body[data-skin='t_nixie'] .fab-top, body[data-skin='t_titanium'] .fab-top,
+    body[data-skin='t_stainless'] .fab-top, body[data-skin='t_diamond'] .fab-top, body[data-skin='t_gunmetal'] .fab-top { color: #0f172a; }
 
     .search-row { display: flex; align-items: center; gap: 6px; }
-    .search-in { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border: 0; border-radius: 10px; background: var(--pb-surf); color: var(--pb-txt); font-size: 14px; outline: none; box-shadow: inset 0 0 0 1px var(--pb-line); }
-    .search-in:focus { box-shadow: inset 0 0 0 1.5px var(--pb-acc); }
-    .search-clr { height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .search-in { flex: 1; min-width: 0; height: 35px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--pb-surf); color: var(--pb-txt); font-size: 13.5px; outline: none; box-shadow: inset 0 0 0 1px var(--pb-line); }
+    .search-in:focus { box-shadow: inset 0 0 0 1.6px var(--pb-acc); }
+    .search-clr { height: 33px; padding: 0 11px; border: 0; border-radius: 10px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11.5px; font-weight: 800; cursor: pointer; }
+
+    .quick-tags { display: flex; align-items: center; gap: 5px; overflow-x: auto; }
+    .qt-lbl { font-size: 10.5px; font-weight: 800; color: var(--pb-sub); flex: 0 0 auto; }
+    .qt-btn { flex: 0 0 auto; height: 22px; padding: 0 8px; border: 0; border-radius: 99px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 10.5px; font-weight: 800; cursor: pointer; }
 
     .jump-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 1px; }
-    .jump-chip { flex: 0 0 auto; height: 26px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--pb-surf); color: var(--pb-sub); font-size: 11px; font-weight: 800; cursor: pointer; }
-    .jump-chip.active { background: var(--pb-acc); color: #fff; }
-    .search-meta { font-size: 11px; font-weight: 800; color: var(--pb-acc); display: none; }
+    .jump-chip { flex: 0 0 auto; height: 27px; padding: 0 11px; border: 0; border-radius: 99px; background: var(--pb-surf); color: var(--pb-sub); font-size: 11.2px; font-weight: 800; cursor: pointer; box-shadow: inset 0 0 0 1px var(--pb-line); transition: background .15s, color .15s; }
+    .jump-chip.active { background: var(--pb-acc); color: #fff; box-shadow: none; }
+    .search-meta { font-size: 11.2px; font-weight: 800; color: var(--pb-acc); display: none; }
     .search-meta.show { display: block; }
 
-    .wrap { max-width: 560px; margin: 0 auto; padding: 12px 14px 44px; display: flex; flex-direction: column; gap: 18px; }
-    .chapter { scroll-margin-top: 132px; background: var(--pb-surf); border-radius: 16px; padding: 14px 14px 10px; box-shadow: 0 4px 16px rgba(0,0,0,.05); }
-    .ch-head { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--pb-line); }
-    .ch-num { height: 22px; padding: 0 9px; border-radius: 99px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11.5px; font-weight: 900; display: inline-flex; align-items: center; }
-    .ch-title { font-size: 15.5px; font-weight: 900; letter-spacing: -0.3px; }
+    /* === 매거진 본문 === */
+    .wrap { max-width: 580px; margin: 0 auto; padding: 14px 14px 64px; display: flex; flex-direction: column; gap: 18px; }
+    .intro-banner {
+      background: var(--pb-surf); border-radius: 16px; padding: 14px 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.045); border: 1px solid var(--pb-line);
+      font-size: 12.6px; color: var(--pb-sub); line-height: 1.62;
+    }
+    .intro-banner strong { color: var(--pb-txt); font-weight: 900; }
 
-    .guide-item { display: flex; align-items: flex-start; gap: 11px; padding: 11px 0; border-bottom: 1px solid var(--pb-line); }
+    .chapter {
+      scroll-margin-top: 162px;
+      background: var(--pb-surf); border-radius: 18px; padding: 16px 15px 12px;
+      box-shadow: 0 5px 18px rgba(0,0,0,.048); border: 1px solid var(--pb-line);
+    }
+    .ch-head { display: flex; flex-direction: column; gap: 3px; padding-bottom: 11px; margin-bottom: 6px; border-bottom: 1px solid var(--pb-line); }
+    .ch-top { display: flex; align-items: center; gap: 8px; }
+    .ch-num { height: 23px; padding: 0 9px; border-radius: 99px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11.5px; font-weight: 900; display: inline-flex; align-items: center; flex: 0 0 auto; }
+    .ch-title { font-size: 15.8px; font-weight: 900; letter-spacing: -0.3px; color: var(--pb-txt); }
+    .ch-sub { font-size: 11.5px; color: var(--pb-sub); font-weight: 600; padding-left: 2px; }
+
+    .guide-item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--pb-line); }
     .guide-item:last-child { border-bottom: 0; padding-bottom: 4px; }
-    .thumb { flex: 0 0 66px; width: 66px; height: 66px; border-radius: 12px; background: var(--pb-th-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 4px; }
+    .thumb {
+      flex: 0 0 64px; width: 64px; height: 64px; border-radius: 14px;
+      background: var(--pb-th-bg); display: flex; align-items: center; justify-content: center;
+      overflow: hidden; padding: 5px; box-shadow: inset 0 0 0 1px var(--pb-line);
+    }
     .thumb svg { width: 100%; height: 100%; display: block; }
-    .g-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .g-title { font-size: 13.5px; font-weight: 900; color: var(--pb-txt); }
-    .g-desc { font-size: 12.2px; color: var(--pb-sub); line-height: 1.5; }
+    .g-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .g-title { font-size: 13.8px; font-weight: 900; color: var(--pb-txt); letter-spacing: -0.2px; }
+    .g-desc { font-size: 12.4px; color: var(--pb-sub); line-height: 1.62; }
     .g-desc b { color: var(--pb-txt); font-weight: 800; }
-    .tag { display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 5px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11px; font-weight: 800; white-space: nowrap; }
-    .search-empty { display: none; padding: 30px 12px; text-align: center; color: var(--pb-sub); font-weight: 700; }
+    .tag { display: inline-block; padding: 0 6px; margin: 0 1px; border-radius: 6px; background: var(--pb-acc-soft); color: var(--pb-acc); font-size: 11.2px; font-weight: 800; white-space: nowrap; }
+    .tip {
+      margin-top: 3px; padding: 7px 10px; border-radius: 10px;
+      background: var(--pb-tip-bg, var(--pb-acc-soft));
+      border-left: 3px solid var(--pb-acc);
+      font-size: 11.6px; color: var(--pb-txt); line-height: 1.54;
+    }
+    .tip b { color: var(--pb-acc); font-weight: 900; }
+
+    .search-empty { display: none; padding: 36px 14px; text-align: center; color: var(--pb-sub); font-weight: 700; background: var(--pb-surf); border-radius: 16px; }
     .search-empty.show { display: block; }
-    body.searching .chapter.miss, body.searching .guide-item.miss { display: none; }
+    body.searching .chapter.miss, body.searching .guide-item.miss, body.searching .intro-banner { display: none; }
     mark.hl { background: #fde047; color: #0f172a; padding: 0 2px; border-radius: 3px; font-weight: 800; }
+
+    .fab-top {
+      position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 40;
+      width: 40px; height: 40px; border: 0; border-radius: 50%;
+      background: var(--pb-acc); color: #fff; font-size: 17px; font-weight: 900;
+      box-shadow: 0 6px 18px rgba(0,0,0,.22); cursor: pointer;
+      opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .fab-top.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
   </style>
 </head>
 <body data-skin='season'>
@@ -101,130 +174,286 @@
         <div class='brand'>
           <img src='./picbox_logo.png' alt='PicBox' />
           <div class='brand-txt'>
-            <h1>PicBox 사용설명서</h1>
-            <div id='themeSub' class='theme-sub'>테마 연동 · 세로 스크롤 가이드</div>
+            <div class='brand-title-row'>
+              <h1>PicBox 사용설명서</h1>
+              <span class='ver-pill'>v2.5.4</span>
+            </div>
+            <div id='themeSub' class='theme-sub'>현재 테마에 맞춰 편안하게 안내해 드려요</div>
           </div>
         </div>
         <button type='button' id='btnBack' class='back-btn'>← 돌아가기</button>
       </div>
       <div class='search-row'>
-        <input type='search' id='helpSearch' class='search-in' placeholder='기능 검색 (예: 번호넣기, 테두리, 3D접기, 엣지스크롤)' aria-label='기능 검색' />
+        <input type='search' id='helpSearch' class='search-in' placeholder='궁금한 기능을 입력해 보세요 (예: 워드창, 외곽선, 배경)' aria-label='기능 검색' />
         <button type='button' id='btnSearchClr' class='search-clr'>지움</button>
       </div>
+      <div class='quick-tags' id='quickTags' aria-label='추천 검색어'>
+        <span class='qt-lbl'>추천</span>
+        <button type='button' class='qt-btn' data-q='워드창'>#워드창</button>
+        <button type='button' class='qt-btn' data-q='배경 만들기'>#배경만들기</button>
+        <button type='button' class='qt-btn' data-q='도형'>#도형사진·선OFF</button>
+        <button type='button' class='qt-btn' data-q='화살표'>#화살표</button>
+        <button type='button' class='qt-btn' data-q='PDF'>#무왜곡PDF</button>
+      </div>
       <nav class='jump-bar' id='jumpBar' aria-label='단계 빠른 이동'>
-        <button type='button' class='jump-chip active' data-to='ch0'>빠른바·테마</button>
+        <button type='button' class='jump-chip active' data-to='ch0'>시작·테마</button>
         <button type='button' class='jump-chip' data-to='ch1'>01 규격</button>
         <button type='button' class='jump-chip' data-to='ch2'>02 불러오기</button>
         <button type='button' class='jump-chip' data-to='ch3'>03 맞추기</button>
         <button type='button' class='jump-chip' data-to='ch4'>04 꾸미기</button>
         <button type='button' class='jump-chip' data-to='ch5'>05 저장</button>
+        <button type='button' class='jump-chip' data-to='ch6'>안심·보안</button>
       </nav>
       <div id='searchMeta' class='search-meta'></div>
     </div>
   </header>
 
   <main class='wrap' id='guideWrap'>
-    <div id='searchEmpty' class='search-empty'>일치하는 기능 설명이 없습니다.</div>
+    <div id='searchEmpty' class='search-empty'>입력하신 검색어와 일치하는 안내를 찾지 못했어요. 다른 단어로 가볍게 검색해 보세요.</div>
 
+    <div class='intro-banner'>
+      <strong>PicBox에 오신 것을 환영합니다.</strong><br />
+      증명사진 규격 맞춤부터 감성 필터, 20줄 워드 텍스트, 04 전용 배경 카드, 무왜곡 PDF 저장까지 <b>외부 서버 전송 없이 내 기기 안에서</b> 빠르고 안전하게 완성하실 수 있어요. 아래 01 → 05 순서대로 가볍게 따라와 보세요.
+    </div>
+
+    <!-- 시작 · 테마 -->
     <section class='chapter' id='ch0'>
-      <div class='ch-head'><span class='ch-num'>시작</span><h2 class='ch-title'>빠른 기능바 · 30종 테마</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>시작</span><h2 class='ch-title'>빠른 기능바 · 30종 감성 테마</h2></div>
+        <div class='ch-sub'>눈이 편안한 나만의 작업 공간을 먼저 골라보세요</div>
+      </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='14' width='52' height='36' rx='9' fill='currentColor' fill-opacity='.09'/><circle cx='19' cy='32' r='7' fill='#4c8c2b'/><circle cx='32' cy='32' r='7' fill='#d4af5f'/><circle cx='45' cy='32' r='7' fill='#38bdf8'/><path d='M16 44h32' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' opacity='.35'/></svg></div>
-        <div class='g-body'><div class='g-title'>사진관 10종 + 입체·질감 20종 테마</div><p class='g-desc'>상단 <span class='tag'>테마</span>에서 계절·암실·빈티지부터 메탈·가죽·네온까지 30가지 스킨을 즉시 바꿀 수 있습니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='14' width='52' height='36' rx='10' fill='var(--pb-acc)' fill-opacity='.12'/><circle cx='20' cy='32' r='7.5' fill='#4c8c2b'/><circle cx='32' cy='32' r='7.5' fill='#d4af5f'/><circle cx='44' cy='32' r='7.5' fill='#38bdf8'/><path d='M16 44h32' stroke='var(--pb-acc)' stroke-width='2.4' stroke-linecap='round' opacity='.45'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>사진관 10종 + 입체·질감 20종 테마</div>
+          <p class='g-desc'>화면 위쪽의 <span class='tag'>테마</span> 버튼을 누르시면 계절에 따라 색이 바뀌는 네이처 테마, 클래식 암실, 빈티지 필름부터 브러시드 메탈·카메라 가죽·글라스·닉시관까지 <b>총 30가지 스킨</b>을 바로 바꿔 보실 수 있어요.</p>
+          <div class='tip'><b>💡 팁</b> 고르신 테마는 기기에 자동 기억되어 다음 방문 때와 이 설명서 화면에도 그대로 이어집니다.</div>
+        </div>
       </article>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='12' width='20' height='20' rx='6' fill='var(--pb-acc)' fill-opacity='.22' stroke='var(--pb-acc)' stroke-width='2'/><path d='M20 17v10M15 22h10' stroke='var(--pb-acc)' stroke-width='2.2' stroke-linecap='round'/><circle cx='44' cy='22' r='9' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='2'/><path d='M41 22l6-3M41 22l6 3' stroke='#ca8a04' stroke-width='2' stroke-linecap='round'/><path d='M14 45h36' stroke='var(--pb-acc)' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='4 4'/></svg></div>
-        <div class='g-body'><div class='g-title'>홈추가 · 링크공유 · 새로고침</div><p class='g-desc'><span class='tag'>홈추가</span>로 바탕화면 앱처럼 등록하고, 모바일 상단을 <b>3초 길게 당기면</b> 최신 버전으로 새로고침됩니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='12' width='20' height='20' rx='6' fill='var(--pb-acc)' fill-opacity='.20' stroke='var(--pb-acc)' stroke-width='2'/><path d='M20 17v10M15 22h10' stroke='var(--pb-acc)' stroke-width='2.2' stroke-linecap='round'/><circle cx='44' cy='22' r='9' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='2'/><path d='M41 22l6-3M41 22l6 3' stroke='#ca8a04' stroke-width='2' stroke-linecap='round'/><path d='M14 45h36' stroke='var(--pb-acc)' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='4 4'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>홈 화면 앱 등록 · 링크공유 · 3초 새로고침</div>
+          <p class='g-desc'><span class='tag'>홈추가</span>를 눌러 스마트폰 바탕화면에 아이콘을 추가해 두시면, <b>브라우저 주소창 없이 진짜 앱처럼</b> 넓고 깔끔하게 사용하실 수 있어요. <span class='tag'>링크공유</span>로 카카오톡에 예쁜 카드로 지인에게 바로 전해 보세요.</p>
+          <div class='tip'><b>💡 팁</b> 새 버전이 올라왔을 때는 모바일 화면 맨 위를 <b>3초 동안 지그시 아래로 당기시거나</b> PC에서 <b>Ctrl+Alt+R</b>을 누르면 캐시를 깔끔히 비우고 최신 화면으로 새로고침됩니다.</div>
+        </div>
       </article>
     </section>
 
+    <!-- 01 규격 -->
     <section class='chapter' id='ch1'>
-      <div class='ch-head'><span class='ch-num'>01</span><h2 class='ch-title'>용도 · 규격 선택</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>01</span><h2 class='ch-title'>용도 · 규격 선택</h2></div>
+        <div class='ch-sub'>사진의 쓰임새에 맞는 크기와 파일 형식을 정해요</div>
+      </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='44' rx='6' fill='var(--pb-acc)' fill-opacity='.12' stroke='var(--pb-acc)' stroke-width='2'/><rect x='16' y='18' width='32' height='28' rx='4' fill='var(--pb-acc)' fill-opacity='.24'/><text x='32' y='35' text-anchor='middle' font-size='10' font-weight='900' fill='var(--pb-acc)'>1080</text></svg></div>
-        <div class='g-body'><div class='g-title'>일상 고화질 기본값 · 원본 지정</div><p class='g-desc'>기본값 <span class='tag'>일상 고화질</span>(1080px 비율유지)로 초고화질 사진도 가볍게 처리합니다. 원본 해상도 그대로 저장하려면 <span class='tag'>원본 지정</span>을 고르세요.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='44' rx='8' fill='var(--pb-acc)' fill-opacity='.12' stroke='var(--pb-acc)' stroke-width='2'/><rect x='16' y='18' width='32' height='28' rx='5' fill='var(--pb-acc)' fill-opacity='.22'/><text x='32' y='35' text-anchor='middle' font-size='10.5' font-weight='900' fill='var(--pb-acc)'>1080</text></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>일상 고화질 기본값 · 원본 지정 · 직접 입력</div>
+          <p class='g-desc'>처음 열면 스마트폰 초고화질 사진도 빠르고 가볍게 다룰 수 있도록 <span class='tag'>일상 고화질</span>(1080px 비율유지)이 기본 선택되어 있어요. 원본 해상도를 한 픽셀도 줄이지 않고 쓰고 싶다면 <span class='tag'>원본 지정</span>을, 원하는 픽셀이 있다면 가로·세로 칸에 숫자를 직접 입력해 주세요.</p>
+          <div class='tip'><b>💡 팁</b> <span class='tag'>비율유지</span>와 <span class='tag'>자유비율</span> 스위치로 틀의 비율을 고정하거나 자유롭게 늘릴 수 있어요.</div>
+        </div>
       </article>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='14' width='22' height='16' rx='4' fill='var(--pb-acc)'/><text x='19' y='25' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>JPG</text><rect x='34' y='14' width='22' height='16' rx='4' fill='#0ea5e9'/><text x='45' y='25' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>PNG</text><rect x='8' y='34' width='22' height='16' rx='4' fill='#f59e0b'/><text x='19' y='45' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>GIF</text><rect x='34' y='34' width='22' height='16' rx='4' fill='#ef4444'/><text x='45' y='45' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>PDF</text></svg></div>
-        <div class='g-body'><div class='g-title'>증명·인물·사물·풍경 & 포맷·용량</div><p class='g-desc'>여권·반명함 규격부터 <b>JPG · PNG · GIF(움짤) · PDF(A4/4×6 인화배열)</b>와 목표 용량(50KB~2MB)을 원터치 지정합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='14' width='22' height='16' rx='5' fill='var(--pb-acc)'/><text x='19' y='25' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>JPG</text><rect x='34' y='14' width='22' height='16' rx='5' fill='#0ea5e9'/><text x='45' y='25' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>PNG</text><rect x='8' y='34' width='22' height='16' rx='5' fill='#f59e0b'/><text x='19' y='45' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>GIF</text><rect x='34' y='34' width='22' height='16' rx='5' fill='#ef4444'/><text x='45' y='45' text-anchor='middle' font-size='8.5' font-weight='800' fill='#fff'>PDF</text></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>증명·인물·사물·풍경 & 포맷·화질·용량</div>
+          <p class='g-desc'>여권(3.5×4.5cm)·반명함(3×4cm)·SNS 비율(4:5, 9:16, 16:9) 등 17가지 규격을 바로 고를 수 있어요. <b>JPG · PNG(투명배경) · GIF(움짤) · PDF(A4/4×6 인화배열)</b> 포맷과 <b>DPI 화질</b>, 관공서 제출용 <b>목표 용량(50KB~2MB)</b>까지 한 번에 맞출 수 있습니다.</p>
+        </div>
       </article>
     </section>
 
+    <!-- 02 불러오기 -->
     <section class='chapter' id='ch2'>
-      <div class='ch-head'><span class='ch-num'>02</span><h2 class='ch-title'>사진 불러오기 · 적용</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>02</span><h2 class='ch-title'>사진 선택 · 불러오기</h2></div>
+        <div class='ch-sub'>한 장씩 정성껏 꾸미거나, 여러 장을 한꺼번에 변환해요</div>
+      </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='21' height='21' rx='5' fill='var(--pb-acc)' fill-opacity='.22' stroke='var(--pb-acc)' stroke-width='2'/><path d='M13 20l4 4 7-8' fill='none' stroke='var(--pb-acc)' stroke-width='2.4' stroke-linecap='round'/><rect x='35' y='10' width='21' height='21' rx='5' fill='var(--pb-acc)' fill-opacity='.12' stroke='var(--pb-acc)' stroke-width='1.5' stroke-dasharray='3 2'/><rect x='8' y='36' width='48' height='16' rx='6' fill='var(--pb-acc)'/><text x='32' y='47' text-anchor='middle' font-size='9' font-weight='800' fill='#fff'>선택 / 모두적용</text></svg></div>
-        <div class='g-body'><div class='g-title'>체크(✓) 후 선택적용 또는 모두적용</div><p class='g-desc'>스마트폰 30장·태블릿 350장·PC 1,000장까지 불러옵니다. 개별 편집은 <span class='tag'>선택적용</span>, 일괄 규격 변환은 <span class='tag'>모두적용</span>을 누르세요.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='21' height='21' rx='6' fill='var(--pb-acc)' fill-opacity='.22' stroke='var(--pb-acc)' stroke-width='2'/><path d='M13 20l4 4 7-8' fill='none' stroke='var(--pb-acc)' stroke-width='2.4' stroke-linecap='round'/><rect x='35' y='10' width='21' height='21' rx='6' fill='var(--pb-acc)' fill-opacity='.10' stroke='var(--pb-acc)' stroke-width='1.5' stroke-dasharray='3 2'/><rect x='8' y='36' width='48' height='16' rx='7' fill='var(--pb-acc)'/><text x='32' y='47' text-anchor='middle' font-size='9' font-weight='800' fill='#fff'>선택 / 모두적용</text></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>체크(✓) 후 선택적용 vs 모두적용</div>
+          <p class='g-desc'><b>스마트폰 최대 30장 · 태블릿 350장 · PC 1,000장</b>까지 기기 메모리에 맞춰 안전하게 불러옵니다. 작업할 사진을 눌러 체크(✓)한 뒤 <span class='tag'>선택적용</span>을 누르면 03·04 편집창으로 바로 열리고, 전체 사진을 01번 규격으로 한 번에 변환하려면 <span class='tag'>모두적용</span>을 눌러주세요.</p>
+          <div class='tip'><b>💡 팁</b> 여러 장을 선택적용한 경우 03·04 상단의 <span class='tag'>◀</span> <span class='tag'>▶</span> 버튼으로 넘겨가며 차례대로 편하게 작업할 수 있어요.</div>
+        </div>
       </article>
     </section>
 
+    <!-- 03 맞추기 -->
     <section class='chapter' id='ch3'>
-      <div class='ch-head'><span class='ch-num'>03</span><h2 class='ch-title'>사진 맞추기 (정밀 크롭)</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>03</span><h2 class='ch-title'>사진 맞추기 (정밀 크롭)</h2></div>
+        <div class='ch-sub'>인물 위치와 구도를 규격 프레임에 꼭 맞게 다듬어요</div>
+      </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='14' y='8' width='36' height='48' rx='4' fill='var(--pb-acc)' fill-opacity='.10' stroke='var(--pb-acc)' stroke-width='2'/><ellipse cx='32' cy='28' rx='10' ry='13' fill='none' stroke='#f59e0b' stroke-width='2' stroke-dasharray='3 2'/><path d='M14 28h36M32 8v48' stroke='var(--pb-acc)' stroke-width='1.2' opacity='.55'/></svg></div>
-        <div class='g-body'><div class='g-title'>규격선 · 얼굴선 · 자석ON/OFF</div><p class='g-desc'>자유 이동이 편하도록 <span class='tag'>자석OFF</span>가 기본이며, 증명사진 인물/지평선 자동 흡착이 필요할 때 <span class='tag'>자석ON</span>을 켜세요. 두 손가락 핀치줌과 슬라이더 미세 회전을 지원합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='14' y='8' width='36' height='48' rx='5' fill='var(--pb-acc)' fill-opacity='.10' stroke='var(--pb-acc)' stroke-width='2'/><ellipse cx='32' cy='28' rx='10' ry='13' fill='none' stroke='#f59e0b' stroke-width='2' stroke-dasharray='3 2'/><path d='M14 28h36M32 8v48' stroke='var(--pb-acc)' stroke-width='1.2' opacity='.55'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>자유 이동(자석OFF) · 지능형 흡착(자석ON) · 규격선 비교</div>
+          <p class='g-desc'>손끝으로 부드럽게 위치를 맞출 수 있도록 <span class='tag'>자석OFF</span>가 기본입니다. 증명사진 얼굴 중심이나 풍경 지평선에 딱 맞추고 싶을 때만 <span class='tag'>자석ON</span>을 켜 보세요. <span class='tag'>규격선</span>을 켜면 여러 규격을 한눈에 비교하며 선택할 수 있고, 하단 슬라이더로 확대와 미세 회전(±15°)을 정밀하게 조절합니다.</p>
+        </div>
       </article>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='16' y='10' width='32' height='44' rx='5' fill='var(--pb-acc)' fill-opacity='.12' stroke='var(--pb-acc)' stroke-width='1.5'/><rect x='6' y='16' width='6' height='32' rx='3' fill='var(--pb-acc)'/><rect x='52' y='16' width='6' height='32' rx='3' fill='var(--pb-acc)'/><path d='M9 11l-2 3h4zM9 53l-2-3h4zM55 11l-2 3h4zM55 53l-2-3h4z' fill='var(--pb-acc)'/></svg></div>
-        <div class='g-body'><div class='g-title'>모바일 양옆 엣지 스크롤 레일</div><p class='g-desc'>03·04 사진 창 중앙은 사진 이동용입니다. 화면을 위아래로 내릴 때는 <b>양옆 ▲ ▬ ▼ 엣지 바</b>를 잡고 밀면 사진이 움직이지 않고 편하게 스크롤됩니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='16' y='10' width='32' height='44' rx='6' fill='var(--pb-acc)' fill-opacity='.12' stroke='var(--pb-acc)' stroke-width='1.5'/><rect x='6' y='16' width='6' height='32' rx='3' fill='var(--pb-acc)'/><rect x='52' y='16' width='6' height='32' rx='3' fill='var(--pb-acc)'/><path d='M9 11l-2 3h4zM9 53l-2-3h4zM55 11l-2 3h4zM55 53l-2-3h4z' fill='var(--pb-acc)'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>모바일 양옆 엣지 스크롤 레일</div>
+          <p class='g-desc'>03·04 사진 창 한가운데는 사진을 움직이는 공간이에요. 스마트폰에서 화면을 위아래로 부드럽게 스크롤하고 싶을 때는 사진 창 <b>양옆의 ▲ ▬ ▼ 엣지 바</b>를 잡고 밀어 보세요. 사진이 흔들리지 않고 화면만 편안하게 이동합니다.</p>
+        </div>
       </article>
     </section>
 
+    <!-- 04 꾸미기 -->
     <section class='chapter' id='ch4'>
-      <div class='ch-head'><span class='ch-num'>04</span><h2 class='ch-title'>사진 꾸미기 (8대 스튜디오 도구)</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>04</span><h2 class='ch-title'>사진 꾸미기 (8대 스튜디오 도구)</h2></div>
+        <div class='ch-sub'>필터·배경·테두리·워드 텍스트·도형 사진까지 한 곳에서 완성해요</div>
+      </div>
+
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='12' width='16' height='40' rx='4' fill='#0d9488'/><rect x='24' y='12' width='16' height='40' rx='4' fill='#f59e0b'/><rect x='42' y='12' width='16' height='40' rx='4' fill='#ec4899'/><circle cx='32' cy='32' r='11' fill='#fff' fill-opacity='.85'/><path d='M26 32h12M32 26v12' stroke='#0f172a' stroke-width='2.2' stroke-linecap='round'/></svg></div>
-        <div class='g-body'><div class='g-title'>고급 필터 21종 · 정밀 보정 19항목</div><p class='g-desc'>내 사진 썸네일을 가로로 보며 <b>1차+2차 필터 겹치기</b>, 손가락 <b>부분필터 칠하기</b>, 히스토그램 <span class='tag'>자동보정</span>, 누름 원본보기를 바로 사용합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='12' width='16' height='40' rx='5' fill='#0d9488'/><rect x='24' y='12' width='16' height='40' rx='5' fill='#f59e0b'/><rect x='42' y='12' width='16' height='40' rx='5' fill='#ec4899'/><circle cx='32' cy='32' r='11' fill='#fff' fill-opacity='.88'/><path d='M26 32h12M32 26v12' stroke='#0f172a' stroke-width='2.2' stroke-linecap='round'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>고급 필터 21종 · 정밀 보정 19항목</div>
+          <p class='g-desc'>내 사진으로 만들어진 썸네일을 옆으로 넘겨 보며 색감을 고를 수 있어요. <b>1차 필터 위에 2차 필터 겹치기</b>, 손가락으로 원하는 곳만 색감을 입히는 <b>부분필터 칠하기</b>, 마음에 드는 조합을 저장해 두는 <span class='tag'>+필터저장</span>을 지원합니다. 보정 탭에서는 <span class='tag'>자동보정</span> 한 번으로 밝기·색온도를 화사하게 맞추고 <span class='tag'>누름 원본보기</span>로 전후를 비교해 보세요.</p>
+        </div>
       </article>
+
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='7' width='44' height='50' rx='4' fill='#fff' stroke='var(--pb-acc)' stroke-width='2'/><rect x='15' y='12' width='34' height='30' rx='2' fill='var(--pb-acc)' fill-opacity='.25'/><circle cx='24' cy='21' r='3.5' fill='#f59e0b'/><path d='M16 40l9-10 7 6 6-7 10 11z' fill='var(--pb-acc)' fill-opacity='.65'/><path d='M22 49h20' stroke='#64748b' stroke-width='2.2' stroke-linecap='round'/></svg></div>
-        <div class='g-body'><div class='g-title'>테두리 · 액자 스킨 15종 + 직접 편집 날짜</div><p class='g-desc'><b>기본4</b>(단색·이중선·둥근/원·점선), <b>사진4</b>(폴라로이드·필름·빈티지·45°액자), <b>입체4</b>(그림자카드·베벨·네온·비네팅), <b>장식4</b>(그라데이션·모서리·우표패턴·천조각) 및 이미지 위 이동·수정 가능한 날짜를 지원합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='8' width='48' height='32' rx='6' fill='var(--pb-acc)' fill-opacity='.18' stroke='var(--pb-acc)' stroke-width='2'/><path d='M16 28l9-10 7 6 6-7 10 11z' fill='var(--pb-acc)' fill-opacity='.55'/><rect x='8' y='44' width='8' height='10' rx='2' fill='#cbd5e1'/><rect x='18' y='44' width='8' height='10' rx='2' fill='#fb923c'/><rect x='28' y='44' width='8' height='10' rx='2' fill='#eab308'/><rect x='38' y='44' width='8' height='10' rx='2' fill='#334155'/><rect x='48' y='44' width='8' height='10' rx='2' fill='#d6c29f'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>04 전용 배경 만들기 · 배경불러오기 · 5종 빠른 프리셋</div>
+          <p class='g-desc'><span class='tag'>배경·테두리</span> 상단의 <b>① 배경 만들기</b>에서 사진 없이도 멋진 카드나 표지를 바로 제작할 수 있어요. 최상단 <span class='tag'>🖼 배경불러오기</span>로 내 기기 사진을 배경으로 열거나, 단색·그라데이션·표지, 그리고 하단 <b>5종 썸네일 프리셋(모눈노트·노을·초대장·매거진·한지)</b>을 눌러 즉시 추가하고 모든 도구로 꾸며 보세요.</p>
+          <div class='tip'><b>💡 팁</b> 여기서 만든 배경은 <b>03번 사진 맞추기 작업에는 전혀 영향을 주지 않고 04번에서만 독립적으로</b> 열리며, 완성 후 05번에서 바로 이미지·PDF 저장이나 공유를 하실 수 있어요.</div>
+        </div>
       </article>
+
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='7' y='10' width='22' height='16' rx='8' fill='#f59e0b'/><text x='18' y='21' text-anchor='middle' font-size='10' font-weight='900' fill='#fff'>01</text><rect x='34' y='10' width='22' height='16' rx='8' fill='#0284c7'/><text x='45' y='21' text-anchor='middle' font-size='10' font-weight='900' fill='#fff'>02</text><rect x='10' y='34' width='44' height='20' rx='6' fill='var(--pb-acc)' fill-opacity='.18' stroke='var(--pb-acc)' stroke-width='1.8'/><text x='32' y='48' text-anchor='middle' font-size='12' font-weight='900' fill='var(--pb-acc)'>Aa 가나다</text></svg></div>
-        <div class='g-body'><div class='g-title'>텍스트 (한글 18·영문 10) · 문단별 크기 · 연번 번호넣기</div><p class='g-desc'>배경 5종(기본·글테두리·사각·둥근·반구)과 문구/배경 색상 독립 조절, <span class='tag'>T</span> 편집창 크기·줄간격 조절을 지원합니다. <span class='tag'>번호넣기</span>로 <span class='tag'>01</span>, <span class='tag'>a</span>, <span class='tag'>- 1 -</span> 연번을 여러 장에 자동 입력합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='7' width='44' height='50' rx='5' fill='#fff' stroke='var(--pb-acc)' stroke-width='2'/><rect x='15' y='12' width='34' height='30' rx='2' fill='var(--pb-acc)' fill-opacity='.22'/><circle cx='24' cy='21' r='3.5' fill='#f59e0b'/><path d='M16 40l9-10 7 6 6-7 10 11z' fill='var(--pb-acc)' fill-opacity='.60'/><path d='M22 49h20' stroke='#64748b' stroke-width='2.2' stroke-linecap='round'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>테두리 · 액자 스킨 15종 + 직접 편집 날짜</div>
+          <p class='g-desc'><b>② 테두리·액자 15종</b>에서 단색·이중선·둥근/원형·점선, 폴라로이드(한 줄 메모)·필름·빈티지 인화지·45° 액자, 그림자카드·베벨·네온빛·비네팅, 그라데이션·모서리 장식·우표 패턴·천조각을 골라보세요. 날짜 스탬프를 켜면 사진 위에서 손가락으로 이동·회전하고 <span class='tag'>T</span>로 글자도 직접 수정할 수 있습니다.</p>
+        </div>
       </article>
+
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><path d='M10 10h44v28L38 54H10z' fill='var(--pb-acc)' fill-opacity='.18' stroke='var(--pb-acc)' stroke-width='2'/><path d='M38 54V38h16z' fill='var(--pb-acc)' fill-opacity='.52' stroke='var(--pb-acc)' stroke-width='1.6'/><circle cx='24' cy='25' r='7' fill='none' stroke='#db2777' stroke-width='2.2'/><path d='M17 42h14' stroke='#10b981' stroke-width='2.4' stroke-linecap='round'/></svg></div>
-        <div class='g-body'><div class='g-title'>도형 사진채우기 · 모자이크 가리기 · 3D 말림/접기/들뜸</div><p class='g-desc'>닫힌 도형 하단 사진 아이콘으로 <b>도형 안에 사진 채우기</b>, 화살표 녹색 점으로 자유 곡선 굽히기, 도형 모자이크 가리기, 완성 사진 전체 <span class='tag'>3D구부림</span>(말림·접기·들뜸)을 적용합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='7' y='9' width='50' height='14' rx='5' fill='var(--pb-acc)' fill-opacity='.20'/><text x='16' y='19' font-size='8.5' font-weight='900' fill='var(--pb-acc)'>B</text><text x='27' y='19' font-size='8.5' font-weight='900' fill='var(--pb-acc)' text-decoration='underline'>U</text><text x='39' y='19' font-size='8.5' font-weight='900' fill='var(--pb-acc)'>A+</text><rect x='7' y='26' width='50' height='28' rx='7' fill='var(--pb-acc)' fill-opacity='.10' stroke='var(--pb-acc)' stroke-width='1.8'/><path d='M14 35h36M14 42h28M14 48h20' stroke='var(--pb-acc)' stroke-width='2.2' stroke-linecap='round'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>20줄 확장 미니 워드창 · 밑줄 3종 · 배경 크기 바 · 번호넣기</div>
+          <p class='g-desc'>한글 18종·영문 10종 글꼴을 <b>최대 20줄까지 넓어지는 워드 입력창</b>에서 편안하게 꾸며 보세요. 상단 벡터 툴바로 <b>글꼴 · 굵게 · 밑줄 3종(실선·점선·이중선) · 글자크기 · 줄간격 · 좌/중/우 정렬 · 색상</b>을 선택 영역 풀림 없이 연속 적용할 수 있으며, 입력창을 길게 누르는 브라우저 기본 복사·붙여넣기·커서 이동도 자연스럽게 함께 동작합니다.</p>
+          <p class='g-desc'>배경 모양 5종 중 <span class='tag'>사각배경</span> <span class='tag'>둥근</span> <span class='tag'>반구</span>를 고르시면 아래 크기 바가 글자는 그대로 두고 <b>배경 박스 크기만 섬세하게 조절</b>해 줍니다. 우측 상단 <span class='tag'>+ 추가</span>를 누르면 입력한 모습 그대로 04 창 안에 쏙 맞춰 배치되며, 편집 버튼(<span class='tag'>T</span> <span class='tag'>X</span> <span class='tag'>↘</span>)이 창 밖으로 숨지 않도록 자동 보호됩니다.</p>
+          <div class='tip'><b>💡 팁</b> 1글자든 긴 글이든 사진 위 <span class='tag'>T</span> 편집창에서 <span class='tag'>워드창</span> 버튼을 누르면 20줄 넓은 입력창으로 불러와 편하게 다듬을 수 있어요. 여러 장에 <span class='tag'>01</span>, <span class='tag'>a</span>, <span class='tag'>- 1 -</span> 연번을 넣을 때는 <span class='tag'>번호넣기</span>를 활용해 보세요.</div>
+        </div>
+      </article>
+
+      <article class='guide-item'>
+        <div class='thumb'><svg viewBox='0 0 64 64'><path d='M32 50s-16-10-19-20c-2-7 3-13 10-13 4 0 7 2 9 5 2-3 5-5 9-5 7 0 12 6 10 13-3 10-19 20-19 20z' fill='#ec4899' fill-opacity='.24' stroke='#db2777' stroke-width='2'/><path d='M16 14 Q32 4 48 16' fill='none' stroke='#10b981' stroke-width='2.6' stroke-linecap='round'/><polygon points='52,18 44,12 46,17 42,20' fill='#10b981'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>도형 사진 채우기(이동·확대·외곽선 OFF) · 화살표 커스텀</div>
+          <p class='g-desc'>하트·별·원·구름·말풍선 같은 닫힌 도형을 추가한 뒤 하단 녹색 사진 아이콘을 누르면 <b>도형 안에 내 사진을 채울 수 있어요</b>. 사진이 채워지면 나타나는 전용 바에서 <span class='tag'>✋사진이동</span>으로 내부 사진 위치를 맞추고, <span class='tag'>사진확대</span>(100~300%)로 크기를 조절하며, <span class='tag'>선OFF</span>를 눌러 외곽 테두리 없는 깔끔한 모양 사진으로 완성할 수 있습니다.</p>
+          <p class='g-desc'>화살표(<span class='tag'>화살</span> <span class='tag'>양화살</span> <span class='tag'>곡화살</span>)는 가운데 녹색 점으로 자유롭게 굽히고, <b>좌상단 보라 버튼</b>으로 <b>정삼각 ↔ 제비표삼각</b> 모양 전환, <b>하단 파랑 버튼</b>으로 화살촉 크기(S·M·L·XL)를 바꿀 수 있어요. 투명도를 낮춰도 선과 화살촉이 겹쳐 진해지지 않고 매끄럽게 표현됩니다.</p>
+        </div>
+      </article>
+
+      <article class='guide-item'>
+        <div class='thumb'><svg viewBox='0 0 64 64'><path d='M10 10h44v28L38 54H10z' fill='var(--pb-acc)' fill-opacity='.18' stroke='var(--pb-acc)' stroke-width='2'/><path d='M38 54V38h16z' fill='var(--pb-acc)' fill-opacity='.52' stroke='var(--pb-acc)' stroke-width='1.6'/><rect x='17' y='20' width='14' height='14' rx='3' fill='none' stroke='#f59e0b' stroke-width='2' stroke-dasharray='3 2'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>특수 효과 26종 · 도형 모자이크 가리기 · 3D 구부림</div>
+          <p class='g-desc'>흐림·모자이크·물결·빛번짐·이중노출·배경흐림 등 26종 효과와 손가락 부분 모자이크 칠하기를 지원해요. 스티커 도형 하단의 <span class='tag'>가리기</span>를 켜면 얼굴이나 번호판만 깔끔하게 가릴 수 있고, 완성된 사진 모서리를 입체적으로 꾸미는 <span class='tag'>3D구부림</span>(말림·종이접기·들뜸)도 즐겨 보세요.</p>
+        </div>
       </article>
     </section>
 
+    <!-- 05 저장 -->
     <section class='chapter' id='ch5'>
-      <div class='ch-head'><span class='ch-num'>05</span><h2 class='ch-title'>미리보기 · 원터치 저장</h2></div>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>05</span><h2 class='ch-title'>미리보기 · 원터치 저장 & 공유</h2></div>
+        <div class='ch-sub'>완성된 작품을 내 기기에 가장 편한 방식으로 저장해요</div>
+      </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='14' rx='7' fill='var(--pb-acc)'/><text x='32' y='20' text-anchor='middle' font-size='8.5' font-weight='900' fill='#fff'>바로 저장하기</text><rect x='8' y='30' width='22' height='22' rx='6' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='1.8'/><text x='19' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='#854d0e'>공유</text><rect x='34' y='30' width='22' height='22' rx='6' fill='var(--pb-acc-soft)' stroke='var(--pb-acc)' stroke-width='1.8'/><text x='45' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='var(--pb-acc)'>ZIP</text></svg></div>
-        <div class='g-body'><div class='g-title'>개별·꾸밈 vs 모두저장 2-트랙</div><p class='g-desc'>썸네일 짧게 누르면 선택/해제, <b>길게 누르면 확대 확인</b>됩니다. 기기에 맞춰 갤러리 바로저장, iOS 10장 분할 사진첩 저장, PC 폴더 스트리밍, 카톡 공유, ZIP/PDF 묶음 저장을 지원합니다.</p></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='14' rx='7' fill='var(--pb-acc)'/><text x='32' y='20' text-anchor='middle' font-size='8.5' font-weight='900' fill='#fff'>바로 저장하기</text><rect x='8' y='30' width='22' height='22' rx='6' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='1.8'/><text x='19' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='#854d0e'>공유</text><rect x='34' y='30' width='22' height='22' rx='6' fill='var(--pb-acc-soft)' stroke='var(--pb-acc)' stroke-width='1.8'/><text x='45' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='var(--pb-acc)'>PDF</text></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>개별·꾸밈 vs 모두저장 2-트랙 & 기기 맞춤 저장</div>
+          <p class='g-desc'>03·04에서 정성껏 작업한 사진과 04 전용 배경은 <span class='tag'>개별·꾸밈</span> 탭에, 02에서 일괄 변환한 사진은 <span class='tag'>모두저장</span> 탭에 깔끔하게 나뉘어 모입니다. 썸네일을 <b>짧게 누르면 선택/해제</b>, <b>길게 누르면 크게 확대</b>해 마지막까지 꼼꼼히 확인하실 수 있어요.</p>
+          <p class='g-desc'><b>안드로이드 갤러리 바로저장 · 아이폰 10장 안전 분할 사진첩 저장 · PC 폴더 자동 스트리밍 · 카톡 바로공유</b>는 물론, <span class='tag'>📄 PDF 파일저장</span>을 누르면 가로 사진 2장은 자동으로 보기 좋게 세로 한 장에 합본해 왜곡 없는 깔끔한 문서로 만들어 드립니다.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 안심·보안 -->
+    <section class='chapter' id='ch6'>
+      <div class='ch-head'>
+        <div class='ch-top'><span class='ch-num'>안심</span><h2 class='ch-title'>프라이버시 · 안전 보호 안내</h2></div>
+        <div class='ch-sub'>소중한 가족 사진과 증명사진을 마음 놓고 다루실 수 있어요</div>
+      </div>
+      <article class='guide-item'>
+        <div class='thumb'><svg viewBox='0 0 64 64'><path d='M32 8l18 7v15c0 12-7.5 21-18 26-10.5-5-18-14-18-26V15z' fill='var(--pb-acc)' fill-opacity='.18' stroke='var(--pb-acc)' stroke-width='2.2' stroke-linejoin='round'/><path d='M24 32l5.5 5.5L41 26' fill='none' stroke='var(--pb-acc)' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>100% 내 기기 안 처리 · 자동 메모리·파일 보호</div>
+          <p class='g-desc'>PicBox에서 불러오고 꾸민 모든 사진은 <b>외부 서버로 단 한 장도 전송되지 않으며</b>, 오직 사용 중인 스마트폰·태블릿·PC 내부에서만 안전하게 처리됩니다.</p>
+          <p class='g-desc'>또한 이미지 파일의 실제 헤더(매직바이트)를 자동 확인해 의심스러운 위장 파일(SVG 스크립트 등)을 차단하고, 기기 메모리를 보호하는 안전 상한선과 미사용 임시 이미지 자동 정리 기능으로 장시간 작업에도 쾌적하게 동작합니다. 작업을 마친 뒤 <span class='tag'>나가기</span>를 누르시면 작업 중이던 임시 사진 데이터가 즉시 말끔히 비워집니다.</p>
+        </div>
       </article>
     </section>
   </main>
 
+  <button type='button' id='fabTop' class='fab-top' aria-label='맨 위로 이동' title='맨 위로'>↑</button>
+
   <script>
     (function () {
       const STORE_SKIN = 'picbox_skin', STORE_SEASON = 'picbox_season';
-      const SKIN_NAMES = { darkroom:'클래식 암실', minimal:'모던 미니멀', vintage:'빈티지 필름', family:'웜 패밀리', pastel:'파스텔 소프트', season:'네이처 · 계절', cinema:'시네마틱', booth:'포토부스', gallery:'갤러리', darkpro:'다크 프로', t_neumorph:'네오모피즘', t_glass:'글라스모피즘', t_brushed:'브러시드 메탈', t_camleather:'카메라 가죽', t_kraft:'크래프트 박스', t_carbon:'카본 파이버', t_champagne:'샴페인 골드', t_stitch:'가죽 스티치', t_ceramic:'세라믹 화이트', t_concrete:'콘크리트', t_titanium:'티타늄 새틴', t_gunmetal:'건메탈 블랙', t_copper:'구리·청동', t_stainless:'헤어라인 스틸', t_diamond:'다이아몬드 판', t_pcb:'PCB 기판', t_segled:'7세그먼트 LED', t_scope:'오실로스코프', t_vumeter:'앰버 VU 미터', t_nixie:'닉시관' };
+      const SKIN_NAMES = {
+        darkroom:'클래식 암실', minimal:'모던 미니멀', vintage:'빈티지 필름', family:'웜 패밀리', pastel:'파스텔 소프트',
+        season:'네이처 · 계절', cinema:'시네마틱', booth:'포토부스', gallery:'갤러리', darkpro:'다크 프로',
+        t_neumorph:'네오모피즘', t_glass:'글라스모피즘', t_brushed:'브러시드 메탈', t_camleather:'카메라 가죽',
+        t_kraft:'크래프트 박스', t_carbon:'카본 파이버', t_champagne:'샴페인 골드', t_stitch:'가죽 스티치',
+        t_ceramic:'세라믹 화이트', t_concrete:'콘크리트', t_titanium:'티타늄 새틴', t_gunmetal:'건메탈 블랙',
+        t_copper:'구리·청동', t_stainless:'헤어라인 스틸', t_diamond:'다이아몬드 판', t_pcb:'PCB 기판',
+        t_segled:'7세그먼트 LED', t_scope:'오실로스코프', t_vumeter:'앰버 VU 미터', t_nixie:'닉시관'
+      };
       const SEASON_NAMES = { spring:'봄', summer:'여름', autumn:'가을', winter:'겨울' };
-      const readCookie = (n) => { try { const ps = (document.cookie || '').split(';'), p = n + '='; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(p)) return decodeURIComponent(s.slice(p.length)); } } catch (_) {} return ''; };
-      const readPref = (k, fb) => { const c = readCookie(k); if (c) return c; try { const l = localStorage.getItem(k); if (l) return l; } catch (_) {} return fb; };
-      const detectSeason = () => { const m = new Date().getMonth() + 1; return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter')); };
+      const readCookie = (n) => {
+        try {
+          const ps = (document.cookie || '').split(';'), p = n + '=';
+          for (let i = 0; i < ps.length; i++) {
+            const s = ps[i].trim();
+            if (s.startsWith(p)) return decodeURIComponent(s.slice(p.length));
+          }
+        } catch (_) {}
+        return '';
+      };
+      const readPref = (k, fb) => {
+        const c = readCookie(k); if (c) return c;
+        try { const l = localStorage.getItem(k); if (l) return l; } catch (_) {}
+        return fb;
+      };
+      const detectSeason = () => {
+        const m = new Date().getMonth() + 1;
+        return (m >= 3 && m <= 5) ? 'spring' : ((m >= 6 && m <= 8) ? 'summer' : ((m >= 9 && m <= 11) ? 'autumn' : 'winter'));
+      };
 
       function applyTheme() {
         let sk = readPref(STORE_SKIN, 'season'); if (!SKIN_NAMES[sk]) sk = 'season';
-        let sea = readPref(STORE_SEASON, 'auto');
+        const sea = readPref(STORE_SEASON, 'auto');
         document.body.dataset.skin = sk;
         let rs = '';
-        if (sk === 'season') { rs = (sea === 'auto' || !SEASON_NAMES[sea]) ? detectSeason() : sea; document.body.dataset.season = rs; }
-        else document.body.removeAttribute('data-season');
+        if (sk === 'season') {
+          rs = (sea === 'auto' || !SEASON_NAMES[sea]) ? detectSeason() : sea;
+          document.body.dataset.season = rs;
+        } else {
+          document.body.removeAttribute('data-season');
+        }
         const sub = document.getElementById('themeSub');
-        if (sub) sub.textContent = SKIN_NAMES[sk] + (rs ? ' (' + SEASON_NAMES[rs] + ')' : '') + ' 테마 적용 · 세로 스크롤';
+        if (sub) sub.textContent = SKIN_NAMES[sk] + (rs ? ' (' + SEASON_NAMES[rs] + ')' : '') + ' 테마 연동 · 친절한 기능 가이드';
       }
       applyTheme();
       window.addEventListener('focus', applyTheme);
       window.addEventListener('storage', applyTheme);
-      window.addEventListener('message', (ev) => { if (ev.origin === location.origin && ev.data && ev.data.type === 'PICBOX_SYNC_THEME') applyTheme(); });
+      window.addEventListener('message', (ev) => {
+        if (ev.origin === location.origin && ev.data && ev.data.type === 'PICBOX_SYNC_THEME') applyTheme();
+      });
 
       document.getElementById('btnBack').addEventListener('click', () => {
-        if (window.parent && window.parent !== window) { try { window.parent.postMessage({ type: 'PICBOX_CLOSE_HELP' }, location.origin); return; } catch (_) {} }
+        if (window.parent && window.parent !== window) {
+          try { window.parent.postMessage({ type: 'PICBOX_CLOSE_HELP' }, location.origin); return; } catch (_) {}
+        }
         if (history.length > 1) history.back(); else location.href = './index.html';
       });
 
@@ -238,13 +467,19 @@
       });
       if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver((entries) => {
-          entries.forEach((en) => { if (en.isIntersecting) chips.forEach((c) => c.classList.toggle('active', c.dataset.to === en.target.id)); });
-        }, { rootMargin: '-25% 0px -60% 0px' });
+          entries.forEach((en) => {
+            if (en.isIntersecting) chips.forEach((c) => c.classList.toggle('active', c.dataset.to === en.target.id));
+          });
+        }, { rootMargin: '-28% 0px -56% 0px' });
         chapters.forEach((ch) => io.observe(ch));
       }
 
-      const searchIn = document.getElementById('helpSearch'), meta = document.getElementById('searchMeta'), empty = document.getElementById('searchEmpty'), wrap = document.getElementById('guideWrap');
-      const clearMarks = () => wrap.querySelectorAll('mark.hl').forEach((m) => { const p = m.parentNode; if (!p) return; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+      const searchIn = document.getElementById('helpSearch'), meta = document.getElementById('searchMeta');
+      const empty = document.getElementById('searchEmpty'), wrap = document.getElementById('guideWrap');
+      const clearMarks = () => wrap.querySelectorAll('mark.hl').forEach((m) => {
+        const p = m.parentNode; if (!p) return;
+        p.replaceChild(document.createTextNode(m.textContent), m); p.normalize();
+      });
       const markText = (root, q) => {
         const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = []; let n;
         while ((n = w.nextNode())) if (n.nodeValue && n.nodeValue.toLowerCase().includes(q)) list.push(n);
@@ -260,11 +495,13 @@
         });
       };
       const runSearch = (raw) => {
-        clearMarks(); const q = String(raw || '').trim().toLowerCase();
+        clearMarks();
+        const q = String(raw || '').trim().toLowerCase();
         chapters.forEach((c) => c.classList.remove('miss'));
         wrap.querySelectorAll('.guide-item').forEach((it) => it.classList.remove('miss'));
         if (!q) { document.body.classList.remove('searching'); meta.classList.remove('show'); empty.classList.remove('show'); return; }
-        document.body.classList.add('searching'); let hits = 0;
+        document.body.classList.add('searching');
+        let hits = 0;
         chapters.forEach((ch) => {
           let chHit = false;
           ch.querySelectorAll('.guide-item').forEach((it) => {
@@ -274,12 +511,22 @@
           });
           ch.classList.toggle('miss', !chHit);
         });
-        meta.textContent = '"' + raw.trim() + '" 검색 결과: ' + hits + '개 항목';
+        meta.textContent = '"' + raw.trim() + '" 검색 결과: ' + hits + '개 안내';
         meta.classList.add('show');
         empty.classList.toggle('show', hits === 0);
       };
       searchIn.addEventListener('input', () => runSearch(searchIn.value));
       document.getElementById('btnSearchClr').addEventListener('click', () => { searchIn.value = ''; runSearch(''); searchIn.focus(); });
+      document.getElementById('quickTags').addEventListener('click', (e) => {
+        const b = e.target.closest('.qt-btn'); if (!b) return;
+        searchIn.value = b.dataset.q || ''; runSearch(searchIn.value);
+      });
+
+      const fabTop = document.getElementById('fabTop');
+      window.addEventListener('scroll', () => {
+        if (fabTop) fabTop.classList.toggle('show', window.scrollY > 220);
+      }, { passive: true });
+      if (fabTop) fabTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     })();
   </script>
 </body>
