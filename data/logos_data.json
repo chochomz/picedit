@@ -1,6 +1,6 @@
 {
-  "version": "2.5.2",
-  "intervalMin": 0.3,
+  "version": "2.5.5",
+  "intervalMin": 1,
   "items": [
     {
       "id": 1,
@@ -83,6 +83,6 @@
       "ref": "(마가복음 8:36)"
     }
   ],
-  "updatedAt": "2026-12-18T15:05:38.361Z",
+  "updatedAt": "2026-12-19T11:39:38.038Z",
   "statsUrl": "https://script.google.com/macros/s/AKfycbwK9cf8fwMXXmiMrMlcWX4u4IqUhqLvdHepNVHU2RhZwqGc4TFJaiX1GfEx7FuC_HdE7A/exec"
 }
