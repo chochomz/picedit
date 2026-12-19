@@ -137,18 +137,15 @@ window.OverlayEditor = (function () {
     c.drawImage(arrowScratch, -padW * 0.5, -padH * 0.5, padW, padH);
   }
   function drawFilledShapeImage(c, fillImg, box, it) {
-    const hw = box.w * 0.5, hh = box.h * 0.5;
     const nw = fillImg.naturalWidth, nh = fillImg.naturalHeight;
-    const sr = nw / Math.max(1, nh), dr = box.w / Math.max(1, box.h);
-    let sw0 = nw, sh0 = nh;
-    if (sr > dr) sw0 = nh * dr; else sh0 = nw / dr;
-    const zm = Math.max(1, Math.min(3.5, Number(it.fillImgZoom) || 1));
-    const sw = sw0 / zm, sh = sh0 / zm;
-    const maxOx = Math.max(0, (nw - sw) * 0.5), maxOy = Math.max(0, (nh - sh) * 0.5);
-    const ox = Math.max(-1, Math.min(1, Number(it.fillImgOffX) || 0));
-    const oy = Math.max(-1, Math.min(1, Number(it.fillImgOffY) || 0));
-    const sx = (nw - sw) * 0.5 + ox * maxOx, sy = (nh - sh) * 0.5 + oy * maxOy;
-    c.drawImage(fillImg, sx, sy, sw, sh, -hw, -hh, box.w, box.h);
+    if (!(nw > 0 && nh > 0)) return;
+    const baseS = Math.max(box.w / nw, box.h / nh);
+    const zm = Math.max(0.2, Math.min(3.5, Number(it.fillImgZoom) || 1));
+    const dw = nw * baseS * zm, dh = nh * baseS * zm;
+    const ox = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffX) || 0));
+    const oy = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffY) || 0));
+    if (it.fill) { c.fillStyle = it.color || '#ffffff'; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
+    c.drawImage(fillImg, -dw * 0.5 + ox * box.w, -dh * 0.5 + oy * box.h, dw, dh);
   }
   function buildBentBlockArrowPath(c, box, g) {
     const hh = box.h * 0.5, steps = 16, sEnd = 0.72;
@@ -226,9 +223,9 @@ window.OverlayEditor = (function () {
   function normalizeRuns(runs, fallbackText, fb) {
     const f = fb || {};
     if (Array.isArray(runs) && runs.length) {
-      return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none' }));
+      return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none', align: r.align || f.align || '' }));
     }
-    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10, underline: f.underline || 'none' }];
+    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10, underline: f.underline || 'none', align: f.align || '' }];
   }
 
   function splitRunsToLines(runs) {
@@ -255,7 +252,8 @@ window.OverlayEditor = (function () {
         outSegs.push(Object.assign({}, s, { fpx, w })); lineW += w;
       }
       const lineH = lineMaxF * lh; if (lineW > maxW) maxW = lineW; totalH += lineH;
-      measured.push({ segs: outSegs, lineW, lineH, lineMaxF });
+      const lineAl = (outSegs.find((s) => s.align) || {}).align || '';
+      measured.push({ segs: outSegs, lineW, lineH, lineMaxF, align: lineAl });
     }
     return { lines: measured, maxW, totalH, maxFontPx };
   }
@@ -265,7 +263,8 @@ window.OverlayEditor = (function () {
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (let li = 0; li < m.lines.length; li++) {
       const ln = m.lines[li], ly = curY + ln.lineH * 0.5;
-      let curX = align === 'left' ? -m.maxW * 0.5 : (align === 'right' ? (m.maxW * 0.5 - ln.lineW) : -ln.lineW * 0.5);
+      const lnAl = ln.align || align || 'center';
+      let curX = lnAl === 'left' ? -m.maxW * 0.5 : (lnAl === 'right' ? (m.maxW * 0.5 - ln.lineW) : -ln.lineW * 0.5);
       for (let si = 0; si < ln.segs.length; si++) {
         const seg = ln.segs[si], col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
         c.save(); c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}`;
@@ -835,7 +834,7 @@ window.OverlayEditor = (function () {
     const hit = hitTestItem(pt);
     if (hit) {
       const now = Date.now();
-      if ((hit.kind === 'text' || isTextableShape(hit)) && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
+      if (hit.kind === 'text' && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
       lastTap = { time: now, id: hit.id }; selectedId = hit.id;
       const idx = items.indexOf(hit); if (idx >= 0 && idx < items.length - 1) { items.splice(idx, 1); items.push(hit); }
       if (shapePhotoPanId && shapePhotoPanId !== hit.id) shapePhotoPanId = null;
@@ -880,9 +879,11 @@ window.OverlayEditor = (function () {
       it.rot = Math.round(deg * 10) / 10; requestDraw();
     } else if (drag.kind === 'panShapePhoto') {
       drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
-      const dx = (pt.x - drag.startX) / Math.max(24, box.w * 0.55), dy = (pt.y - drag.startY) / Math.max(24, box.h * 0.55);
-      it.fillImgOffX = Math.max(-1, Math.min(1, drag.origOx - dx));
-      it.fillImgOffY = Math.max(-1, Math.min(1, drag.origOy - dy));
+      const rad = (-(it.rot || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+      const rawDx = pt.x - drag.startX, rawDy = pt.y - drag.startY;
+      const locDx = rawDx * cos - rawDy * sin, locDy = rawDx * sin + rawDy * cos;
+      it.fillImgOffX = Math.max(-1.4, Math.min(1.4, drag.origOx + locDx / Math.max(24, box.w)));
+      it.fillImgOffY = Math.max(-1.4, Math.min(1.4, drag.origOy + locDy / Math.max(24, box.h)));
       requestDraw();
     } else if (drag.kind === 'bend') {
       drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(pt, it), hw = box.w * 0.5;
@@ -1092,6 +1093,7 @@ window.OverlayEditor = (function () {
       if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; });
       if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; });
       if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; });
+      if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; });
     }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it);

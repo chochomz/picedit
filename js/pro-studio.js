@@ -322,7 +322,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee'
+    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl', tplCat: 'card', tplId: ''
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -382,7 +382,14 @@ window.ProStudio = (function () {
       ctx.fillStyle = map[k] || '#ffffff'; ctx.fillRect(0, 0, w, h);
     } else if (opts.cat === 'grad') {
       const pair = (k === 'customGrad') ? [opts.c1 || '#a1c4fd', opts.c2 || '#fbc2eb'] : (BG_GRADS[k] || BG_GRADS.sunset);
-      const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]);
+      const gd = opts.gradDir || 'tl';
+      let g;
+      if (gd === 'center') g = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.54);
+      else if (gd === 'tr') g = ctx.createLinearGradient(w, 0, 0, h);
+      else if (gd === 'bl') g = ctx.createLinearGradient(0, h, w, 0);
+      else if (gd === 'br') g = ctx.createLinearGradient(w, h, 0, 0);
+      else g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, pair[0]); g.addColorStop(1, pair[1]);
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     } else {
       if (k === 'grid') {
@@ -656,11 +663,14 @@ window.ProStudio = (function () {
     bgCard.appendChild(bgHd);
     const runBg = (opts) => {
       if (!hooks || !hooks.applyBackgroundSheet) return;
-      generateBgSheetBlob(Object.assign({ ratio: subState.bgRatio, c1: subState.bgColor1, c2: subState.bgColor2 }, opts)).then((res) => { if (res && res.blob) hooks.applyBackgroundSheet(res); }).catch(() => toast('배경 생성 오류'));
+      generateBgSheetBlob(Object.assign({ ratio: subState.bgRatio, c1: subState.bgColor1, c2: subState.bgColor2, gradDir: subState.bgGradDir }, opts)).then((res) => { if (res && res.blob) hooks.applyBackgroundSheet(res); }).catch(() => toast('배경 생성 오류'));
     };
-    const bUpload = el('button', 'ps-bg-upload-btn', '🖼 배경불러오기 (내 기기 사진)'); bUpload.type = 'button';
+    const topActRow = el('div', 'ps-bg-top-row');
+    const bUpload = el('button', 'ps-bg-upload-btn', '🖼 배경불러오기'); bUpload.type = 'button';
     bUpload.addEventListener('click', () => pickLocalImageUrl((u) => { runBg({ cat: 'photo', imgUrl: u, label: '배경사진' }); setTimeout(pruneUnusedBlobUrls, 1500); }));
-    bgCard.appendChild(bUpload);
+    const bClearStage = el('button', 'ps-bg-clear-btn', '창 비우기'); bClearStage.type = 'button';
+    bClearStage.addEventListener('click', () => { if (hooks && hooks.clearStage04) hooks.clearStage04(); });
+    topActRow.append(bUpload, bClearStage); bgCard.appendChild(topActRow);
     const ratRow = el('div', 'ps-btn-grid cols-5');
     [['3:4','세로3:4'],['a4','A4세로'],['1:1','정사각'],['4:3','가로4:3'],['16:9','와이드']].forEach(([rk, lb]) => {
       const b = el('button', 'ps-chip slim' + (subState.bgRatio === rk ? ' active' : ''), lb); b.type = 'button';
@@ -697,6 +707,13 @@ window.ProStudio = (function () {
       const bAppG = el('button', 'ps-chip slim pri', '2색 적용'); bAppG.type = 'button'; bAppG.addEventListener('click', () => { subState.bgKey = 'customGrad'; runBg({ cat: 'grad', key: 'customGrad', label: '맞춤그라데' }); });
       cRow.append(mkGC('시작색', subState.bgColor1, (hx) => { subState.bgColor1 = hx; renderActivePanel(); }), mkGC('끝색', subState.bgColor2, (hx) => { subState.bgColor2 = hx; renderActivePanel(); }), bAppG);
       bgCard.appendChild(cRow);
+      const dirRow = el('div', 'ps-btn-grid cols-5');
+      [['tl','좌상'],['tr','우상'],['center','중앙'],['bl','좌하'],['br','우하']].forEach(([dk, dl]) => {
+        const bdBtn = el('button', 'ps-chip slim' + (subState.bgGradDir === dk ? ' active' : ''), dl); bdBtn.type = 'button';
+        bdBtn.addEventListener('click', () => { subState.bgGradDir = dk; const curK = BG_GRADS[subState.bgKey] ? subState.bgKey : 'customGrad'; runBg({ cat: 'grad', key: curK, gradDir: dk, label: '그라데배경' }); renderActivePanel(); });
+        dirRow.appendChild(bdBtn);
+      });
+      bgCard.appendChild(dirRow);
     } else {
       const r = el('div', 'ps-btn-grid cols-3');
       [['grid','모눈노트'],['lined','줄노트'],['hanji','한지종이'],['dots','도트카드'],['invite','초대장금선'],['magazine','매거진표지']].forEach(([k, lb]) => {
@@ -706,22 +723,31 @@ window.ProStudio = (function () {
       bgCard.appendChild(r);
     }
     const preWrap = el('div', 'ps-bg-preset-wrap');
-    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 프리셋 (원터치 추가 · 모든 도구 편집 가능)'));
-    const preRow = el('div', 'ps-bg-preset-row');
-    [
-      { key: 'grid', cat: 'cover', name: '모눈노트' },
-      { key: 'sunset', cat: 'grad', name: '노을' },
-      { key: 'invite', cat: 'cover', name: '초대장' },
-      { key: 'magazine', cat: 'cover', name: '매거진' },
-      { key: 'hanji', cat: 'cover', name: '한지' }
-    ].forEach((pr) => {
-      const b = el('button', 'ps-bg-thumb-btn' + (subState.bgKey === pr.key ? ' active' : '')); b.type = 'button';
-      const sw = el('span', 'ps-bg-thumb-sw'); sw.dataset.pre = pr.key;
-      b.append(sw, el('span', 'ps-bg-thumb-nm', pr.name));
-      b.addEventListener('click', () => { subState.bgCat = pr.cat; subState.bgKey = pr.key; runBg({ cat: pr.cat, key: pr.key, label: pr.name }); renderActivePanel(); });
-      preRow.appendChild(b);
-    });
-    preWrap.appendChild(preRow); bgCard.appendChild(preWrap);
+    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 템플릿 (50종 · 좌우 슬라이드 · 즉시 편집)'));
+    const BT = window.BgTemplates;
+    if (BT && Array.isArray(BT.CATEGORIES)) {
+      const cTabs = el('div', 'ps-sub-tabs cols-5');
+      BT.CATEGORIES.forEach((cat) => {
+        const b = el('button', 'ps-sub-tab' + (subState.tplCat === cat.id ? ' active' : ''), cat.icon + cat.name); b.type = 'button';
+        b.addEventListener('click', () => { subState.tplCat = cat.id; renderActivePanel(); });
+        cTabs.appendChild(b);
+      });
+      preWrap.appendChild(cTabs);
+      const strip = el('div', 'ps-tpl-strip');
+      BT.listByCat(subState.tplCat).forEach((tpl) => {
+        const card = el('button', 'ps-tpl-card' + (subState.tplId === tpl.id ? ' active' : '')); card.type = 'button';
+        const pic = el('span', 'ps-tpl-pic'), im = document.createElement('img');
+        im.src = BT.getThumbUrl(tpl.id); im.alt = tpl.name; im.draggable = false;
+        pic.appendChild(im); card.append(pic, el('span', 'ps-tpl-nm', tpl.name));
+        card.addEventListener('click', () => {
+          subState.tplId = tpl.id;
+          BT.buildTemplatePayload(tpl.id).then((res) => { if (res && res.blob && hooks && hooks.applyBackgroundSheet) hooks.applyBackgroundSheet(res); renderActivePanel(); }).catch(() => toast('템플릿 생성 오류'));
+        });
+        strip.appendChild(card);
+      });
+      preWrap.appendChild(strip);
+    }
+    bgCard.appendChild(preWrap);
     wrap.appendChild(bgCard);
 
     const bdCard = el('div', 'ps-sec-card');
@@ -1144,8 +1170,8 @@ window.ProStudio = (function () {
         } else {
           const pBox = el('div', 'ps-shape-photo-bar'), r1 = el('div', 'ps-btn-grid cols-5');
           const panOn = !!(window.OverlayEditor.isShapePhotoPan && window.OverlayEditor.isShapePhotoPan());
-          const bPan = el('button', 'ps-chip slim' + (panOn ? ' active' : ''), panOn ? '✋이동ON' : '✋사진이동'); bPan.type = 'button';
-          bPan.addEventListener('click', () => { if (!ensureReady()) return; const on = window.OverlayEditor.setShapePhotoPan(!panOn); toast(on ? '도형 안을 손가락으로 끌어 사진 위치 이동' : '도형 이동 모드로 복귀'); renderActivePanel(); });
+          const bPan = el('button', 'ps-chip slim' + (panOn ? ' active' : ''), panOn ? '이동ON' : '사진이동'); bPan.type = 'button';
+          bPan.addEventListener('click', () => { if (!ensureReady()) return; const on = window.OverlayEditor.setShapePhotoPan(!panOn); toast(on ? '도형 안을 상하좌우로 끌어 사진 위치 이동' : '도형 이동 모드로 복귀'); renderActivePanel(); });
           const bNoSt = el('button', 'ps-chip slim' + (sel.fillImgNoStroke ? ' active' : ''), sel.fillImgNoStroke ? '선OFF' : '선ON'); bNoSt.type = 'button';
           bNoSt.addEventListener('click', () => { if (!ensureReady()) return; window.OverlayEditor.updateItem(sel.id, { fillImgNoStroke: !sel.fillImgNoStroke }, true); renderActivePanel(); });
           const bRep = el('button', 'ps-chip slim', '교체'); bRep.type = 'button';
@@ -1155,7 +1181,15 @@ window.ProStudio = (function () {
           const bRm = el('button', 'ps-chip slim', '제거'); bRm.type = 'button';
           bRm.addEventListener('click', () => { if (!ensureReady()) return; window.OverlayEditor.clearShapePhoto(sel.id); pruneUnusedBlobUrls(); toast('도형 사진 제거됨'); renderActivePanel(); });
           r1.append(bPan, bNoSt, bRep, bRst, bRm); pBox.appendChild(r1);
-          pBox.appendChild(makeSliderRow('사진확대', 100, 300, 5, Math.round((Number(sel.fillImgZoom) || 1) * 100), '%', (v) => { if (ensureReady()) window.OverlayEditor.updateItem(sel.id, { fillImgZoom: v / 100 }, false); }));
+          const curZ = Math.max(0.2, Math.min(3.0, Number(sel.fillImgZoom) || 1));
+          const zToSl = (z) => z <= 1 ? Math.round(((z - 0.2) / 0.8) * 50) : Math.round(50 + ((z - 1) / 2.0) * 50);
+          const slToZ = (s) => s <= 50 ? (0.2 + (s / 50) * 0.8) : (1.0 + ((s - 50) / 50) * 2.0);
+          const zRow = el('div', 'ps-sl-row'); zRow.appendChild(el('span', 'ps-sl-lbl', '사진크기'));
+          const zBox = el('div', 'ps-mid-sl-box'), zIn = el('input', 'ps-sl-in');
+          zIn.type = 'range'; zIn.min = '0'; zIn.max = '100'; zIn.step = '1'; zIn.value = String(zToSl(curZ));
+          const zVal = el('span', 'ps-sl-val', Math.round(curZ * 100) + '%');
+          zIn.addEventListener('input', () => { const nz = Math.round(slToZ(Number(zIn.value)) * 100) / 100; zVal.textContent = Math.round(nz * 100) + '%'; if (ensureReady()) window.OverlayEditor.updateItem(sel.id, { fillImgZoom: nz }, false); });
+          zBox.appendChild(zIn); zRow.append(zBox, zVal); pBox.appendChild(zRow);
           wrap.appendChild(pBox);
         }
       }

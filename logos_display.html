@@ -135,7 +135,7 @@
   async function deriveAesKey(secret) { const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']); return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: hexToBytes(ADMIN_SALT_HEX), iterations: 60000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 
   let failCnt = 0, sessionSecret = '', idleTimer = null, editId = null, pvIdx = 0;
-  let data = { version: '2.5.4', intervalMin: 5, updatedAt: '', items: [] };
+  let data = { version: '2.5.5', intervalMin: 5, updatedAt: '', items: [] };
   const STATS_URL_KEY = 'picbox_stats_url';
   function readLock() { let v = 0; try { v = Math.max(v, Number(localStorage.getItem(LOCK_KEY)) || 0, Number(sessionStorage.getItem(LOCK_KEY)) || 0); } catch (_) {} return v; }
   function writeLock(ts) { try { if (ts) { localStorage.setItem(LOCK_KEY, String(ts)); sessionStorage.setItem(LOCK_KEY, String(ts)); } else { localStorage.removeItem(LOCK_KEY); sessionStorage.removeItem(LOCK_KEY); } } catch (_) {} }
@@ -148,8 +148,8 @@
     try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) srv = await r.json(); } catch (_) {}
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && Array.isArray(c.items) && c.items.length) loc = c; } catch (_) {}
     let loaded = srv; if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) loaded = loc;
-    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.5.4', intervalMin: 5, items: [] }, loaded);
-    else data = { version: '2.5.4', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
+    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.5.5', intervalMin: 5, items: [] }, loaded);
+    else data = { version: '2.5.5', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
     $('inMin').value = String(Math.max(0.1, Number(data.intervalMin) || 5)); syncMinChips(); renderList(); showMistPreview(false);
     const initSu = data.statsUrl || localStorage.getItem(STATS_URL_KEY) || ''; if ($('inStatsUrl')) $('inStatsUrl').value = initSu; loadStatsDashboard();
     if (window.crypto && window.crypto.subtle && sessionSecret) { try { const raw = JSON.parse(localStorage.getItem(ENC_PAT_KEY) || 'null'); if (raw && raw.iv && raw.ct) { const key = await deriveAesKey(sessionSecret), pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: hexToBytes(raw.iv) }, key, hexToBytes(raw.ct)); $('ghPat').value = new TextDecoder().decode(pt); } } catch (_) {} }
@@ -182,7 +182,7 @@
     if ($('stStatus')) $('stStatus').textContent = '통계 불러오는 중…';
     try { const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=summary&t=' + Date.now(), { redirect: 'follow' }); if (!res.ok) throw new Error('HTTP ' + res.status); const j = await res.json(); if (!j || !j.ok) throw new Error('응답 형식 오류'); $('stDayV').textContent = String(j.today.v || 0); $('stDaySub').textContent = '고유 ' + (j.today.u || 0) + ' · 저장 ' + (j.today.s || 0); $('stWeekV').textContent = String(j.week.v || 0); $('stWeekSub').textContent = '고유 ' + (j.week.u || 0) + ' · 저장 ' + (j.week.s || 0); $('stTotV').textContent = String(j.total.v || 0); $('stTotSub').textContent = '고유 ' + (j.total.u || 0) + ' · 저장 ' + (j.total.s || 0); renderStatsBars(j.daily || []); $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')'; } catch (err) { if ($('stStatus')) $('stStatus').textContent = '통계 조회 실패: ' + err.message; }
   }
-  function buildPayload() { data.version = '2.5.4'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = ($('inStatsUrl') && $('inStatsUrl').value || '').trim(); if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(su)) data.statsUrl = su; else if (!su) delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
+  function buildPayload() { data.version = '2.5.5'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = ($('inStatsUrl') && $('inStatsUrl').value || '').trim(); if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(su)) data.statsUrl = su; else if (!su) delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
 
   $('loginForm').addEventListener('submit', async (e) => { e.preventDefault(); const now = Date.now(), until = readLock(); if (until > now) { toast('잠금 상태 · ' + Math.ceil((until - now) / 1000) + '초 후 재시도'); return; } const em = ($('inEmail').value || '').trim().toLowerCase(), pw = ($('inPass').value || '').trim(); $('btnLogin').disabled = true; $('btnLogin').textContent = '암호 검증 중…'; try { const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000); if (constTimeEq(h, ADMIN_HASH_HEX)) { failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw; $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden'); touchIdle(); await loadData(); toast('보안 인증 완료'); } else { failCnt++; if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); } else toast('이메일 또는 보안 암호키 불일치 (' + failCnt + '/5)'); } } finally { $('btnLogin').disabled = false; $('btnLogin').textContent = '보안 로그인'; } });
   $('btnLogout').addEventListener('click', () => doLogout('안전하게 로그아웃 되었습니다'));

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.5.4';
+  window.__PICBOX_VER = '2.5.5';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -95,10 +95,11 @@
 
   function syncEditorEmptyMessages() {
     const has03 = !!getEditPhoto03(), has04 = !!getEditPhoto();
-    const msg = state.photos.length === 0 ? '02번 [사진선택/불러오기]에서\n사진을 불러온 뒤 [선택적용]을 눌러주세요' : '02번에서 작업할 사진을 선택(✓)한 뒤\n[선택적용] 또는 [모두적용]을 눌러주세요';
+    const msg03 = state.photos.length === 0 ? '02번 [사진선택/불러오기]에서\n사진을 불러온 뒤 [선택적용]을 눌러주세요' : '02번에서 작업할 사진을 선택(✓)한 뒤\n[선택적용] 또는 [모두적용]을 눌러주세요';
+    const msg04 = '02번 사진선택/불러오기 또는\n배경·테두리 기능에서 불러와서 작업하세요.';
     const cEmp = $('cropEmpty'), oEmp = $('ovEmpty');
-    if (cEmp) { cEmp.textContent = msg; cEmp.classList.toggle('hidden', has03); }
-    if (oEmp) { oEmp.textContent = msg; oEmp.classList.toggle('hidden', has04); }
+    if (cEmp) { cEmp.textContent = msg03; cEmp.classList.toggle('hidden', has03); }
+    if (oEmp) { oEmp.textContent = msg04; oEmp.classList.toggle('hidden', has04); }
   }
 
   function renderEditorNavBars() {
@@ -185,17 +186,27 @@
   function getFontLabelByFam(fam) { const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : []; for (let g = 0; g < grps.length; g++) { const f = grps[g].items.find((x) => x.fam === fam); if (f) return f.name; } return '본고딕'; }
   function srToEditorPx(sr, isInline) { const sz = Math.max(5, Math.min(50, Math.round((sr || 0.10) * 200))); return isInline ? Math.max(12, Math.min(30, Math.round(11 + sz * 0.38))) : Math.max(12, Math.min(18, Math.round(10 + sz * 0.2))); }
 
+  function isLightHexColor(hex) {
+    const m = String(hex || '').replace('#', '').trim();
+    if (m.length !== 6) return false;
+    return (parseInt(m.slice(0, 2), 16) * 0.299 + parseInt(m.slice(2, 4), 16) * 0.587 + parseInt(m.slice(4, 6), 16) * 0.114) > 152;
+  }
+  function syncEditorAutoContrast(hexColor) {
+    const light = isLightHexColor(hexColor || state.ovStyle.color || '#111827');
+    if ($('ovInlineWrap')) $('ovInlineWrap').classList.toggle('light-bg', !light);
+    if ($('ovRichEditor')) $('ovRichEditor').classList.toggle('dark-bg', light);
+  }
   function extractRunsFromRichEl(rootEl, fallbackStyle) {
-    const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
+    const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', align: state.ovStyle.align || 'center', sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
     const runs = [];
-    const pushSeg = (text, st) => { if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return; const ul = st.underline || 'none'; const last = runs[runs.length - 1]; if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && (last.underline || 'none') === ul && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean; else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, underline: ul, sizeRatio: st.sizeRatio }); };
+    const pushSeg = (text, st) => { if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return; const ul = st.underline || 'none', al = st.align || ''; const last = runs[runs.length - 1]; if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && (last.underline || 'none') === ul && (last.align || '') === al && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean; else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, underline: ul, align: al, sizeRatio: st.sizeRatio }); };
     const walk = (node, curSt, isFirst) => {
       if (!node) return; if (node.nodeType === 3) { pushSeg(node.nodeValue || '', curSt); return; }
       if (node.nodeType !== 1) return; if (node.tagName === 'BR') { pushSeg('\n', curSt); return; }
       if ((node.tagName === 'DIV' || node.tagName === 'P') && !isFirst && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) pushSeg('\n', curSt);
       const nextSt = Object.assign({}, curSt);
-      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.025, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
-      if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily; if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); }
+      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.025, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
+      if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily; if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); if (node.style.textAlign && !node.dataset.align) nextSt.align = node.style.textAlign; }
       for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], nextSt, i === 0);
     };
     if (rootEl) for (let i = 0; i < rootEl.childNodes.length; i++) walk(rootEl.childNodes[i], fb, i === 0);
@@ -213,8 +224,57 @@
 
   function renderRunsToRichEl(el, runs, fallbackText, isInline) {
     if (!el) return; el.textContent = '';
-    const list = (Array.isArray(runs) && runs.length) ? runs : (fallbackText ? [{ text: fallbackText, fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: state.ovStyle.fontSize / 200 }] : []);
-    list.forEach((r) => { String(r.text || '').split('\n').forEach((part, idx) => { if (idx > 0) el.appendChild(document.createElement('br')); if (part.length > 0) el.appendChild(createStyledSpan(part, r, isInline)); }); });
+    const list = (Array.isArray(runs) && runs.length) ? runs : (fallbackText ? [{ text: fallbackText, fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', align: state.ovStyle.align || 'center', sizeRatio: state.ovStyle.fontSize / 200 }] : []);
+    const lines = [[]];
+    list.forEach((r) => { String(r.text || '').split('\n').forEach((part, idx) => { if (idx > 0) lines.push([]); if (part.length > 0) lines[lines.length - 1].push(Object.assign({}, r, { text: part })); }); });
+    lines.forEach((ln) => {
+      const al = (ln[0] && ln[0].align) || state.ovStyle.align || 'center';
+      const div = document.createElement('div'); div.className = 'ov-p'; div.dataset.align = al; div.style.textAlign = al;
+      if (!ln.length) div.appendChild(document.createElement('br'));
+      else ln.forEach((seg) => div.appendChild(createStyledSpan(seg.text, seg, isInline)));
+      el.appendChild(div);
+    });
+  }
+  function applyAlignToCursorParagraph(ed, align) {
+    if (!ed) return false;
+    const sel = window.getSelection(); let rng = null;
+    if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) rng = sel.getRangeAt(0);
+    else if (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer)) rng = savedRichRange.cloneRange();
+    if (!rng) return false;
+    const findBlock = (n) => { let c = n; while (c && c.parentNode !== ed) c = c.parentNode; return c; };
+    const topNodes = Array.from(ed.childNodes);
+    if (!topNodes.length) { const d = document.createElement('div'); d.className = 'ov-p'; d.dataset.align = align; d.style.textAlign = align; d.appendChild(document.createElement('br')); ed.appendChild(d); return true; }
+    let bStart = findBlock(rng.startContainer === ed ? topNodes[Math.min(topNodes.length - 1, rng.startOffset)] : rng.startContainer);
+    let bEnd = findBlock(rng.endContainer === ed ? topNodes[Math.min(topNodes.length - 1, Math.max(0, rng.endOffset - 1))] : rng.endContainer);
+    let i0 = topNodes.indexOf(bStart), i1 = topNodes.indexOf(bEnd);
+    if (i0 < 0) i0 = 0; if (i1 < 0) i1 = i0; if (i0 > i1) [i0, i1] = [i1, i0];
+    const targetBlocks = topNodes.slice(i0, i1 + 1);
+    let hit = false;
+    if (targetBlocks.every((n) => n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P'))) {
+      targetBlocks.forEach((d) => { d.classList.add('ov-p'); d.dataset.align = align; d.style.textAlign = align; hit = true; });
+    } else {
+      const pNodes = getCursorParagraphNodes(ed);
+      if (pNodes.length) {
+        const wrap = document.createElement('div'); wrap.className = 'ov-p'; wrap.dataset.align = align; wrap.style.textAlign = align;
+        ed.insertBefore(wrap, pNodes[0]);
+        pNodes.forEach((n) => wrap.appendChild(n));
+        hit = true;
+      }
+    }
+    return hit;
+  }
+  function syncWordBarFromCursor(ed) {
+    if (!ed) return;
+    const pNodes = getCursorParagraphNodes(ed); if (!pNodes.length) return;
+    const first = pNodes[0];
+    if (first && first.nodeType === 1) {
+      const al = (first.dataset && first.dataset.align) || (first.style && first.style.textAlign) || '';
+      if (al && ['left', 'center', 'right'].includes(al)) {
+        state.ovStyle.align = al;
+        const ag = $('ovWordAlignGroup');
+        if (ag) ag.querySelectorAll('.ov-wb-al').forEach((b) => b.classList.toggle('active', b.dataset.align === al));
+      }
+    }
   }
 
   function getActiveRichTarget() { return (state.inlineEditId && $('ovInlineEditor') && !$('ovInlineWrap').classList.contains('hidden')) ? $('ovInlineEditor') : $('ovRichEditor'); }
@@ -400,6 +460,8 @@
     state.ovStyle.lineHeight = lh;
     ed.style.setProperty('--in-lh', String(lh));
     if (item.kind === 'text') renderRunsToRichEl(ed, item.runs, item.text || '', true); else renderRunsToRichEl(ed, item.innerRuns, item.innerText || '', true);
+    const firstRunCol = item.kind === 'text' ? ((item.runs && item.runs[0] && item.runs[0].color) || item.color || '#ffffff') : ((item.innerRuns && item.innerRuns[0] && item.innerRuns[0].color) || item.textColor || '#ffffff');
+    syncEditorAutoContrast(firstRunCol);
     wrap.classList.remove('hidden'); syncInlineSizeReadout(); requestAnimationFrame(() => autoFitInlineBox());
     setTimeout(() => { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(r); } captureRichRange(ed); syncInlineSizeReadout(); autoFitInlineBox(); }, 30);
   }
@@ -443,6 +505,7 @@
     if (ag) ag.querySelectorAll('.ov-wb-al').forEach((b) => b.classList.toggle('active', b.dataset.align === (st.align || 'center')));
     const ed = $('ovRichEditor');
     if (ed) { ed.style.textAlign = st.align || 'center'; ed.style.setProperty('--word-lh', String(st.lineHeight || 1.3)); }
+    syncEditorAutoContrast(st.color || '#ef4444');
   }
   function openWordEditFromItem(it) {
     if (!it || it.kind !== 'text') return;
@@ -1461,10 +1524,30 @@
           }
         });
         if (window.ProStudio) {
-          const applyBackgroundSheet = ({ blob, w, h, name }) => {
+          const clearStage04 = () => {
+            if (!isUnlocked()) return;
+            closeInlineEdit(false); exitWordEditMode(true);
+            let removedBg = 0;
+            for (let i = state.photos.length - 1; i >= 0; i--) {
+              if (state.photos[i] && state.photos[i].isBgSheet) {
+                revokePhotoUrls(state.photos.splice(i, 1)[0]); removedBg++;
+                if (state.editIdx03 > i) state.editIdx03--;
+                if (state.activeIdx > i) state.activeIdx--;
+              }
+            }
+            if (state.activeIdx >= state.photos.length) state.activeIdx = state.photos.length - 1;
+            state.editIdx = -1;
+            if (window.OverlayEditor) { window.OverlayEditor.setBaseCanvas(null); window.OverlayEditor.loadState([], { style: 'none', color: '#ffffff', width: 12 }, defFilter()); }
+            if (window.ProStudio && window.ProStudio.pruneUnusedBlobUrls) window.ProStudio.pruneUnusedBlobUrls();
+            syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); updateCardSummaries();
+            toast(removedBg ? '04 배경과 창을 깨끗하게 비웠습니다' : '04 편집창을 비웠습니다');
+          };
+          const applyBackgroundSheet = ({ blob, w, h, name, isTemplate, overlays }) => {
             if (!isUnlocked() || !blob) return;
             const url = URL.createObjectURL(blob), fname = (name || '배경지') + '.jpg';
             const fObj = new File([blob], fname, { type: 'image/jpeg' });
+            const tplOvs = (isTemplate && Array.isArray(overlays)) ? overlays.map((x) => Object.assign({}, x)) : null;
+            if (tplOvs && window.ProStudio && window.ProStudio.ensureFontsReady) window.ProStudio.ensureFontsReady(tplOvs).catch(() => {});
             const curPh = getEditPhoto();
             if (curPh && curPh.isBgSheet) {
               saveCurrentCropData();
@@ -1474,19 +1557,20 @@
               curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url;
               curPh.width = w; curPh.height = h; curPh.origWidth = w; curPh.origHeight = h; curPh.origBytes = blob.size;
               curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
-              loadToEditors(state.editIdx, { only04: true }); toast(name + ' 배경으로 변경됨 (03 미지정 · 04 꾸밈 유지)'); return;
+              if (tplOvs) { curPh.overlays = tplOvs; curPh.frameBorder = { style: 'none', color: '#ffffff', width: 12 }; curPh.filterCfg = defFilter(); }
+              loadToEditors(state.editIdx, { only04: true }); toast(name + (tplOvs ? ' 템플릿 적용됨 · 글자/이모지를 눌러 바로 편집' : ' 배경으로 변경됨 (03 미지정 · 04 꾸밈 유지)')); return;
             }
             const initOpts = snapshotOpts();
             const ph = {
               id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
               safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: 'jpg', width: w, height: h, origWidth: w, origHeight: h,
               presetSpec: { mode: state.mode, presetId: 'portrait_orig', w, h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
-              cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
+              cropData: null, snapMap: null, overlays: tplOvs || [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
               _analyzing: false, checked: false, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
               edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
             };
             state.photos.push(ph); const idx = state.photos.length - 1;
-            renderSlots(); loadToEditors(idx, { only04: true }); toast(name + ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요');
+            renderSlots(); loadToEditors(idx, { only04: true }); toast(name + (tplOvs ? ' 템플릿 열림 · 글자와 이모지를 눌러 바로 꾸며보세요' : ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요'));
           };
           const syncLegacySubPanels = (tool) => {
             const stCat = window.ProStudio.getStickerCat ? window.ProStudio.getStickerCat() : 'shape';
@@ -1514,7 +1598,7 @@
             getFilter: () => window.OverlayEditor.getFilter(),
             setFilter: (p, u) => window.OverlayEditor.setFilter(p, u),
             getBorder: () => window.OverlayEditor.getBorder(),
-            applyBackgroundSheet,
+            applyBackgroundSheet, clearStage04,
             setBorder: (p, u) => window.OverlayEditor.setBorder(p, u),
             hasDateStamp: () => !!(window.OverlayEditor.hasDateStamp && window.OverlayEditor.hasDateStamp()),
             upsertDateStamp: (pos, col) => window.OverlayEditor.upsertDateStamp && window.OverlayEditor.upsertDateStamp(pos, col),
@@ -1689,6 +1773,8 @@
       richEd.addEventListener('compositionstart', () => { isComposing = true; });
       richEd.addEventListener('compositionend', () => { isComposing = false; const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.length) window.OverlayEditor.updateSelected({ runs }, false); } });
       richEd.addEventListener('input', () => { if (syncingOvUI || isComposing || !window.OverlayEditor) return; const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
+      richEd.addEventListener('keyup', () => { captureRichRange(richEd); syncWordBarFromCursor(richEd); });
+      richEd.addEventListener('click', () => { captureRichRange(richEd); syncWordBarFromCursor(richEd); });
       bindPlainPaste(richEd, () => { const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (sel && sel.kind === 'text') { const runs = extractRunsFromRichEl(richEd); if (runs.map((r) => r.text).join('').trim()) window.OverlayEditor.updateSelected({ runs }, false); } });
     }
     on('btnOvWordCancel', 'click', () => exitWordEditMode(true));
@@ -1760,7 +1846,7 @@
     on('btnWordSizeDec', 'click', () => stepWordSize(-2));
     on('btnWordSizeInc', 'click', () => stepWordSize(2));
     on('btnWordLH', 'click', () => { if (!isUnlocked()) return; const steps = [1.1, 1.3, 1.5, 1.8, 2.1]; const cur = Number(state.ovStyle.lineHeight || 1.3); const idx = steps.findIndex((x) => Math.abs(x - cur) < 0.08); state.ovStyle.lineHeight = steps[(idx + 1) % steps.length]; syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ lineHeight: state.ovStyle.lineHeight }, true); });
-    on('ovWordAlignGroup', 'click', (e) => { const b = e.target.closest('.ov-wb-al'); if (!b || !isUnlocked()) return; state.ovStyle.align = b.dataset.align || 'center'; syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: state.ovStyle.align }, true); });
+    on('ovWordAlignGroup', 'click', (e) => { const b = e.target.closest('.ov-wb-al'); if (!b || !isUnlocked()) return; const nextAl = b.dataset.align || 'center'; state.ovStyle.align = nextAl; const ag = $('ovWordAlignGroup'); if (ag) ag.querySelectorAll('.ov-wb-al').forEach((x) => x.classList.toggle('active', x.dataset.align === nextAl)); const targetEl = getActiveRichTarget(); if (targetEl && (document.activeElement === targetEl || (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer))) && targetEl.textContent.trim()) { if (applyAlignToCursorParagraph(targetEl, nextAl)) { if (state.inlineEditId) commitInlineEditToItem(); else if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, true); } return; } } syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: nextAl }, true); });
     on('btnWordColor', 'click', () => { if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; captureRichRange($('ovRichEditor')); window.ProStudio.openColorPicker(state.ovStyle.color || '#ef4444', (hx) => { state.ovStyle.colorTarget = 'text'; applyColorChange(hx, true); syncWordBarUI(); }); });
     on('ovTextShadow', 'click', () => { if (!isUnlocked()) return; state.ovStyle.shadow = !state.ovStyle.shadow; syncOvShadowBtnUI(state.ovStyle.shadow); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true); });
     on('ovTextBgGroup', 'click', (e) => { const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return; state.ovStyle.bgStyle = b.dataset.bg || 'stroke'; syncOvBgBtnUI(state.ovStyle.bgStyle); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgStyle: state.ovStyle.bgStyle }, true); });
@@ -1793,7 +1879,7 @@
         return;
       }
       state.ovStyle.color = col;
-      syncTextColorTargetUI();
+      syncTextColorTargetUI(); syncEditorAutoContrast(col);
       const targetEl = getActiveRichTarget();
       if (state.inlineEditId && targetEl) {
         const pNodes = getCursorParagraphNodes(targetEl), sel = window.getSelection();
