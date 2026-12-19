@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.3" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.4" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.3" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.4" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.5.3" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.5.3" />
+  <link rel="stylesheet" href="./css/app.css?v=2.5.4" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.5.4" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -423,6 +423,7 @@
                           <span id="ovInlineSizeVal" class="ov-in-sz-val">20</span>
                           <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="증가">+</button>
                         </span>
+                        <button type="button" id="btnInlineToWord" class="ov-in-btn word-btn" title="20줄 워드창에서 넓게 편집">워드창</button>
                         <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
                       </div>
                       <div id="ovInlineEditor" class="ov-inline-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 문자 편집"></div>
@@ -472,18 +473,37 @@
                     </div>
 
                     <div id="ovPanelText" class="ov-panel hidden">
-                      <div class="ov-flow-hd"><span class="ov-flow-dot">2</span><span>문자 입력 · 글꼴 · 배경 모양</span></div>
-                      <div class="ov-text-row align-top">
-                        <div id="ovRichEditor" class="ov-rich-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="문구 입력 (Enter 줄바꿈 · 추가 후 [T]로 문단별 크기 조절)"></div>
-                        <button type="button" id="btnOvAddText" class="ov-add-btn">+ 추가</button>
+                      <div class="ov-flow-hd ov-flow-hd-split">
+                        <span class="ov-flow-hd-l"><span class="ov-flow-dot">2</span><span>문자 입력 · 글꼴 · 배경 모양</span></span>
+                        <span class="ov-hd-btns">
+                          <button type="button" id="btnOvWordCancel" class="mini-pill hidden">취소</button>
+                          <button type="button" id="btnOvAddText" class="ov-add-btn ov-add-btn-sm">+ 추가</button>
+                        </span>
                       </div>
-                      <div class="ov-ctrl-row">
-                        <button type="button" id="btnOvFontPopup" class="ov-font-btn"><span id="ovFontCurLabel">본고딕</span><span aria-hidden="true">▾</span></button>
-                        <div id="ovBoldGroup" class="ov-seg-pair" role="group" aria-label="글자 굵기">
-                          <button type="button" class="ov-seg-btn active" data-bold="0">가늘게</button>
-                          <button type="button" class="ov-seg-btn" data-bold="1">굵게</button>
+                      <div class="ov-word-box">
+                        <div id="ovWordBar" class="ov-word-bar" role="toolbar" aria-label="워드 서식 도구">
+                          <div class="ov-wb-row">
+                            <button type="button" id="btnOvFontPopup" class="ov-font-btn ov-wb-font"><span id="ovFontCurLabel">본고딕</span><span aria-hidden="true">▾</span></button>
+                            <button type="button" id="btnWordBold" class="ov-wb-btn" title="굵게" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6 4h5a3 3 0 0 1 0 6H6zm0 6h5.5a3 3 0 0 1 0 6H6z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+                            <button type="button" id="btnWordUnderline" class="ov-wb-btn ov-wb-ul" title="밑줄 (없음·실선·점선·이중)" data-ul="none"><svg viewBox="0 0 20 20"><path d="M6 3.5v6.2a4 4 0 0 0 8 0V3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><line x1="4.5" y1="16.2" x2="15.5" y2="16.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="ovWordUlLbl">없음</span></button>
+                            <button type="button" id="ovTextShadow" class="ov-wb-btn ov-wb-txt" title="그림자">그림자</button>
+                          </div>
+                          <div class="ov-wb-row">
+                            <span class="ov-wb-grp" aria-label="선택 글자 크기">
+                              <button type="button" id="btnWordSizeDec" class="ov-wb-btn ov-wb-mini" title="글자 작게">A-</button>
+                              <span id="ovWordSizeVal" class="ov-wb-val">20</span>
+                              <button type="button" id="btnWordSizeInc" class="ov-wb-btn ov-wb-mini" title="글자 크게">A+</button>
+                            </span>
+                            <button type="button" id="btnWordLH" class="ov-wb-btn ov-wb-pill" title="줄간격 순환"><svg viewBox="0 0 20 20"><path d="M5 4v12M3 6l2-2 2 2M3 14l2 2 2-2M10 6h7M10 10h7M10 14h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ovWordLHLbl">1.3</span></button>
+                            <span id="ovWordAlignGroup" class="ov-wb-grp" role="group" aria-label="문단 정렬">
+                              <button type="button" class="ov-wb-btn ov-wb-al" data-align="left" title="좌정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 9.5h9M3 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+                              <button type="button" class="ov-wb-btn ov-wb-al active" data-align="center" title="중정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M5.5 9.5h9M4 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+                              <button type="button" class="ov-wb-btn ov-wb-al" data-align="right" title="우정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M8 9.5h9M5 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+                            </span>
+                            <button type="button" id="btnWordColor" class="ov-wb-btn ov-wb-col" title="글자 색상 선택"><span id="ovWordColDot" class="ov-wb-cdot"></span></button>
+                          </div>
                         </div>
-                        <button type="button" id="ovTextShadow" class="mini-pill">그림자</button>
+                        <div id="ovRichEditor" class="ov-rich-ed ov-word-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 자유롭게 입력 (최대 20줄 확장 · 길게 눌러 복사/이동 가능)"></div>
                       </div>
                       <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종">
                         <div class="ov-seg-pair ov-bg-seg2">
@@ -497,7 +517,7 @@
                         </div>
                       </div>
                       <div class="ov-ctrl-row">
-                        <span class="ov-lbl">크기</span>
+                        <span id="ovSizeLbl" class="ov-lbl">글크기</span>
                         <input type="range" id="ovFontSizeSlider" class="ov-range" min="5" max="50" step="1" value="20" />
                         <span id="ovFontSizeVal" class="ov-val">20</span>
                       </div>
@@ -643,17 +663,17 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.5.3"></script>
-  <script src="./js/skin.js?v=2.5.3"></script>
-  <script src="./js/presets.js?v=2.5.3"></script>
-  <script src="./js/gif-encoder.js?v=2.5.3"></script>
-  <script src="./js/crop-snap.js?v=2.5.3"></script>
-  <script src="./js/filter-engine.js?v=2.5.3"></script>
-  <script src="./js/pro-filters.js?v=2.5.3"></script>
-  <script src="./js/pro-effects.js?v=2.5.3"></script>
-  <script src="./js/pro-studio.js?v=2.5.3"></script>
-  <script src="./js/overlay-editor.js?v=2.5.3"></script>
-  <script src="./js/converter.js?v=2.5.3"></script>
-  <script src="./js/app.js?v=2.5.3"></script>
+  <script src="./js/gate.js?v=2.5.4"></script>
+  <script src="./js/skin.js?v=2.5.4"></script>
+  <script src="./js/presets.js?v=2.5.4"></script>
+  <script src="./js/gif-encoder.js?v=2.5.4"></script>
+  <script src="./js/crop-snap.js?v=2.5.4"></script>
+  <script src="./js/filter-engine.js?v=2.5.4"></script>
+  <script src="./js/pro-filters.js?v=2.5.4"></script>
+  <script src="./js/pro-effects.js?v=2.5.4"></script>
+  <script src="./js/pro-studio.js?v=2.5.4"></script>
+  <script src="./js/overlay-editor.js?v=2.5.4"></script>
+  <script src="./js/converter.js?v=2.5.4"></script>
+  <script src="./js/app.js?v=2.5.4"></script>
 </body>
 </html>

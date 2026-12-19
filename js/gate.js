@@ -178,11 +178,12 @@
   function readStatCookie(nm) { try { const ps = (document.cookie || '').split(';'), pre = nm + '='; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length)); } } catch (_) {} try { return localStorage.getItem(nm) || ''; } catch (_) { return ''; } }
   function writeStatCookie(nm, val) { try { const sec = location.protocol === 'https:' ? '; Secure' : ''; document.cookie = nm + '=' + encodeURIComponent(val) + '; path=/; max-age=86400; SameSite=Lax' + sec; } catch (_) {} try { localStorage.setItem(nm, val); } catch (_) {} }
   function saveLocalStat(ev, today) { try { const st = JSON.parse(localStorage.getItem(STATS_LOCAL_KEY) || 'null') || { totalV: 0, totalS: 0, days: {} }, d = st.days[today] || { v: 0, s: 0 }; if (ev === 'save') { d.s++; st.totalS++; } else { d.v++; st.totalV++; } st.days[today] = d; const ks = Object.keys(st.days).sort(); while (ks.length > 14) delete st.days[ks.shift()]; localStorage.setItem(STATS_LOCAL_KEY, JSON.stringify(st)); } catch (_) {} }
+  const STATS_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
   async function resolveStatsEndpoint() {
     if (_resolvedStatsUrl) return _resolvedStatsUrl;
-    try { const c = localStorage.getItem(STATS_URL_KEY) || ''; if (/^https:\/\/script\.google\.com\//.test(c)) { _resolvedStatsUrl = c; return c; } } catch (_) {}
-    try { const lc = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); if (lc && /^https:\/\/script\.google\.com\//.test(lc.statsUrl || '')) { _resolvedStatsUrl = lc.statsUrl; return _resolvedStatsUrl; } } catch (_) {}
-    try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (j && /^https:\/\/script\.google\.com\//.test(j.statsUrl || '')) { _resolvedStatsUrl = j.statsUrl; try { localStorage.setItem(STATS_URL_KEY, _resolvedStatsUrl); } catch (_) {} return _resolvedStatsUrl; } } } catch (_) {}
+    try { const c = (localStorage.getItem(STATS_URL_KEY) || '').trim(); if (STATS_URL_RE.test(c)) { _resolvedStatsUrl = c; return c; } } catch (_) {}
+    try { const lc = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); if (lc && STATS_URL_RE.test((lc.statsUrl || '').trim())) { _resolvedStatsUrl = lc.statsUrl.trim(); return _resolvedStatsUrl; } } catch (_) {}
+    try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (j && STATS_URL_RE.test((j.statsUrl || '').trim())) { _resolvedStatsUrl = j.statsUrl.trim(); try { localStorage.setItem(STATS_URL_KEY, _resolvedStatsUrl); } catch (_) {} return _resolvedStatsUrl; } } } catch (_) {}
     return '';
   }
   async function trackStatsEvent(ev) {
@@ -205,7 +206,7 @@
       if (elapsed >= HOLD_MS) { holding = false; tracking = false; bar.classList.add('ready'); txt.textContent = '캐시 완전 삭제·새로고침 중…'; if (navigator.vibrate) { try { navigator.vibrate(30); } catch (_) {} } setTimeout(() => { hardRefreshClearCache(); }, 120); return; }
       txt.textContent = '계속 당기면 새로고침 (' + rem.toFixed(1) + '초)'; rafId = requestAnimationFrame(tick);
     }
-    window.addEventListener('touchstart', (e) => { if (e.touches.length !== 1 || window.scrollY > 2) return; const t = e.target; if (t && t.closest && t.closest('#cropStage, #ovStage, #ovToolsScroll, #photoSlots, #loginCard, .ps-thumb-strip, .ps-ruler-track, input, textarea, select, button')) return; startY = e.touches[0].clientY; tracking = true; }, { passive: true });
+    window.addEventListener('touchstart', (e) => { if (e.touches.length !== 1 || window.scrollY > 2) return; const t = e.target; if (t && t.closest && t.closest('#cropStage, #ovStage, #ovToolsScroll, #ovRichEditor, #ovInlineEditor, [contenteditable="true"], #photoSlots, #loginCard, .ps-thumb-strip, .ps-ruler-track, input, textarea, select, button')) return; startY = e.touches[0].clientY; tracking = true; }, { passive: true });
     window.addEventListener('touchmove', (e) => { if (!tracking || e.touches.length !== 1) return; const dy = e.touches[0].clientY - startY; if (window.scrollY > 2 || dy < PULL_PX) { if (holding) cancelHold(); return; } if (!holding) { holding = true; holdStart = performance.now(); bar.classList.add('active'); rafId = requestAnimationFrame(tick); } }, { passive: true });
     window.addEventListener('touchend', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
     window.addEventListener('touchcancel', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
@@ -215,7 +216,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.3', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.4', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
