@@ -312,12 +312,12 @@ window.ProStudio = (function () {
     { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
     { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
     { id: 'text',    label: '텍스트',     sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
-    { id: 'draw',    label: '그리기',     sub: '고DPI 5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
+    { id: 'draw',    label: '그리기',     sub: '5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
     { id: 'sticker', label: '스티커',     sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] }
   ]);
 
   let hostEl = null, gridEl = null, panelEl = null, hooks = null;
-  let activeTool = 'filter';
+  let activeTool = 'border';
   let subState = {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
@@ -356,6 +356,39 @@ window.ProStudio = (function () {
   }
 
   const BG_RATIOS = { '3:4':[1080,1440], 'a4':[1050,1485], '1:1':[1080,1080], '4:3':[1440,1080], '16:9':[1600,900] };
+  const MY_BG_KEY = 'picbox_my_bg_presets_v1';
+  function listMyBgPresets() {
+    const out = [null, null, null, null, null];
+    try {
+      const raw = JSON.parse(localStorage.getItem(MY_BG_KEY) || 'null');
+      if (Array.isArray(raw)) for (let i = 0; i < 5; i++) if (raw[i] && typeof raw[i] === 'object') out[i] = raw[i];
+    } catch (_) {}
+    return out;
+  }
+  function saveMyBgPreset(slotIdx, item) {
+    const list = listMyBgPresets();
+    list[slotIdx] = item || null;
+    try { localStorage.setItem(MY_BG_KEY, JSON.stringify(list)); } catch (_) {}
+    return list;
+  }
+  function getMyBgSwatchCss(pr) {
+    if (!pr) return '';
+    if (pr.cat === 'solid') {
+      const map = { white: '#ffffff', ivory: '#faf6ee', gray: '#eef2f6', custom: pr.c1 || '#ffffff' };
+      return map[pr.key] || pr.c1 || '#ffffff';
+    }
+    if (pr.cat === 'grad') {
+      const pair = pr.key === 'customGrad' ? [pr.c1 || '#a1c4fd', pr.c2 || '#fbc2eb'] : (BG_GRADS[pr.key] || [pr.c1 || '#ff7e5f', pr.c2 || '#feb47b']);
+      return 'linear-gradient(135deg, ' + pair[0] + ', ' + pair[1] + ')';
+    }
+    if (pr.key === 'grid') return 'linear-gradient(90deg,rgba(100,116,139,.22) 1px,transparent 1px) 0 0/6px 6px,linear-gradient(rgba(100,116,139,.22) 1px,transparent 1px) 0 0/6px 6px,#fcfcfd';
+    if (pr.key === 'lined') return 'repeating-linear-gradient(180deg,#fffdf7 0 5px,#cbd5e1 5px 6px)';
+    if (pr.key === 'hanji') return 'radial-gradient(rgba(139,94,42,.18) 1px,transparent 1px) 0 0/4px 4px,#f3e8d2';
+    if (pr.key === 'dots') return 'radial-gradient(rgba(244,114,182,.45) 1.5px,transparent 1.5px) 0 0/6px 6px,#fff5f7';
+    if (pr.key === 'invite') return '#faf7f0';
+    return 'linear-gradient(180deg,#18181b 0 18%,#c9a96e 18% 24%,#f7f5f0 24% 100%)';
+  }
+
   const BG_GRADS = {
     sunset:['#ff7e5f','#feb47b'], sky:['#a1c4fd','#c2e9fb'], mint:['#84fab0','#8fd3f4'],
     lavender:['#d4c2fc','#f3e7e9'], peach:['#ffecd2','#fcb69f'], midnight:['#141e30','#243b55']
@@ -418,9 +451,23 @@ window.ProStudio = (function () {
         ctx.strokeStyle = '#c59d45'; ctx.lineWidth = 4; ctx.strokeRect(m, m, w - m * 2, h - m * 2);
         ctx.lineWidth = 1.6; ctx.strokeRect(m + 14, m + 14, w - (m + 14) * 2, h - (m + 14) * 2);
       } else {
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, w, h * 0.34);
-        ctx.fillStyle = '#f59e0b'; ctx.fillRect(w * 0.08, h * 0.34 - 5, w * 0.24, 10);
+        /* v2.6.0 에디토리얼 매거진 아트지 디자인 */
+        ctx.fillStyle = '#f7f5f0'; ctx.fillRect(0, 0, w, h);
+        const topH = Math.max(18, Math.round(h * 0.068));
+        ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, w, topH);
+        ctx.fillStyle = '#c9a96e'; ctx.fillRect(0, topH, w, Math.max(3, Math.round(h * 0.0055)));
+        const padX = Math.round(w * 0.065), padTop = topH + Math.round(h * 0.045), padBot = Math.round(h * 0.078);
+        const fw = w - padX * 2, fh = h - padTop - padBot;
+        ctx.strokeStyle = 'rgba(24,24,27,0.16)'; ctx.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.0022));
+        ctx.strokeRect(padX, padTop, fw, fh);
+        ctx.strokeStyle = 'rgba(201,169,110,0.62)'; ctx.lineWidth = Math.max(1.2, Math.round(Math.min(w, h) * 0.0014));
+        const ins = Math.max(8, Math.round(Math.min(w, h) * 0.012));
+        ctx.strokeRect(padX + ins, padTop + ins, fw - ins * 2, fh - ins * 2);
+        const botY = h - Math.round(h * 0.042);
+        ctx.fillStyle = '#c9a96e'; ctx.fillRect(w * 0.42, botY, w * 0.16, Math.max(2, Math.round(h * 0.0032)));
+        ctx.fillStyle = 'rgba(24,24,27,0.42)';
+        ctx.fillRect(padX, botY + 1, w * 0.24, Math.max(1.2, Math.round(h * 0.0015)));
+        ctx.fillRect(w - padX - w * 0.24, botY + 1, w * 0.24, Math.max(1.2, Math.round(h * 0.0015)));
       }
     }
     return drawAndExport();
@@ -773,22 +820,71 @@ window.ProStudio = (function () {
       bgCard.appendChild(r);
     }
     const preWrap = el('div', 'ps-bg-preset-wrap');
-    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 프리셋 (원터치 추가 · 모든 도구 편집 가능)'));
+    preWrap.appendChild(el('span', 'ps-bg-preset-lbl', '빠른 배경 프리셋'));
     const preRow = el('div', 'ps-bg-preset-row');
     [
       { key: 'grid', cat: 'cover', name: '모눈노트' },
-      { key: 'sunset', cat: 'grad', name: '노을' },
+      { key: 'customGrad', cat: 'grad', name: '자유색상' },
       { key: 'invite', cat: 'cover', name: '초대장' },
       { key: 'magazine', cat: 'cover', name: '매거진' },
       { key: 'hanji', cat: 'cover', name: '한지' }
     ].forEach((pr) => {
       const b = el('button', 'ps-bg-thumb-btn' + (subState.bgKey === pr.key ? ' active' : '')); b.type = 'button';
       const sw = el('span', 'ps-bg-thumb-sw'); sw.dataset.pre = pr.key;
+      if (pr.key === 'customGrad') sw.style.background = 'linear-gradient(135deg, ' + subState.bgColor1 + ', ' + subState.bgColor2 + ')';
       b.append(sw, el('span', 'ps-bg-thumb-nm', pr.name));
-      b.addEventListener('click', () => { subState.bgCat = pr.cat; subState.bgKey = pr.key; runBg({ cat: pr.cat, key: pr.key, label: pr.name }); renderActivePanel(); });
+      b.addEventListener('click', () => {
+        subState.bgCat = pr.cat; subState.bgKey = pr.key;
+        if (pr.key === 'customGrad') runBg({ cat: 'grad', key: 'customGrad', c1: subState.bgColor1, c2: subState.bgColor2, gradDir: subState.bgGradDir, label: '자유색상' });
+        else runBg({ cat: pr.cat, key: pr.key, label: pr.name });
+        renderActivePanel();
+      });
       preRow.appendChild(b);
     });
-    preWrap.appendChild(preRow); bgCard.appendChild(preWrap);
+    preWrap.appendChild(preRow);
+
+    const myWrap = el('div', 'ps-mybg-row');
+    const myList = listMyBgPresets();
+    for (let si = 0; si < 5; si++) {
+      const saved = myList[si];
+      if (!saved) {
+        const bEmpty = el('button', 'ps-mybg-slot empty', '+'); bEmpty.type = 'button';
+        bEmpty.title = '내 프리셋 ' + (si + 1) + ' 저장 (현재 배경)';
+        bEmpty.addEventListener('click', () => {
+          const item = { cat: subState.bgCat, key: subState.bgKey, c1: subState.bgColor1, c2: subState.bgColor2, gradDir: subState.bgGradDir, label: '내' + (si + 1) };
+          if (item.cat === 'solid' && !['white', 'ivory', 'gray', 'custom'].includes(item.key)) item.key = 'custom';
+          if (item.cat === 'grad' && !BG_GRADS[item.key]) item.key = 'customGrad';
+          if (item.cat === 'cover' && !['grid', 'lined', 'hanji', 'dots', 'invite', 'magazine'].includes(item.key)) item.key = 'grid';
+          saveMyBgPreset(si, item);
+          toast('내 배경 프리셋 ' + (si + 1) + '번 저장됨');
+          renderActivePanel();
+        });
+        myWrap.appendChild(bEmpty);
+      } else {
+        const cell = el('div', 'ps-mybg-slot filled');
+        const bUse = el('button', 'ps-mybg-use'); bUse.type = 'button';
+        bUse.title = '내 프리셋 ' + (si + 1) + ' 적용';
+        const dot = el('span', 'ps-mybg-sw'); dot.style.background = getMyBgSwatchCss(saved);
+        bUse.append(dot, el('span', 'ps-mybg-lbl', '내' + (si + 1)));
+        bUse.addEventListener('click', () => {
+          subState.bgCat = saved.cat; subState.bgKey = saved.key;
+          subState.bgColor1 = saved.c1 || subState.bgColor1;
+          subState.bgColor2 = saved.c2 || subState.bgColor2;
+          subState.bgGradDir = saved.gradDir || subState.bgGradDir;
+          runBg({ cat: saved.cat, key: saved.key, c1: saved.c1, c2: saved.c2, gradDir: saved.gradDir, label: '내배경' + (si + 1) });
+          renderActivePanel();
+        });
+        const bDel = el('button', 'ps-mybg-del', '×'); bDel.type = 'button';
+        bDel.title = '내 프리셋 ' + (si + 1) + ' 삭제';
+        bDel.addEventListener('click', (ev) => {
+          ev.stopPropagation(); saveMyBgPreset(si, null);
+          toast('내 배경 프리셋 ' + (si + 1) + '번 삭제됨'); renderActivePanel();
+        });
+        cell.append(bUse, bDel); myWrap.appendChild(cell);
+      }
+    }
+    preWrap.appendChild(myWrap);
+    bgCard.appendChild(preWrap);
     wrap.appendChild(bgCard);
 
     const bdCard = el('div', 'ps-sec-card');
@@ -1298,19 +1394,20 @@ window.ProStudio = (function () {
 
     const curZ = (hooks && hooks.getDrawZoom) ? hooks.getDrawZoom() : 1;
     const handMap = { right: '오른손', left: '왼손', direct: '직접' };
+    const handIcoMap = { right: '👉', left: '👈', direct: '👆' };
     const handKey = subState.drawHand || 'right';
 
     topBar.append(
       mkTopBtn('↩️', '', '되돌리기', false, () => { if (ensureReady() && hooks.undo) { hooks.undo(); renderActivePanel(); } }),
       mkTopBtn('↪️', '', '다시실행', false, () => { if (ensureReady() && hooks.redo) { hooks.redo(); renderActivePanel(); } }),
-      mkTopBtn('🔍', curZ.toFixed(1) + 'x', '확대 순환 (1x→2x→3x→1x)', curZ > 1.05, () => {
+      mkTopBtn('🔍', (Math.abs(curZ - Math.round(curZ)) < 0.05 ? Math.round(curZ) : curZ.toFixed(1)) + 'x', '확대 순환 (1x→2x→3x→1x)', curZ > 1.05, () => {
         if (!ensureReady() || !hooks.setDrawZoom) return;
         const next = curZ < 1.5 ? 2.0 : (curZ < 2.6 ? 3.0 : 1.0);
         hooks.setDrawZoom(next);
-        toast(next === 1 ? '화면 배율 100% 복원' : ('그리기 확대 ' + next.toFixed(1) + 'x (이모지 크기 유지)'));
+        toast(next === 1 ? '화면 배율 100% 복원' : ('그리기 확대 ' + next + 'x'));
         renderActivePanel();
       }),
-      mkTopBtn('✋', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', false, () => {
+      mkTopBtn(handIcoMap[handKey] || '👉', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', false, () => {
         if (!ensureReady()) return;
         const seq = ['right', 'left', 'direct'];
         subState.drawHand = seq[(seq.indexOf(handKey) + 1) % seq.length];
@@ -1382,7 +1479,7 @@ window.ProStudio = (function () {
     box.appendChild(colBar);
 
     const slBox = el('div', 'ps-draw-sls');
-    slBox.appendChild(makeSliderRow('굵기', 2, 60, 1, subState.drawSize, 'px', (v) => { subState.drawSize = v; subState.drawSizeTouched = true; notifyCanvasMode(); }));
+    slBox.appendChild(makeSliderRow('굵기', 1, 60, 1, subState.drawSize, 'px', (v) => { subState.drawSize = v; subState.drawSizeTouched = true; notifyCanvasMode(); }));
     slBox.appendChild(makeSliderRow('투명도', 15, 100, 5, subState.drawOpacity, '%', (v) => { subState.drawOpacity = v; notifyCanvasMode(); }));
     box.appendChild(slBox);
 
@@ -1391,15 +1488,24 @@ window.ProStudio = (function () {
   }
 
   function renderActivePanel() {
-    if (!panelEl) return; panelEl.textContent = '';
+    if (!panelEl) return;
+    const prevDrawEl = panelEl.querySelector('.ps-draw-strip');
+    const prevThumbEl = panelEl.querySelector('.ps-thumb-strip');
+    const keepDrawSL = prevDrawEl ? prevDrawEl.scrollLeft : 0;
+    const keepThumbSL = prevThumbEl ? prevThumbEl.scrollLeft : 0;
+    panelEl.textContent = '';
     if (activeTool === 'filter') buildFilterPanel(panelEl);
     else if (activeTool === 'adjust') buildAdjustPanel(panelEl);
     else if (activeTool === 'crop') buildCropPanel(panelEl);
     else if (activeTool === 'border') buildBorderPanel(panelEl);
     else if (activeTool === 'effect') buildEffectPanel(panelEl);
     else if (activeTool === 'text') buildTextPanel(panelEl);
-    else if (activeTool === 'sticker') buildStickerPanel(panelEl);
     else if (activeTool === 'draw') buildDrawPanel(panelEl);
+    else if (activeTool === 'sticker') buildStickerPanel(panelEl);
+    const nextDrawEl = panelEl.querySelector('.ps-draw-strip');
+    if (nextDrawEl && keepDrawSL > 0) { nextDrawEl.scrollLeft = keepDrawSL; requestAnimationFrame(() => { if (nextDrawEl.isConnected) nextDrawEl.scrollLeft = keepDrawSL; }); }
+    const nextThumbEl = panelEl.querySelector('.ps-thumb-strip');
+    if (nextThumbEl && keepThumbSL > 0) { nextThumbEl.scrollLeft = keepThumbSL; requestAnimationFrame(() => { if (nextThumbEl.isConnected) nextThumbEl.scrollLeft = keepThumbSL; }); }
   }
 
   function init(opts) {

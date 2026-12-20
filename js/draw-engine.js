@@ -20,10 +20,10 @@ window.DrawEngine = (function () {
   ]);
 
   const SIZE_DOTS = Object.freeze([
-    { label: 'S',  px: 6,  dot: 5 },
-    { label: 'M',  px: 14, dot: 8 },
-    { label: 'L',  px: 26, dot: 11 },
-    { label: 'XL', px: 42, dot: 14 }
+    { label: 'S',  px: 1,  dot: 4 },
+    { label: 'M',  px: 10, dot: 7 },
+    { label: 'L',  px: 24, dot: 10 },
+    { label: 'XL', px: 42, dot: 13 }
   ]);
 
   const QUICK_COLORS = Object.freeze(['#ef4444', '#f59e0b', '#facc15', '#10b981', '#2563eb', '#111827']);
@@ -53,24 +53,24 @@ window.DrawEngine = (function () {
   function hasDrawActive(ops) { return Array.isArray(ops) && ops.length > 0; }
 
   function sliderToSizeNorm(pxVal) {
-    const v = clamp(Number(pxVal) || 12, 2, 60);
-    return Math.round(((0.003 + (v / 60) * 0.115)) * 10000) / 10000;
+    const v = clamp(Number(pxVal) || 1, 1, 60);
+    return Math.round((0.0014 + ((v - 1) / 59) * 0.114) * 10000) / 10000;
   }
 
   /* v2.5.8: 이모지 사이즈 축소 (양동이·스포이드·지우개 17~19px 콤팩트 / 브러시 16~26px, 줌과 무관하게 일정 유지) */
   function getCursorEmojiPx(pxVal, toolId) {
     if (COMPACT_TOOLS.has(toolId)) return toolId === 'eraser' ? 19 : 18;
-    const v = clamp(Number(pxVal) || 12, 2, 60);
-    return Math.round(16 + (v / 60) * 10);
+    const v = clamp(Number(pxVal) || 1, 1, 60);
+    return Math.round(16 + ((v - 1) / 59) * 10);
   }
 
-  function getPadOffset(hand) {
-    if (hand === 'left') return { dx: 34, dy: -30 };
-    if (hand === 'direct') return { dx: 0, dy: 0 };
-    return { dx: -34, dy: -30 };
+  function getPadOffset(hand, isTouch) {
+    if (hand === 'left') return { dx: 42, dy: -36 };
+    if (hand === 'direct') return (isTouch === false) ? { dx: 0, dy: 0 } : { dx: 0, dy: -26 };
+    return { dx: -42, dy: -36 };
   }
-  function padToTip(padX, padY, hand) { const off = getPadOffset(hand); return { x: padX + off.dx, y: padY + off.dy }; }
-  function tipToPad(tipX, tipY, hand) { const off = getPadOffset(hand); return { x: tipX - off.dx, y: tipY - off.dy }; }
+  function padToTip(padX, padY, hand, isTouch) { const off = getPadOffset(hand, isTouch); return { x: padX + off.dx, y: padY + off.dy }; }
+  function tipToPad(tipX, tipY, hand, isTouch) { const off = getPadOffset(hand, isTouch); return { x: tipX - off.dx, y: tipY - off.dy }; }
   function hash01(seed) { const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }
 
   /* 사전 캐싱된 소프트 브러쉬 팁 (초당 수천회 RadialGradient 생성 제거 -> 멈춤 원천 차단) */
@@ -127,7 +127,7 @@ window.DrawEngine = (function () {
     if (!ctx || !op || !Array.isArray(op.pts) || !op.pts.length) return;
     const pts = op.pts, i = Math.max(0, Math.min(pts.length - 1, ptIdx));
     const minS = Math.min(w, h), tool = op.tool || 'pen';
-    const baseW = Math.max(1.2, (Number(op.size) || 0.022) * minS);
+    const baseW = Math.max(0.8, (Number(op.size) || 0.022) * minS);
     const alpha = clamp(Number(op.opacity != null ? op.opacity : 100), 5, 100) / 100;
     const col = op.color || '#ef4444';
 
@@ -337,7 +337,7 @@ window.DrawEngine = (function () {
     const hasOffset = Math.hypot(padX - tipX, padY - tipY) > 6;
 
     ctx.save();
-    if (hasOffset) {
+    if (hasOffset && opt.hand !== 'direct') {
       ctx.save();
       ctx.strokeStyle = active ? 'rgba(56,189,248,0.9)' : (moving ? 'rgba(250,204,21,0.85)' : 'rgba(255,255,255,0.68)');
       ctx.lineWidth = 1.3; ctx.setLineDash([3, 3]);
@@ -369,13 +369,23 @@ window.DrawEngine = (function () {
     ctx.strokeStyle = opt.tool === 'eraser' ? '#f43f5e' : col; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.restore();
 
+    if (hasOffset && opt.hand === 'direct') {
+      ctx.save();
+      ctx.strokeStyle = active ? 'rgba(56,189,248,0.85)' : 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]);
+      ctx.beginPath(); ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); ctx.stroke();
+      ctx.beginPath(); ctx.arc(padX, padY, 4.5, 0, Math.PI * 2); ctx.fillStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.78)'; ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
+    ctx.translate(tipX, tipY);
+    ctx.scale(1.06, 1.18);
     ctx.font = emojiPx + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     ctx.shadowColor = 'rgba(15,23,42,0.45)'; ctx.shadowBlur = 4;
-    ctx.fillText(meta.emoji, tipX - emojiPx * meta.tipOx, tipY - emojiPx * meta.tipOy);
+    ctx.fillText(meta.emoji, -emojiPx * meta.tipOx, -emojiPx * meta.tipOy);
     if (opt.tool === 'highlighter') {
-      ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(tipX, tipY, Math.max(3.5, tipRingR * 0.75), 0, Math.PI * 2);
+      ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, Math.max(3.5, tipRingR * 0.75), 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.globalAlpha = 0.42; ctx.fill();
     }
     ctx.restore();

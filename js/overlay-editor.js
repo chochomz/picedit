@@ -854,7 +854,7 @@ window.OverlayEditor = (function () {
       if (isDrawZoomed) ctx.restore();
       if (!compareOrig && canvasMode.mode === 'draw' && window.DrawEngine && drawCursor.visible) {
         const drNow = getDrawImgRect(), szN = window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12);
-        window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
+        window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', hand: canvasMode.drawHand || 'right', tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
       }
     }
     ctx.restore();
@@ -941,7 +941,7 @@ window.OverlayEditor = (function () {
       }
       if (drawPointers.size > 2) return;
 
-      const hand = canvasMode.drawHand || 'right', tool = canvasMode.drawTool || 'pen';
+      const hand = canvasMode.drawHand || 'right', tool = canvasMode.drawTool || 'pen', isTouchPtr = (e.pointerType !== 'mouse');
       const isDirect = (hand === 'direct');
       const hitPad = !isDirect && drawCursor.visible && Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) <= 34;
 
@@ -958,7 +958,7 @@ window.OverlayEditor = (function () {
 
       const ox = hitPad ? (drawCursor.padX - pt.x) : 0, oy = hitPad ? (drawCursor.padY - pt.y) : 0;
       const padX = pt.x + ox, padY = pt.y + oy;
-      const tip = window.DrawEngine.padToTip(padX, padY, hand);
+      const tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
       drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY;
       drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
 
@@ -966,11 +966,11 @@ window.OverlayEditor = (function () {
       const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       if (tool === 'eyedropper') {
         drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, drawLayerCanvas, np.x, np.y);
-        drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand };
+        drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr };
         requestDraw(); return;
       }
       if (tool === 'fill') {
-        drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand };
+        drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr };
         requestDraw(); return;
       }
       pushUndo();
@@ -990,7 +990,7 @@ window.OverlayEditor = (function () {
         const tCtx = (tool === 'eraser') ? drawLayerCanvas.getContext('2d') : liveStrokeCanvas.getContext('2d');
         window.DrawEngine.renderStrokeSegment(tCtx, stroke, 0, dims.lw, dims.lh, tool === 'highlighter');
       }
-      drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, lastX: tip.x, lastY: tip.y, lastT: performance.now(), moved: true };
+      drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, lastX: tip.x, lastY: tip.y, lastT: performance.now(), moved: true };
       requestDraw(); return;
     }
 
@@ -1069,7 +1069,7 @@ window.OverlayEditor = (function () {
       if (drag && e.pointerId === drag.pointerId && (drag.kind === 'drawStroke' || drag.kind === 'drawPick' || drag.kind === 'drawFill')) {
         e.preventDefault();
         const padX = pt.x + drag.ox, padY = pt.y + drag.oy;
-        const tip = window.DrawEngine.padToTip(padX, padY, drag.hand);
+        const tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
         drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
         const np = screenToDrawNorm(tip);
         if (drag.kind === 'drawPick') {

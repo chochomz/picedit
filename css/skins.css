@@ -1080,3 +1080,26 @@ body[data-skin-dark="1"] .ps-mp-add { color: var(--tool-txt) !important; }
 .ps-th-card.active { border-color: var(--tool-acc); background: var(--tool-soft); box-shadow: 0 0 0 1px var(--tool-acc); }
 .ps-sl-in, .ov-flow-wrap .ov-range { accent-color: var(--tool-acc); }
 /* === PICBOX_V259_DESIGN_END === */
+
+/* === PICBOX_V260_START === */
+/* 매거진 에디토리얼 썸네일 리디자인 */
+.ps-bg-thumb-sw[data-pre="magazine"] {
+  background: linear-gradient(180deg, #18181b 0 12%, #c9a96e 12% 16%, #f7f5f0 16% 100%) !important;
+  box-shadow: inset 0 0 0 3px rgba(24,24,27,0.08), inset 0 0 0 4.5px rgba(201,169,110,0.45);
+}
+.ps-bg-thumb-sw[data-pre="customGrad"] {
+  background: linear-gradient(135deg, #ff7e5f, #a6c1ee);
+}
+
+/* 개인 저장 배경 프리셋 5칸 초슬림 줄 (높이 26px) */
+.ps-mybg-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; width: 100%; margin-top: 2px; }
+.ps-mybg-slot { height: 26px; min-width: 0; border-radius: 6px; border: 1px dashed var(--tool-bd, #cbd5e1); background: var(--pb-ctrl-bg, #ffffff); display: flex; align-items: center; overflow: hidden; }
+.ps-mybg-slot.empty { justify-content: center; color: var(--pb-sub, #64748b); font-size: 13px; font-weight: 800; cursor: pointer; padding: 0; }
+.ps-mybg-slot.empty:active { background: var(--tool-soft); color: var(--tool-txt); }
+.ps-mybg-slot.filled { border-style: solid; border-color: var(--tool-bd, #cbd5e1); }
+.ps-mybg-use { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 2px 0 3px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; cursor: pointer; color: var(--pb-txt, #1e293b); }
+.ps-mybg-sw { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 3px; border: 1px solid rgba(15,23,42,.22); display: block; }
+.ps-mybg-lbl { font-size: 9px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.ps-mybg-del { flex: 0 0 15px; width: 15px; height: 100%; border: 0; border-left: 1px solid var(--tool-bd, #cbd5e1); background: transparent; color: var(--pb-sub, #94a3b8); font-size: 10px; font-weight: 900; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.ps-mybg-del:hover { color: #dc2626; }
+/* === PICBOX_V260_END === */
