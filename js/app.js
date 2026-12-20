@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.5.7';
+  window.__PICBOX_VER = '2.5.8';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1590,7 +1590,7 @@
             syncMaskRowVisibility();
           };
           window.ProStudio.init({
-            ensureReady: () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; } return !!(isUnlocked() && window.OverlayEditor); },
+            ensureReady: () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 선택적용을 누르거나 04. 사진꾸미기 배경·테두리에서 불러와서 사용하세요.' : '02번에서 사진을 불러온 뒤 선택적용을 누르거나 04. 사진꾸미기 배경·테두리에서 불러와서 사용하세요.'); return false; } return !!(isUnlocked() && window.OverlayEditor); },
             toast,
             getPhotoId: () => { const p = getEditPhoto(); return p ? p.id : ''; },
             getBaseCanvas: () => (window.OverlayEditor.getDisplayBaseCanvas ? window.OverlayEditor.getDisplayBaseCanvas() : null),
@@ -1760,7 +1760,7 @@
     on('adjDec', 'click', () => { if (!isUnlocked() || state.editIdx03 < 0) return; if (state.adjMode === 'rot') applyRot(state.curRot - 0.5); else applyZoom(state.curZoom - 0.1); });
     on('adjInc', 'click', () => { if (!isUnlocked() || state.editIdx03 < 0) return; if (state.adjMode === 'rot') applyRot(state.curRot + 0.5); else applyZoom(state.curZoom + 0.1); });
 
-    const ensureEditReady = () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진을 선택(✓) 후 [선택적용]을 눌러주세요' : '먼저 02번에서 사진을 불러온 뒤 [선택적용]을 눌러주세요'); return false; } return !!(isUnlocked() && window.OverlayEditor); };
+    const ensureEditReady = () => { if (state.editIdx < 0 || !getEditPhoto()) { toast(state.photos.length ? '02번에서 사진 선택(✓) 후 선택적용을 누르거나 04. 사진꾸미기 배경·테두리에서 불러와서 사용하세요.' : '02번에서 사진을 불러온 뒤 선택적용을 누르거나 04. 사진꾸미기 배경·테두리에서 불러와서 사용하세요.'); return false; } return !!(isUnlocked() && window.OverlayEditor); };
     on('ovShapeGrid', 'click', (e) => { const b = e.target.closest('.ov-shape-btn'); if (!b || !ensureEditReady()) return; closeInlineEdit(true); const item = window.OverlayEditor.addShape(b.dataset.shape, state.ovStyle); if (item) toast(window.OverlayEditor.isTextableShape(item) ? '도형 추가 · 좌상단 T 문자 · 하단 사진 아이콘' : '도형 추가 · 드래그로 이동·크기·회전'); });
     on('ovShapeFill', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.fill = !!e.target.checked; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fill: state.ovStyle.fill }, true); });
     on('btnOvMaskToggle', 'click', () => { if (!ensureEditReady()) return; const next = state.ovStyle.maskAmt > 0 ? 0 : 45; state.ovStyle.maskAmt = next; if ($('ovMaskSlider')) $('ovMaskSlider').value = String(next); if ($('ovMaskVal')) $('ovMaskVal').textContent = next > 0 ? (next + '%') : 'OFF'; window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: next }, true); toast(next > 0 ? ('가리기 ON (' + (state.ovStyle.maskMode === 'blur' ? '흐림 ' : '모자이크 ') + next + '%)') : '가리기 OFF'); });

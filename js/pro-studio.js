@@ -322,7 +322,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1', rotatingNow: false, drawTool: 'pen', drawColor: '#ef4444', drawSize: 12, drawSizeTouched: false, drawOpacity: 100, drawHand: 'right', drawPanMode: false, bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
+    autoNumOpen: false, autoNumPattern: '1', rotatingNow: false, drawTool: 'pen', drawColor: '#ef4444', drawSize: 12, drawSizeTouched: false, drawOpacity: 100, drawHand: 'right', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -489,7 +489,7 @@ window.ProStudio = (function () {
 
   function getCanvasMode() {
     if (activeTool === 'crop') return { mode: subState.rotatingNow ? 'rotate' : 'crop' };
-    if (activeTool === 'draw') return { mode: 'draw', drawTool: subState.drawTool, drawColor: subState.drawColor, drawSize: subState.drawSize, drawOpacity: subState.drawOpacity, drawHand: subState.drawHand, panMode: subState.drawPanMode };
+    if (activeTool === 'draw') return { mode: 'draw', drawTool: subState.drawTool, drawColor: subState.drawColor, drawSize: subState.drawSize, drawOpacity: subState.drawOpacity, drawHand: subState.drawHand };
     if (activeTool === 'filter' && subState.filterBrushOn) return { mode: 'filterBrush', erase: subState.filterBrushErase, r: subState.filterBrushR };
     if (activeTool === 'effect' && subState.fxBrushMode !== 'none') return { mode: 'fxBrush', brushMode: subState.fxBrushMode, r: subState.fxBrushR };
     return { mode: 'normal' };
@@ -1297,8 +1297,8 @@ window.ProStudio = (function () {
     };
 
     const curZ = (hooks && hooks.getDrawZoom) ? hooks.getDrawZoom() : 1;
-    const handMap = { right: '오른손', left: '왼손', pan: '화면이동', direct: '직접' };
-    const handKey = subState.drawPanMode ? 'pan' : (subState.drawHand || 'right');
+    const handMap = { right: '오른손', left: '왼손', direct: '직접' };
+    const handKey = subState.drawHand || 'right';
 
     topBar.append(
       mkTopBtn('↩️', '', '되돌리기', false, () => { if (ensureReady() && hooks.undo) { hooks.undo(); renderActivePanel(); } }),
@@ -1310,14 +1310,12 @@ window.ProStudio = (function () {
         toast(next === 1 ? '화면 배율 100% 복원' : ('그리기 확대 ' + next.toFixed(1) + 'x (이모지 크기 유지)'));
         renderActivePanel();
       }),
-      mkTopBtn('✋', handMap[handKey] || '오른손', '터치판 위치 / 화면이동 전환', subState.drawPanMode, () => {
+      mkTopBtn('✋', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', false, () => {
         if (!ensureReady()) return;
-        const seq = ['right', 'left', 'pan', 'direct'];
-        const next = seq[(seq.indexOf(handKey) + 1) % seq.length];
-        subState.drawPanMode = (next === 'pan');
-        if (next !== 'pan') subState.drawHand = next;
+        const seq = ['right', 'left', 'direct'];
+        subState.drawHand = seq[(seq.indexOf(handKey) + 1) % seq.length];
         notifyCanvasMode();
-        toast(next === 'pan' ? '손가락 화면 이동 모드 (1손가락 드래그로 이동)' : ('터치판: ' + handMap[next] + ' 모드'));
+        toast('터치판: ' + handMap[subState.drawHand] + ' 모드');
         renderActivePanel();
       }),
       mkTopBtn('🗑️', '비움', '그리기 전체 지우기', false, () => {
@@ -1328,12 +1326,12 @@ window.ProStudio = (function () {
 
     const strip = el('div', 'ps-draw-strip');
     DE.TOOLS.forEach((t) => {
-      const b = el('button', 'ps-draw-tool' + (!subState.drawPanMode && subState.drawTool === t.id ? ' active' : ''));
+      const b = el('button', 'ps-draw-tool' + (subState.drawTool === t.id ? ' active' : ''));
       b.type = 'button'; b.title = t.name;
       b.append(el('span', 'ps-dt-em', t.emoji), el('span', 'ps-dt-nm', t.name));
       b.addEventListener('click', () => {
         if (!ensureReady()) return;
-        subState.drawTool = t.id; subState.drawPanMode = false;
+        subState.drawTool = t.id;
         if (t.defSize && !subState.drawSizeTouched) subState.drawSize = t.defSize;
         notifyCanvasMode(); renderActivePanel();
       });
@@ -1389,7 +1387,7 @@ window.ProStudio = (function () {
     box.appendChild(slBox);
 
     wrap.appendChild(box);
-    wrap.appendChild(el('div', 'ps-mini-tip', '손가락으로 [터치판]을 누르고 끌면 이모지 끝으로 그려집니다 · 두 손가락 확대/축소 지원'));
+    wrap.appendChild(el('div', 'ps-mini-tip', '이모지를 끌어 원하는 위치에 맞춘 뒤 [터치판]을 누르고 사용하세요 · 두 손가락 확대/이동'));
   }
 
   function renderActivePanel() {
