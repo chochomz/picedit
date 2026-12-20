@@ -868,3 +868,215 @@ body[data-skin-dark="1"] .ps-dt-btn.active { color: #0f172a; }
 .ps-draw-dotbtn.active .ps-draw-dot { background: var(--tool-acc, #e11d48); }
 .ps-draw-sls { display: flex; flex-direction: column; gap: 3px; padding: 2px 7px 6px; }
 /* === PICBOX_V257_P5_END === */
+
+/* === PICBOX_V259_DESIGN_START === */
+/* 1. 로그인 '?' 간단설명 모달: 항상 화사한 밝은 크림-코랄 톤 + 상/하단 닫기 절대 잘림 없음 */
+.modal-backdrop.about-modal-backdrop { padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.modal-card.about-modal-card {
+  width: 100%; max-width: 388px; max-height: min(82vh, 620px); max-height: min(82dvh, 620px);
+  padding: 0; overflow: hidden; display: flex; flex-direction: column; text-align: left;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffefb 0%, #fff7f0 100%) !important;
+  border: 1.5px solid #fed7aa !important;
+  color: #1f2937 !important;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.24), 0 2px 8px rgba(234, 88, 12, 0.12) !important;
+}
+.about-modal-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-bottom: 1px solid #fed7aa;
+}
+.about-brand-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.about-brand-ico { width: 30px; height: 30px; border-radius: 9px; object-fit: contain; background: #ffffff; border: 1px solid #fed7aa; padding: 2px; box-shadow: 0 2px 5px rgba(234,88,12,.12); flex: 0 0 30px; }
+.about-head-title { margin: 0; font-size: 16px; font-weight: 900; letter-spacing: -0.3px; color: #9a3412 !important; }
+.about-x-btn {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #fdba74;
+  background: #ffffff; color: #c2410c; font-size: 14px; font-weight: 900; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(154,52,18,.12);
+}
+.about-x-btn:active { transform: scale(.92); background: #ffedd5; }
+
+.about-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 12px 13px; display: flex; flex-direction: column; gap: 9px;
+}
+.about-lead {
+  padding: 10px 12px; border-radius: 12px;
+  background: linear-gradient(135deg, #fff5eb 0%, #ffedd5 100%);
+  border: 1px solid #fdba74; border-left: 4px solid #ea580c;
+  font-size: 12.4px; font-weight: 700; line-height: 1.54; color: #7c2d12; word-break: keep-all;
+}
+.about-lead strong { color: #c2410c; font-weight: 900; }
+.about-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.about-item {
+  display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px;
+  border-radius: 12px; background: #ffffff; border: 1px solid #f3e4d4;
+  box-shadow: 0 2px 6px rgba(154, 52, 18, 0.045);
+}
+.about-num {
+  flex: 0 0 22px; height: 22px; border-radius: 99px;
+  background: linear-gradient(135deg, #fb923c, #ea580c); color: #ffffff;
+  font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+  margin-top: 1px; box-shadow: 0 1px 4px rgba(234, 88, 12, 0.25);
+}
+.about-txt { flex: 1; min-width: 0; }
+.about-txt strong { display: block; font-size: 12.5px; font-weight: 900; color: #1f2937; margin-bottom: 2px; letter-spacing: -0.2px; }
+.about-txt p { margin: 0; font-size: 11.7px; line-height: 1.54; color: #4b5563; word-break: keep-all; }
+
+.about-foot {
+  flex: 0 0 auto; padding: 10px 13px 12px;
+  background: linear-gradient(180deg, rgba(255,247,240,.65) 0%, #fff5eb 100%);
+  border-top: 1px solid #fed7aa;
+}
+.about-close-btn {
+  width: 100%; height: 38px; border: 0; border-radius: 11px;
+  background: linear-gradient(135deg, #f97316, #ea580c); color: #ffffff;
+  font-size: 13.5px; font-weight: 900; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.26);
+}
+.about-close-btn:active { transform: scale(.98); }
+
+/* 2. 04 사진꾸미기 1~3단 서브메뉴 테마 100% 연동 & 눈편한 소프트 계층 (원색 폭탄 제거) */
+body[data-skin] .ov-flow-wrap[data-active-tool] {
+  --tool-acc: var(--pb-acc, var(--s4-acc, #0f766e));
+  --tool-soft: var(--pb-acc-soft, rgba(15, 118, 110, 0.09));
+  --tool-bd: var(--pb-acc-bd, rgba(15, 118, 110, 0.28));
+  --tool-txt: var(--pb-acc-hi, var(--pb-acc, var(--s4-acc, #0f766e)));
+}
+body[data-skin="pastel"] .ov-flow-wrap[data-active-tool] {
+  --tool-acc: #0f766e;
+  --tool-soft: rgba(15, 118, 110, 0.085);
+  --tool-bd: rgba(15, 118, 110, 0.28);
+  --tool-txt: #115e59;
+}
+body[data-skin-dark="1"] .ov-flow-wrap[data-active-tool] {
+  --tool-acc: var(--pb-acc-hi, var(--pb-acc, #60a5fa));
+  --tool-soft: var(--pb-acc-soft, rgba(148, 163, 184, 0.14));
+  --tool-bd: var(--pb-acc-bd, rgba(148, 163, 184, 0.34));
+  --tool-txt: var(--pb-acc-hi, var(--pb-txt, #e2e8f0));
+}
+
+/* [1단] 8대 도구 버튼: 부드러운 테마 틴트 강조 */
+.ps-tool-btn.active {
+  border-color: var(--tool-acc) !important;
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09);
+}
+.ps-tool-btn.active::after { border-top-color: var(--tool-acc); opacity: 0.82; }
+
+/* [2단] 연결 그룹 & 섹션 카드 & 서브탭: 톤다운 안정감 */
+.ps-linked-group {
+  border-width: 1.2px;
+  border-color: var(--tool-bd);
+  border-left: 3px solid var(--tool-acc);
+  background: var(--tool-soft);
+}
+.ps-linked-group .ps-sec-card {
+  background: var(--pb-card, #ffffff);
+  border: 1px solid var(--tool-bd);
+  border-left: 2.5px solid var(--tool-acc);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.ps-sec-num, .ov-flow-dot {
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  border: 1px solid var(--tool-bd);
+}
+
+/* 배경불러오기 & 창 비우기: 눈아픈 원색 통채움 -> 세련된 소프트 틴트 버튼 */
+.ps-bg-upload-btn {
+  border: 1.5px solid var(--tool-bd) !important;
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.ps-bg-upload-btn:active { filter: brightness(.95); }
+.ps-bg-clear-btn {
+  border: 1px solid rgba(180, 83, 83, 0.34) !important;
+  background: rgba(220, 38, 38, 0.065) !important;
+  color: #9f3a38 !important;
+}
+body[data-skin-dark="1"] .ps-bg-clear-btn {
+  border-color: rgba(248, 113, 113, 0.36) !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #fca5a5 !important;
+}
+
+/* [2단] 서브탭: 테마 연동 소프트 필(원색 번쩍임 제거) */
+.ps-linked-group .ps-sub-tabs {
+  background: var(--pb-ctrl-bg, rgba(255,255,255,.78));
+  border-color: var(--tool-bd);
+}
+.ps-linked-group .ps-sub-tab {
+  color: var(--pb-sub, #64748b);
+  transition: background .15s ease, color .15s ease;
+}
+.ps-linked-group .ps-sub-tab.active {
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: inset 0 0 0 1.3px var(--tool-acc), 0 1px 2px rgba(15,23,42,.06);
+}
+body[data-skin-dark="1"] .ps-linked-group .ps-sub-tab.active {
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: inset 0 0 0 1.3px var(--tool-acc);
+}
+
+/* [3단] 세부 칩 / 세그먼트 / 그리기 툴바: 가벼운 틴트 + 1.4px 선 강조 */
+.ps-linked-group .ps-chip {
+  background: var(--pb-ctrl-bg, #ffffff);
+  border-color: var(--pb-bd, #cbd5e1);
+  color: var(--pb-txt, #334155);
+}
+.ps-linked-group .ps-chip.active,
+.ps-linked-group .ps-chip.pri {
+  background: var(--tool-soft) !important;
+  border-color: var(--tool-acc) !important;
+  color: var(--tool-txt) !important;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 0.5px var(--tool-acc);
+}
+body[data-skin-dark="1"] .ps-linked-group .ps-chip.active,
+body[data-skin-dark="1"] .ps-linked-group .ps-chip.pri {
+  color: var(--tool-txt) !important;
+}
+
+/* [3단] 둥근·반구·텍스트 배경 세그먼트 / 워드바 / 그리기 버튼 통일 */
+.ov-seg-btn.active,
+.ov-wb-btn.active, .ov-wb-btn.on, .ov-wb-grp .ov-wb-btn.active,
+.ps-dt-btn.active {
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: inset 0 0 0 1.2px var(--tool-acc);
+}
+body[data-skin-dark="1"] .ov-seg-btn.active,
+body[data-skin-dark="1"] .ov-wb-btn.active,
+body[data-skin-dark="1"] .ov-wb-btn.on,
+body[data-skin-dark="1"] .ov-wb-grp .ov-wb-btn.active,
+body[data-skin-dark="1"] .ps-dt-btn.active {
+  color: var(--tool-txt) !important;
+}
+.ov-flow-wrap .ov-add-btn, .ps-mp-add {
+  background: var(--tool-soft) !important;
+  color: var(--tool-txt) !important;
+  border: 1.5px solid var(--tool-acc) !important;
+}
+body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn,
+body[data-skin-dark="1"] .ps-mp-add { color: var(--tool-txt) !important; }
+
+/* [3단] 하위 세부박스(ps-sub-box) & 그리기 박스(ps-draw-box) 톤온톤 정리 */
+.ps-linked-group .ps-sub-box {
+  border-left: 2px solid var(--tool-bd);
+  background: var(--pb-ctrl-bg, rgba(255,255,255,.58));
+}
+.ps-draw-box { border-color: var(--tool-bd); }
+.ps-draw-top { background: var(--tool-soft); border-bottom-color: var(--tool-bd); }
+.ps-draw-strip { border-bottom-color: var(--tool-bd); }
+.ps-draw-sep { background: var(--tool-bd); }
+.ps-bg-thumb-btn.active { border-color: var(--tool-acc); box-shadow: 0 0 0 1px var(--tool-acc); }
+.ps-th-card.active { border-color: var(--tool-acc); background: var(--tool-soft); box-shadow: 0 0 0 1px var(--tool-acc); }
+.ps-sl-in, .ov-flow-wrap .ov-range { accent-color: var(--tool-acc); }
+/* === PICBOX_V259_DESIGN_END === */

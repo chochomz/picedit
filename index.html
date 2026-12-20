@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.8" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.9" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.8" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.5.9" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.5.8" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.5.8" />
+  <link rel="stylesheet" href="./css/app.css?v=2.5.9" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.5.9" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -122,31 +122,31 @@
     <iframe id="helpFrame" class="help-iframe" title="PicBox 사용설명서"></iframe>
   </div>
 
-  <div id="loginAboutModal" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="loginAboutTitle">
+  <div id="loginAboutModal" class="modal-backdrop about-modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="loginAboutTitle">
     <div class="modal-card about-modal-card">
-      <div class="font-modal-head about-modal-head">
+      <div class="about-modal-head">
         <div class="about-brand-row">
           <img src="./picbox_logo.png" alt="PicBox" class="about-brand-ico" />
-          <div>
-            <h3 id="loginAboutTitle" class="modal-title">PicBox는 무엇이 다른가요?</h3>
-            <p class="about-sub">AI 편집의 불편함을 빠르고 정확하게 보완하는 사진 도구</p>
-          </div>
+          <h3 id="loginAboutTitle" class="about-head-title">PicBox</h3>
         </div>
+        <button type="button" id="btnCloseLoginAboutTop" class="about-x-btn" aria-label="닫기" title="닫기">✕</button>
       </div>
       <div class="about-body">
-        <div class="about-lead">AI에게 그림 프롬프팅 후 잘못되거나 불편한 영역을 빠르고 쉽게 처리하는 <strong>PicBox</strong></div>
+        <div class="about-lead">AI에게 그림 프롬프팅 하고 잘 못하거나 불편한 영역을 빠르고 쉽게 처리하는 <strong>PicBox</strong></div>
         <ol class="about-list">
-          <li class="about-item"><span class="about-num">0</span><div class="about-txt"><strong>AI 작업 전 레이아웃 선행</strong><p>PicBox로 먼저 레이아웃을 만들어 AI에게 수정·편집을 지시하면 훨씬 편리한 작업이 됩니다.</p></div></li>
-          <li class="about-item"><span class="about-num">1</span><div class="about-txt"><strong>정확한 수치 작업</strong><p>가로 413×531px, 300dpi, 1MB 이하처럼 규격이 정해진 증명사진·여권·공공기관 제출용 변환은 정확한 코드가 확실합니다.</p></div></li>
-          <li class="about-item"><span class="about-num">2</span><div class="about-txt"><strong>원본을 건드리지 않는 작업</strong><p>크롭·회전·모자이크·화살표·글자 넣기는 AI 재생성 시 얼굴이나 글자가 미묘하게 변할 수 있어 증빙·기록 사진에 유리합니다.</p></div></li>
-          <li class="about-item"><span class="about-num">3</span><div class="about-txt"><strong>안전한 개인정보 가림</strong><p>외부 서버 전송 없이 내 기기 안에서만 직접 모자이크·처리하므로 신분증·계약서·아이 사진도 안심할 수 있습니다.</p></div></li>
-          <li class="about-item"><span class="about-num">4</span><div class="about-txt"><strong>압도적인 속도와 단순함</strong><p>찍고, 자르고, 글자 넣고, 바로 공유하는 데 10초면 충분합니다. 긴 설명보다 눈에 보이는 버튼 몇 개가 훨씬 빠릅니다.</p></div></li>
-          <li class="about-item"><span class="about-num">5</span><div class="about-txt"><strong>일관성과 반복 작업</strong><p>매번 같은 크기·테두리·글꼴로 만들어야 하는 알림 이미지는 프리셋으로 언제나 똑같은 결과를 보장합니다.</p></div></li>
+          <li class="about-item"><span class="about-num">0</span><div class="about-txt"><p>PicBox로 먼저 레이아웃을 만들어서 AI에게 수정,편집을 지시하면 훨씬 편리한 작업이 된다.</p></div></li>
+          <li class="about-item"><span class="about-num">1</span><div class="about-txt"><strong>정확한 수치 작업</strong><p>"가로 413 x 531px, 300dpi, 1MB 이하"처럼 규격이 정해진 작업입니다. AI는 말로 지시하면 크기나 비율이 미세하게 어긋나기도 합니다. 증명사진, 여권, 공공기관 제출용 규격 변환은 정확한 코드가 더 확실합니다.</p></div></li>
+          <li class="about-item"><span class="about-num">2</span><div class="about-txt"><strong>원본을 건드리지 않는 작업</strong><p>크롭, 회전, 모자이크, 화살표, 글자 넣기는 AI가 사진을 다시 생성하면 얼굴이나 글자가 미묘하게 바뀔 수 있습니다. 사진을 증빙이나 기록으로 쓰는 경우에는 이 점이 문제가 됩니다.</p></div></li>
+          <li class="about-item"><span class="about-num">3</span><div class="about-txt"><strong>개인정보 가림</strong><p>모자이크처럼 정확히 내가 지정한 부분만 가리는 일은 직접 하는 편이 안전합니다. 또 사진을 외부 AI 서버에 올리지 않고 기기 안에서만 처리하는 방식은 신분증, 계약서, 아이 사진을 다룰 때 장점이 됩니다.</p></div></li>
+          <li class="about-item"><span class="about-num">4</span><div class="about-txt"><strong>속도와 단순함</strong><p>찍고, 자르고, 글자 넣고, 바로 공유하는 데 10초면 충분한 일에 AI에게 설명하고 기다리는 것은 번거롭습니다. 버튼 몇 개가 더 빠릅니다.</p></div></li>
+          <li class="about-item"><span class="about-num">5</span><div class="about-txt"><strong>일관성과 반복</strong><p>매번 같은 크기, 같은 테두리, 같은 글꼴로 만들어야 하는 알림 이미지는 AI가 호출할 때마다 결과가 달라지지만, 프리셋은 항상 똑같이 나옵니다.</p></div></li>
           <li class="about-item"><span class="about-num">6</span><div class="about-txt"><strong>오프라인 지원</strong><p>인터넷이 없는 브라우져 앱 환경으로도 사용할 수 있는 장점이 있습니다.</p></div></li>
-          <li class="about-item"><span class="about-num">7</span><div class="about-txt"><strong>누구나 쉬운 직관성</strong><p>어르신이나 AI 프롬프트가 낯선 분들에게는 대화창보다 눈에 바로 보이는 버튼이 훨씬 쉽고 편합니다.</p></div></li>
+          <li class="about-item"><span class="about-num">7</span><div class="about-txt"><strong>쉬운 대상</strong><p>어르신이나 AI 사용이 낯선 분들에게는 눈에 보이는 버튼이 대화창보다 훨씬 쉽습니다.</p></div></li>
         </ol>
       </div>
-      <button type="button" id="btnCloseLoginAbout" class="primary-btn modal-close-btn about-close-btn">닫기</button>
+      <div class="about-foot">
+        <button type="button" id="btnCloseLoginAbout" class="about-close-btn">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -694,18 +694,18 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.5.8"></script>
-  <script src="./js/skin.js?v=2.5.8"></script>
-  <script src="./js/presets.js?v=2.5.8"></script>
-  <script src="./js/gif-encoder.js?v=2.5.8"></script>
-  <script src="./js/crop-snap.js?v=2.5.8"></script>
-  <script src="./js/filter-engine.js?v=2.5.8"></script>
-  <script src="./js/pro-filters.js?v=2.5.8"></script>
-  <script src="./js/pro-effects.js?v=2.5.8"></script>
-  <script src="./js/pro-studio.js?v=2.5.8"></script>
-  <script src="./js/draw-engine.js?v=2.5.8"></script>
-  <script src="./js/overlay-editor.js?v=2.5.8"></script>
-  <script src="./js/converter.js?v=2.5.8"></script>
-  <script src="./js/app.js?v=2.5.8"></script>
+  <script src="./js/gate.js?v=2.5.9"></script>
+  <script src="./js/skin.js?v=2.5.9"></script>
+  <script src="./js/presets.js?v=2.5.9"></script>
+  <script src="./js/gif-encoder.js?v=2.5.9"></script>
+  <script src="./js/crop-snap.js?v=2.5.9"></script>
+  <script src="./js/filter-engine.js?v=2.5.9"></script>
+  <script src="./js/pro-filters.js?v=2.5.9"></script>
+  <script src="./js/pro-effects.js?v=2.5.9"></script>
+  <script src="./js/pro-studio.js?v=2.5.9"></script>
+  <script src="./js/draw-engine.js?v=2.5.9"></script>
+  <script src="./js/overlay-editor.js?v=2.5.9"></script>
+  <script src="./js/converter.js?v=2.5.9"></script>
+  <script src="./js/app.js?v=2.5.9"></script>
 </body>
 </html>
