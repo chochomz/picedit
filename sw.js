@@ -1,4 +1,4 @@
-const CACHE_NAME = 'picbox-v2.5.6';
+const CACHE_NAME = 'picbox-v2.5.7';
 const ASSETS = [
   './', './index.html', './manifest.json', './picbox_help.html', './data/logos_data.json',
   './picbox_logo.png', './kpicbox_logo.png', './klpicbox_logo.png', './picbox_login.png',
@@ -6,7 +6,7 @@ const ASSETS = [
   './js/gate.js', './js/skin.js', './js/presets.js', './js/gif-encoder.js',
   './js/crop-snap.js', './js/filter-engine.js',
   './js/pro-filters.js', './js/pro-effects.js', './js/pro-studio.js',
-  './js/overlay-editor.js', './js/converter.js', './js/app.js',
+  './js/draw-engine.js', './js/overlay-editor.js', './js/converter.js', './js/app.js',
   './lib/jspdf.umd.min.js', './lib/fflate.min.js'
 ];
 self.addEventListener('install', (e) => {

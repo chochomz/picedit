@@ -105,7 +105,7 @@
     const mEl = document.getElementById('metaThemeColor');
     if (mEl) mEl.setAttribute('content', th.id === 'season' ? (SEASON_META[rs] || th.meta) : th.meta);
     const bIco = document.getElementById('skinBtnIcon');
-    if (bIco) { bIco.textContent = ''; bIco.classList.toggle('tex-sw', th.cat !== 'studio'); if (th.cat !== 'studio') bIco.dataset.sw = th.id; else bIco.removeAttribute('data-sw'); bIco.appendChild(buildSvg(th.shapes)); }
+    if (bIco) { bIco.textContent = ''; bIco.classList.toggle('tex-sw', th.cat !== 'studio'); bIco.dataset.sw = th.id; bIco.appendChild(buildSvg(th.shapes)); }
     const sRow = document.getElementById('skinSeasonRow');
     if (sRow) {
       sRow.classList.toggle('hidden', th.id !== 'season' || activeCat !== 'studio');

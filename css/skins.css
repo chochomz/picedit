@@ -424,7 +424,7 @@ body[data-skin-dark="1"] .skin-opt-sub { color: var(--pb-sub); }
 body[data-skin-dark="1"] .skin-opt-btn.active { border-color: var(--pb-acc-hi, var(--pb-acc)); background: var(--pb-acc-soft); box-shadow: 0 0 0 1px var(--pb-acc-hi, var(--pb-acc)); }
 body[data-skin-dark="1"] .ov-swatch { border-color: rgba(255,255,255,.45); box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
 body[data-skin-dark="1"] .slot-del { background: rgba(220,38,38,.18); border-color: rgba(248,113,113,.45); color: #fca5a5; }
-body[data-skin-dark="1"] .q-icon-wrap { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); }
+body[data-skin-dark="1"] .q-icon-wrap:not(.q-skin-wrap):not(.q-help-wrap):not(.q-logout-wrap) { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); }
 body[data-skin-dark="1"] .ps-tool-btn { background: var(--pb-ctrl-bg); border-color: var(--pb-bd); color: var(--pb-txt); }
 body[data-skin-dark="1"] .card[data-step] { border-width: 2px !important; box-shadow: 0 3px 12px rgba(0,0,0,.32); }
 
@@ -508,7 +508,6 @@ body[data-skin-dark="1"] .ps-autonum-box { background: rgba(245,158,11,.12); }
 .ps-num-text-in { width: 70px; flex: 0 0 70px; height: 24px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--tool-bd, #cbd5e1); background: var(--pb-input-bg, #fff); color: var(--pb-txt, #111827); font-size: 12px; font-weight: 800; text-align: center; outline: none; }
 .ps-num-text-in:focus { border-color: var(--tool-acc, #0284c7); }
 
-.ps-photo-pick-row { display: grid; grid-template-columns: 0.9fr 0.9fr 1.3fr; gap: 3px; width: 100%; }
 
 .ov-seg-pair { display: inline-grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--tool-bd, var(--line)); border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
 .ov-seg-trio { display: inline-grid; grid-template-columns: 1.25fr 0.88fr 0.88fr; border: 1px solid var(--tool-bd, var(--line)); border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
@@ -748,3 +747,124 @@ body[data-skin-dark="1"] .ps-bg-clear-btn { background: rgba(220,38,38,.18); bor
 .ov-rich-ed.ov-word-ed.dark-bg { background: rgba(15,23,42,.92) !important; color: #f8fafc !important; caret-color: #38bdf8; }
 .ov-rich-ed .ov-p, .ov-inline-ed .ov-p { display: block; margin: 0; padding: 0; min-height: 1.2em; }
 /* === PICBOX_V255_END === */
+
+/* === PICBOX_V257_P1_START === */
+.login-about-btn { position: absolute; left: 50%; top: 54.8%; width: 24%; height: 12.6%; transform: translateX(-50%); z-index: 8; border: 0; background: transparent; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
+.login-about-btn:active .login-q-ring { transform: scale(.9); }
+.login-q-ring { width: 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(255,255,255,.78); background: radial-gradient(circle, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 70%); box-shadow: 0 0 12px rgba(255,244,214,.62); animation: pbQHint 2.1s ease-in-out infinite; pointer-events: none; }
+.login-q-spark { position: absolute; right: 20%; top: 12%; width: 9px; height: 9px; border-radius: 50%; background: #fef08a; box-shadow: 0 0 8px #fde047, 0 0 2px #fff; animation: pbQSpark 2.1s ease-in-out infinite; pointer-events: none; }
+@keyframes pbQHint { 0%, 100% { transform: scale(.92); opacity: .55; } 50% { transform: scale(1.12) translateY(-1.5px); opacity: 1; } }
+@keyframes pbQSpark { 0%, 100% { transform: scale(.65); opacity: .45; } 50% { transform: scale(1.25) translateY(-2px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .login-q-ring, .login-q-spark { animation: none !important; } }
+
+.about-modal-card { max-width: 392px; width: 100%; max-height: 84vh; padding: 14px 14px 12px; text-align: left; display: flex; flex-direction: column; gap: 10px; border-radius: 16px; background: var(--pb-card, #ffffff); border: 1.5px solid var(--pb-bd, #cbd5e1); color: var(--pb-txt, #111827); }
+.about-modal-head { padding-bottom: 8px; border-bottom: 1px solid var(--pb-bd, #e2e8f0); }
+.about-brand-row { display: flex; align-items: center; gap: 10px; }
+.about-brand-ico { width: 38px; height: 38px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; padding: 3px; flex: 0 0 38px; }
+.about-modal-card .modal-title { margin: 0 0 2px; font-size: 15px; font-weight: 900; color: var(--pb-txt, #0f172a); }
+.about-sub { margin: 0; font-size: 11px; font-weight: 600; color: var(--pb-sub, #64748b); }
+.about-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; -webkit-overflow-scrolling: touch; }
+.about-lead { padding: 9px 11px; border-radius: 10px; background: var(--pb-acc-soft, rgba(29,78,216,.10)); border-left: 3.5px solid var(--pb-acc, #1d4ed8); font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--pb-txt, #1e293b); word-break: keep-all; }
+.about-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.about-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border-radius: 10px; background: var(--pb-ctrl-bg, #f8fafc); border: 1px solid var(--pb-bd, #e2e8f0); }
+.about-num { flex: 0 0 21px; height: 21px; border-radius: 99px; background: var(--pb-acc, #1d4ed8); color: var(--pb-acc-txt, #ffffff); font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.about-txt { flex: 1; min-width: 0; }
+.about-txt strong { display: block; font-size: 12.2px; font-weight: 800; color: var(--pb-txt, #0f172a); margin-bottom: 2px; }
+.about-txt p { margin: 0; font-size: 11.4px; line-height: 1.48; color: var(--pb-sub, #475569); word-break: keep-all; }
+.about-close-btn { height: 36px; max-width: 100%; font-size: 13px; border-radius: 10px; }
+/* === PICBOX_V257_P1_END === */
+
+/* === PICBOX_V257_P2_START === */
+/* 상단 5기능바 30종 테마 고대비 아이콘 배지 & SVG 점·컬러이모지 복구 */
+.q-icon-wrap svg [fill="currentColor"] { fill: currentColor !important; stroke: none !important; }
+body.unlocked .q-skin-wrap { padding: 3px; }
+body.unlocked .q-skin-wrap svg, body.unlocked .q-help-wrap svg, body.unlocked .q-logout-wrap svg { width: 19px; height: 19px; stroke-width: 2.05; }
+
+/* 사진관 10종 전용 테마 아이콘 배지 (다크/라이트 모두 고대비 보장) */
+body.unlocked .q-skin-wrap[data-sw="darkroom"] { background: #361714; color: #ff8e7e; border-color: #c94738; }
+body.unlocked .q-skin-wrap[data-sw="minimal"]  { background: #262626; color: #f8fafc; border-color: #525252; }
+body.unlocked .q-skin-wrap[data-sw="vintage"]  { background: #f3e4c6; color: #7d5228; border-color: #b69466; }
+body.unlocked .q-skin-wrap[data-sw="family"]   { background: #fde2c6; color: #b85e22; border-color: #df9052; }
+body.unlocked .q-skin-wrap[data-sw="pastel"]   { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+body.unlocked .q-skin-wrap[data-sw="season"]   { background: #daf0d0; color: #366d1d; border-color: #8cc272; }
+body.unlocked[data-skin="season"][data-season="summer"] .q-skin-wrap[data-sw="season"] { background: #cfece8; color: #1c6b64; border-color: #7cc4bc; }
+body.unlocked[data-skin="season"][data-season="autumn"] .q-skin-wrap[data-sw="season"] { background: #f3dac3; color: #a34d1e; border-color: #d49767; }
+body.unlocked[data-skin="season"][data-season="winter"] .q-skin-wrap[data-sw="season"] { background: #d6e5f5; color: #2e5d90; border-color: #8ab0d8; }
+body.unlocked .q-skin-wrap[data-sw="cinema"]   { background: #133640; color: #ff9c54; border-color: #4db4bf; }
+body.unlocked .q-skin-wrap[data-sw="booth"]    { background: #fce2ec; color: #c83e72; border-color: #e68cb0; }
+body.unlocked .q-skin-wrap[data-sw="gallery"]  { background: #1f1f1f; color: #ffffff; border-color: #525252; }
+body.unlocked .q-skin-wrap[data-sw="darkpro"]  { background: #132d2b; color: #5ef2d6; border-color: #2ec4a6; }
+
+/* 도움말·나가기 아이콘: 다크 13종 고대비 발광 배지 */
+body.unlocked[data-skin-dark="1"] .quick-icon-btn .q-help-wrap { background: var(--pb-acc-soft, rgba(56,189,248,.22)); border-color: var(--pb-acc-bd, rgba(125,211,252,.55)); color: var(--pb-acc-hi, #7dd3fc); }
+body.unlocked[data-skin-dark="1"] .quick-icon-btn .q-logout-wrap { background: rgba(239,68,68,.22); border-color: rgba(248,113,113,.55); color: #fda4af; }
+body.unlocked[data-skin-dark="1"] .quick-icon-btn.logout-btn .q-icon-lbl { color: #fda4af; }
+
+/* 도움말·나가기 아이콘: 밝은 무채색 3종(minimal/gallery/concrete) 검정 뭉개짐 방지 */
+body.unlocked[data-skin="minimal"] .quick-icon-btn .q-help-wrap,
+body.unlocked[data-skin="gallery"] .quick-icon-btn .q-help-wrap,
+body.unlocked[data-skin="t_concrete"] .quick-icon-btn .q-help-wrap { background: #262626; border-color: #404040; color: #f8fafc; }
+
+/* 도움말·나가기 아이콘: 밝은 금속 7종 헤더 위 전용 고급 계기판 고대비 배지 */
+body.unlocked[data-skin="t_brushed"]    .quick-icon-btn .q-help-wrap { background: #20242a; border-color: #555e68; color: #ff7a59; }
+body.unlocked[data-skin="t_camleather"] .quick-icon-btn .q-help-wrap { background: #26201e; border-color: #6b635e; color: #f87171; }
+body.unlocked[data-skin="t_champagne"]  .quick-icon-btn .q-help-wrap { background: #332306; border-color: #8f6e24; color: #fae39e; }
+body.unlocked[data-skin="t_titanium"]   .quick-icon-btn .q-help-wrap { background: #192938; border-color: #546f87; color: #93c5fd; }
+body.unlocked[data-skin="t_copper"]     .quick-icon-btn .q-help-wrap { background: #16403a; border-color: #4ba395; color: #7ef2df; }
+body.unlocked[data-skin="t_stainless"]  .quick-icon-btn .q-help-wrap { background: #212a33; border-color: #647482; color: #e2edf5; }
+body.unlocked[data-skin="t_vumeter"]    .quick-icon-btn .q-help-wrap { background: #3a1e07; border-color: #9e6528; color: #ffd285; }
+
+body.unlocked[data-skin="t_brushed"]    .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_camleather"] .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_champagne"]  .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_titanium"]   .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_copper"]     .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_stainless"]  .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_vumeter"]    .quick-icon-btn .q-logout-wrap { background: #7f1d1d; border-color: #b91c1c; color: #fecaca; }
+
+body.unlocked[data-skin="t_brushed"]    .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_camleather"] .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_champagne"]  .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_titanium"]   .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_copper"]     .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_stainless"]  .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_vumeter"]    .quick-icon-btn.logout-btn .q-icon-lbl { color: #991b1b; }
+
+/* t_glass 다크 배경 위 나가기/도움말 선명화 */
+body.unlocked[data-skin="t_glass"] .quick-icon-btn .q-help-wrap { background: rgba(15,23,42,.45); border-color: rgba(165,243,252,.65); color: #a5f3fc; }
+body.unlocked[data-skin="t_glass"] .quick-icon-btn .q-logout-wrap { background: rgba(153,27,27,.55); border-color: rgba(254,202,202,.65); color: #fecaca; }
+/* === PICBOX_V257_P2_END === */
+
+/* === PICBOX_V257_P3_START === */
+.ov-flow-wrap[data-active-tool="draw"] { --tool-acc:#e11d48; --tool-soft:rgba(225,29,72,.08); --tool-bd:rgba(225,29,72,.36); --tool-txt:#9f1239; }
+body[data-skin-dark="1"] .ov-flow-wrap[data-active-tool="draw"] { --tool-acc:#fb7185; --tool-soft:rgba(251,113,133,.14); --tool-bd:rgba(251,113,133,.46); --tool-txt:#fecdd3; }
+/* === PICBOX_V257_P3_END === */
+
+/* === PICBOX_V257_P5_START === */
+.ps-draw-box { display: flex; flex-direction: column; border: 1.5px solid var(--tool-bd, #fda4af); border-radius: 10px; background: var(--pb-input-bg, #ffffff); overflow: hidden; }
+.ps-draw-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 5px 6px; background: var(--tool-soft, rgba(225,29,72,.08)); border-bottom: 1px solid var(--tool-bd, #fda4af); }
+.ps-dt-btn { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px; border: 1px solid var(--pb-bd, #cbd5e1); border-radius: 7px; background: var(--pb-ctrl-bg, #ffffff); color: var(--pb-txt, #1e293b); font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.ps-dt-btn.active { background: var(--tool-acc, #e11d48); border-color: var(--tool-acc, #e11d48); color: #ffffff; }
+body[data-skin-dark="1"] .ps-dt-btn.active { color: #0f172a; }
+.ps-dt-em { font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size: 14px; line-height: 1; }
+.ps-dt-lb { font-size: 9.8px; letter-spacing: -0.4px; white-space: nowrap; }
+
+.ps-draw-strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 6px; overflow-x: auto; border-bottom: 1px dashed var(--tool-bd, #fda4af); -webkit-overflow-scrolling: touch; }
+.ps-draw-tool { flex: 0 0 44px; height: 42px; padding: 2px 1px; border: 1.5px solid var(--pb-bd, #cbd5e1); border-radius: 8px; background: var(--pb-ctrl-bg, #ffffff); color: var(--pb-txt, #1e293b); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.ps-draw-tool.active { border-color: var(--tool-acc, #e11d48); background: var(--tool-soft, rgba(225,29,72,.12)); color: var(--tool-txt, #9f1239); box-shadow: 0 0 0 1px var(--tool-acc, #e11d48); }
+.ps-draw-tool.link-tool { border-style: dashed; opacity: 0.92; }
+.ps-dt-nm { font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -0.4px; }
+.ps-draw-sep { flex: 0 0 1.5px; height: 28px; background: var(--tool-bd, #fda4af); margin: 0 1px; border-radius: 99px; }
+
+.ps-draw-colbar { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 6px 6px 4px; }
+.ps-draw-cpbtn { width: 26px; height: 24px; flex: 0 0 26px; padding: 0; border-radius: 6px; border: 2px solid var(--tool-acc, #e11d48); background: var(--pb-ctrl-bg, #fff); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ps-draw-sws { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: space-around; }
+.ps-draw-sw { width: 19px; height: 19px; padding: 0; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.28); cursor: pointer; flex: 0 0 19px; }
+.ps-draw-sw.active { transform: scale(1.16); box-shadow: 0 0 0 2px var(--tool-acc, #e11d48); }
+.ps-draw-dots { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding-left: 4px; border-left: 1px solid var(--pb-bd, #cbd5e1); }
+.ps-draw-dotbtn { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--pb-bd, #cbd5e1); background: var(--pb-ctrl-bg, #fff); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ps-draw-dotbtn.active { border-color: var(--tool-acc, #e11d48); background: var(--tool-soft); }
+.ps-draw-dot { border-radius: 50%; background: var(--pb-txt, #1e293b); display: block; }
+.ps-draw-dotbtn.active .ps-draw-dot { background: var(--tool-acc, #e11d48); }
+.ps-draw-sls { display: flex; flex-direction: column; gap: 3px; padding: 2px 7px 6px; }
+/* === PICBOX_V257_P5_END === */

@@ -4,7 +4,7 @@ window.FilterEngine = (function () {
     bw: '흑백', pastel: '파스텔', cinematic: '시네마', matte: '매트필름', glow: '글로우'
   };
   const DECOR_NAMES = {
-    none: '없음', pageCurl: '3D구부림', polaroid: '즉석사진', filmFrame: '필름컷', tornEdge: '찢김'
+    none: '없음', pageCurl: '3D구부림', tornEdge: '찢김'
   };
 
   function defaultConfig() {
@@ -220,14 +220,6 @@ window.FilterEngine = (function () {
     }
   }
 
-  function applyRoundCorners(canvas, radiusVal, isPng) {
-    if (!canvas) return canvas;
-    const w = canvas.width, h = canvas.height, v = Math.max(2, Math.min(50, Number(radiusVal) || 12));
-    const rad = Math.min(w, h) * 0.5 * (v / 50), ctx = canvas.getContext('2d');
-    ctx.save(); ctx.globalCompositeOperation = 'destination-in'; drawRoundRectPath(ctx, 0, 0, w, h, rad); ctx.fillStyle = '#000'; ctx.fill();
-    if (!isPng) { ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
-    ctx.restore(); return canvas;
-  }
 
   function applyAll(canvas, cfg, isPng) {
     if (!canvas || !hasActive(cfg)) return canvas;
@@ -236,5 +228,5 @@ window.FilterEngine = (function () {
     return canvas;
   }
 
-  return { defaultConfig, cloneConfig, hasActive, summarize, applyAll, applyDecor, applyPageCurl, applyRoundCorners, drawRoundRectPath };
+  return { defaultConfig, cloneConfig, hasActive, summarize, applyAll, applyDecor, applyPageCurl, drawRoundRectPath };
 })();

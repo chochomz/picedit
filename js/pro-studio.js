@@ -306,14 +306,14 @@ window.ProStudio = (function () {
   }
 
   const TOOL_MENUS = Object.freeze([
-    { id: 'filter',  label: '필터',  sub: '고급 필터 21 · 2겹 · 부분칠', icon: [['rect',{x:3.5,y:4.5,width:17,height:15,rx:2.2}],['circle',{cx:15.2,cy:9.2,r:1.7}],['path',{d:'M4.2 16.5l4.4-4.6 3.5 3.4 2.4-2.3 5.2 4.6'}]] },
-    { id: 'adjust',  label: '보정',  sub: '정밀 19항목 · 자동보정',      icon: [['path',{d:'M4 6.5h16M4 12h16M4 17.5h16'}],['circle',{cx:9,cy:6.5,r:2,fill:'currentColor'}],['circle',{cx:15.5,cy:12,r:2,fill:'currentColor'}],['circle',{cx:10.5,cy:17.5,r:2,fill:'currentColor'}]] },
-    { id: 'crop',    label: '자르기', sub: '9비율 자유 자르기',           icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
-    { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17', icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
-    { id: 'effect',  label: '효과',  sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
-    { id: 'text',    label: '텍스트', sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
-    { id: 'sticker', label: '스티커', sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] },
-    { id: 'rotate',  label: '회전',  sub: '90° · 반전 · 수평 눈금자',    icon: [['path',{d:'M19.2 12a7.2 7.2 0 1 1-2.1-5.1'}],['polyline',{points:'17.5 3.6 17.5 7.4 13.7 7.4'}]] }
+    { id: 'filter',  label: '필터',      sub: '고급 필터 21 · 2겹 · 부분칠', icon: [['rect',{x:3.5,y:4.5,width:17,height:15,rx:2.2}],['circle',{cx:15.2,cy:9.2,r:1.7}],['path',{d:'M4.2 16.5l4.4-4.6 3.5 3.4 2.4-2.3 5.2 4.6'}]] },
+    { id: 'adjust',  label: '보정',      sub: '정밀 19항목 · 자동보정',      icon: [['path',{d:'M4 6.5h16M4 12h16M4 17.5h16'}],['circle',{cx:9,cy:6.5,r:2,fill:'currentColor'}],['circle',{cx:15.5,cy:12,r:2,fill:'currentColor'}],['circle',{cx:10.5,cy:17.5,r:2,fill:'currentColor'}]] },
+    { id: 'effect',  label: '효과',      sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
+    { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
+    { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
+    { id: 'text',    label: '텍스트',     sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
+    { id: 'draw',    label: '그리기',     sub: '고DPI 5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
+    { id: 'sticker', label: '스티커',     sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] }
   ]);
 
   let hostEl = null, gridEl = null, panelEl = null, hooks = null;
@@ -322,7 +322,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
+    autoNumOpen: false, autoNumPattern: '1', rotatingNow: false, drawTool: 'pen', drawColor: '#ef4444', drawSize: 12, drawSizeTouched: false, drawOpacity: 100, drawHand: 'right', drawPanMode: false, bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -488,8 +488,8 @@ window.ProStudio = (function () {
   }
 
   function getCanvasMode() {
-    if (activeTool === 'crop') return { mode: 'crop' };
-    if (activeTool === 'rotate') return { mode: 'rotate' };
+    if (activeTool === 'crop') return { mode: subState.rotatingNow ? 'rotate' : 'crop' };
+    if (activeTool === 'draw') return { mode: 'draw', drawTool: subState.drawTool, drawColor: subState.drawColor, drawSize: subState.drawSize, drawOpacity: subState.drawOpacity, drawHand: subState.drawHand, panMode: subState.drawPanMode };
     if (activeTool === 'filter' && subState.filterBrushOn) return { mode: 'filterBrush', erase: subState.filterBrushErase, r: subState.filterBrushR };
     if (activeTool === 'effect' && subState.fxBrushMode !== 'none') return { mode: 'fxBrush', brushMode: subState.fxBrushMode, r: subState.fxBrushR };
     return { mode: 'normal' };
@@ -635,20 +635,70 @@ window.ProStudio = (function () {
     const PE = window.ProEffects; if (!PE) return;
     const cfg = getCfg(), geo = Object.assign(PE.defaultGeo(), cfg.geo || {});
     wrap.appendChild(makeToolHeader());
-    wrap.appendChild(el('div', 'ps-mini-tip', '캔버스 모서리/내부를 드래그해 자유 자르기 · 03 증명규격과 독립 작동'));
+
+    const cSec = el('div', 'ps-sec-card');
+    const cHd = el('div', 'ps-sec-hd');
+    const cT = el('span', 'ps-sec-title'); cT.append(el('span', 'ps-sec-num', '1'), document.createTextNode('자르기 (9비율 자유 크롭)'));
+    cHd.append(cT, el('span', 'ps-sec-sub', '03 규격과 독립 작동'));
+    cSec.appendChild(cHd);
     const grid = el('div', 'ps-btn-grid cols-5');
     (PE.CROP_ASPECTS || []).forEach((asp) => {
       const b = el('button', 'ps-chip' + (asp.id === '4:5' ? ' ps-crop-wide' : '') + (geo.aspect === asp.id ? ' active' : ''), asp.label); b.type = 'button';
-      b.addEventListener('click', () => { if (!ensureReady()) return; const baseC = hooks && hooks.getRawBaseCanvas ? hooks.getRawBaseCanvas() : (hooks.getBaseCanvas ? hooks.getBaseCanvas() : null), w = baseC ? baseC.width : 100, h = baseC ? baseC.height : 100; const nextRect = asp.ratio === 0 ? { x: 0, y: 0, w: 1, h: 1 } : (asp.ratio < 0 ? (geo.cropRect || { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }) : PE.computeAspectCropRect(w, h, asp.ratio)); patchCfg({ geo: Object.assign({}, geo, { aspect: asp.id, cropRect: nextRect }) }, true); notifyCanvasMode(); renderActivePanel(); });
+      b.addEventListener('click', () => {
+        if (!ensureReady()) return;
+        const baseC = hooks && hooks.getRawBaseCanvas ? hooks.getRawBaseCanvas() : (hooks.getBaseCanvas ? hooks.getBaseCanvas() : null), w = baseC ? baseC.width : 100, h = baseC ? baseC.height : 100;
+        const nextRect = asp.ratio === 0 ? { x: 0, y: 0, w: 1, h: 1 } : (asp.ratio < 0 ? (geo.cropRect || { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }) : PE.computeAspectCropRect(w, h, asp.ratio));
+        patchCfg({ geo: Object.assign({}, geo, { aspect: asp.id, cropRect: nextRect }) }, true); notifyCanvasMode(); renderActivePanel();
+      });
       grid.appendChild(b);
     });
-    wrap.appendChild(grid);
-    const row = el('div', 'ps-btn-grid cols-4');
-    const bH = el('button', 'ps-chip' + (geo.flipH ? ' active' : ''), '좌우반전'); bH.type = 'button'; bH.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { flipH: !geo.flipH }) }, true); renderActivePanel(); });
-    const bV = el('button', 'ps-chip' + (geo.flipV ? ' active' : ''), '상하반전'); bV.type = 'button'; bV.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { flipV: !geo.flipV }) }, true); renderActivePanel(); });
-    const bLvl = el('button', 'ps-chip', '수평맞추기'); bLvl.type = 'button'; bLvl.addEventListener('click', () => setTool('rotate'));
-    const bRst = el('button', 'ps-chip', '자르기해제'); bRst.type = 'button'; bRst.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { aspect: 'orig', cropRect: { x: 0, y: 0, w: 1, h: 1 } }) }, true); renderActivePanel(); });
-    row.append(bH, bV, bLvl, bRst); wrap.appendChild(row);
+    const bRstCrop = el('button', 'ps-chip', '자르기해제'); bRstCrop.type = 'button';
+    bRstCrop.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { aspect: 'orig', cropRect: { x: 0, y: 0, w: 1, h: 1 } }) }, true); renderActivePanel(); });
+    grid.appendChild(bRstCrop);
+    cSec.appendChild(grid);
+    wrap.appendChild(cSec);
+
+    const rSec = el('div', 'ps-sec-card');
+    const rHd = el('div', 'ps-sec-hd');
+    const rT = el('span', 'ps-sec-title'); rT.append(el('span', 'ps-sec-num', '2'), document.createTextNode('회전 · 반전 · 수평 눈금자'));
+    rHd.append(rT, el('span', 'ps-sec-sub', '눈금자 드래그 시 격자표시'));
+    rSec.appendChild(rHd);
+    const row = el('div', 'ps-btn-grid cols-5');
+    [
+      ['↺ 좌90°', () => patchCfg({ geo: Object.assign({}, geo, { rot90: (geo.rot90 + 270) % 360 }) }, true)],
+      ['↻ 우90°', () => patchCfg({ geo: Object.assign({}, geo, { rot90: (geo.rot90 + 90) % 360 }) }, true)],
+      ['⇄ 좌우',  () => patchCfg({ geo: Object.assign({}, geo, { flipH: !geo.flipH }) }, true)],
+      ['⇅ 상하',  () => patchCfg({ geo: Object.assign({}, geo, { flipV: !geo.flipV }) }, true)],
+      ['초기화',  () => patchCfg({ geo: Object.assign({}, geo, { rot90: 0, fineRot: 0, flipH: false, flipV: false }) }, true)]
+    ].forEach(([lb, fn]) => { const b = el('button', 'ps-chip slim', lb); b.type = 'button'; b.addEventListener('click', () => { if (!ensureReady()) return; fn(); renderActivePanel(); }); row.appendChild(b); });
+    rSec.appendChild(row);
+
+    const curFine = Number(geo.fineRot) || 0, dial = el('div', 'ps-ruler-wrap');
+    const valBadge = el('div', 'ps-ruler-val', (curFine >= 0 ? '+' : '') + curFine.toFixed(1) + '°');
+    const track = el('div', 'ps-ruler-track'), ticks = el('div', 'ps-ruler-ticks');
+    for (let deg = -45; deg <= 45; deg += 3) ticks.appendChild(el('span', 'ps-rtick' + (deg === 0 ? ' zero' : (deg % 15 === 0 ? ' major' : ''))));
+    track.append(ticks, el('div', 'ps-ruler-needle')); dial.append(valBadge, track);
+    const updateRulerPos = (deg) => { valBadge.textContent = (deg > 0 ? '+' : '') + deg.toFixed(1) + '°'; ticks.style.transform = 'translateX(' + (-deg * 3.2).toFixed(1) + 'px)'; };
+    updateRulerPos(curFine);
+    let dragR = null;
+    track.addEventListener('pointerdown', (e) => {
+      if (!ensureReady()) return; e.preventDefault();
+      try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      subState.rotatingNow = true; notifyCanvasMode();
+      dragR = { pid: e.pointerId, startX: e.clientX, startDeg: Number((getCfg().geo || {}).fineRot) || 0 };
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (!dragR || e.pointerId !== dragR.pid) return;
+      let next = Math.max(-45, Math.min(45, dragR.startDeg - (e.clientX - dragR.startX) * 0.25));
+      if (Math.abs(next) <= 1.2) next = 0;
+      next = Math.round(next * 10) / 10;
+      updateRulerPos(next);
+      patchCfg({ geo: Object.assign(PE.defaultGeo(), getCfg().geo || {}, { fineRot: next }) }, false);
+    });
+    const endR = (e) => { if (dragR && e.pointerId === dragR.pid) { dragR = null; subState.rotatingNow = false; notifyCanvasMode(); } };
+    track.addEventListener('pointerup', endR); track.addEventListener('pointercancel', endR);
+    rSec.appendChild(dial);
+    wrap.appendChild(rSec);
   }
 
   function buildBorderPanel(wrap) {
@@ -692,7 +742,7 @@ window.ProStudio = (function () {
       });
       const bCol = el('button', 'ps-color-pill'); bCol.type = 'button';
       const dot = el('span', 'ps-col-dot'); dot.style.backgroundColor = subState.bgColor1;
-      bCol.append(el('span', '', '직접색'), dot);
+      bCol.append(el('span', '', '색도표'), dot);
       bCol.addEventListener('click', () => openColorPicker(subState.bgColor1, (hx) => { subState.bgColor1 = hx; subState.bgKey = 'custom'; runBg({ cat: 'solid', key: 'custom', c1: hx, label: '단색배경' }); renderActivePanel(); }));
       r.appendChild(bCol); bgCard.appendChild(r);
     } else if (subState.bgCat === 'grad') {
@@ -1229,33 +1279,117 @@ window.ProStudio = (function () {
     }
   }
 
-  function buildRotatePanel(wrap) {
-    const PE = window.ProEffects; if (!PE) return;
-    const cfg = getCfg(), geo = Object.assign(PE.defaultGeo(), cfg.geo || {});
+  function buildDrawPanel(wrap) {
+    const DE = window.DrawEngine;
     wrap.appendChild(makeToolHeader());
-    const row = el('div', 'ps-btn-grid cols-5');
-    [
-      ['↺ 좌90°', () => patchCfg({ geo: Object.assign({}, geo, { rot90: (geo.rot90 + 270) % 360 }) }, true)],
-      ['↻ 우90°', () => patchCfg({ geo: Object.assign({}, geo, { rot90: (geo.rot90 + 90) % 360 }) }, true)],
-      ['⇄ 좌우',  () => patchCfg({ geo: Object.assign({}, geo, { flipH: !geo.flipH }) }, true)],
-      ['⇅ 상하',  () => patchCfg({ geo: Object.assign({}, geo, { flipV: !geo.flipV }) }, true)],
-      ['초기화',  () => patchCfg({ geo: Object.assign({}, geo, { rot90: 0, fineRot: 0, flipH: false, flipV: false }) }, true)]
-    ].forEach(([lb, fn]) => { const b = el('button', 'ps-chip', lb); b.type = 'button'; b.addEventListener('click', () => { if (!ensureReady()) return; fn(); renderActivePanel(); }); row.appendChild(b); });
-    wrap.appendChild(row);
+    if (!DE) { wrap.appendChild(el('div', 'ps-empty-tip', '그리기 엔진 로딩 중…')); return; }
 
-    const curFine = Number(geo.fineRot) || 0, dial = el('div', 'ps-ruler-wrap');
-    const valBadge = el('div', 'ps-ruler-val', (curFine >= 0 ? '+' : '') + curFine.toFixed(1) + '°');
-    const track = el('div', 'ps-ruler-track'), ticks = el('div', 'ps-ruler-ticks');
-    for (let deg = -45; deg <= 45; deg += 3) ticks.appendChild(el('span', 'ps-rtick' + (deg === 0 ? ' zero' : (deg % 15 === 0 ? ' major' : ''))));
-    track.append(ticks, el('div', 'ps-ruler-needle')); dial.append(valBadge, track);
-    const updateRulerPos = (deg) => { valBadge.textContent = (deg > 0 ? '+' : '') + deg.toFixed(1) + '°'; ticks.style.transform = 'translateX(' + (-deg * 3.2).toFixed(1) + 'px)'; };
-    updateRulerPos(curFine);
-    let dragR = null;
-    track.addEventListener('pointerdown', (e) => { if (!ensureReady()) return; e.preventDefault(); try { track.setPointerCapture(e.pointerId); } catch (_) {} dragR = { pid: e.pointerId, startX: e.clientX, startDeg: Number((getCfg().geo || {}).fineRot) || 0 }; });
-    track.addEventListener('pointermove', (e) => { if (!dragR || e.pointerId !== dragR.pid) return; let next = Math.max(-45, Math.min(45, dragR.startDeg - (e.clientX - dragR.startX) * 0.25)); if (Math.abs(next) <= 1.2) next = 0; next = Math.round(next * 10) / 10; updateRulerPos(next); patchCfg({ geo: Object.assign(PE.defaultGeo(), getCfg().geo || {}, { fineRot: next }) }, false); });
-    const endR = (e) => { if (dragR && e.pointerId === dragR.pid) dragR = null; };
-    track.addEventListener('pointerup', endR); track.addEventListener('pointercancel', endR);
-    wrap.appendChild(dial);
+    const box = el('div', 'ps-draw-box');
+    const topBar = el('div', 'ps-draw-top');
+
+    const mkTopBtn = (ico, lbl, title, act, fn) => {
+      const b = el('button', 'ps-dt-btn' + (act ? ' active' : '')); b.type = 'button'; b.title = title;
+      const e1 = el('span', 'ps-dt-em', ico);
+      b.append(e1);
+      if (lbl) b.append(el('span', 'ps-dt-lb', lbl));
+      b.addEventListener('click', fn);
+      return b;
+    };
+
+    const curZ = (hooks && hooks.getDrawZoom) ? hooks.getDrawZoom() : 1;
+    const handMap = { right: '오른손', left: '왼손', pan: '화면이동', direct: '직접' };
+    const handKey = subState.drawPanMode ? 'pan' : (subState.drawHand || 'right');
+
+    topBar.append(
+      mkTopBtn('↩️', '', '되돌리기', false, () => { if (ensureReady() && hooks.undo) { hooks.undo(); renderActivePanel(); } }),
+      mkTopBtn('↪️', '', '다시실행', false, () => { if (ensureReady() && hooks.redo) { hooks.redo(); renderActivePanel(); } }),
+      mkTopBtn('🔍', curZ.toFixed(1) + 'x', '확대 순환 (1x→2x→3x→1x)', curZ > 1.05, () => {
+        if (!ensureReady() || !hooks.setDrawZoom) return;
+        const next = curZ < 1.5 ? 2.0 : (curZ < 2.6 ? 3.0 : 1.0);
+        hooks.setDrawZoom(next);
+        toast(next === 1 ? '화면 배율 100% 복원' : ('그리기 확대 ' + next.toFixed(1) + 'x (이모지 크기 유지)'));
+        renderActivePanel();
+      }),
+      mkTopBtn('✋', handMap[handKey] || '오른손', '터치판 위치 / 화면이동 전환', subState.drawPanMode, () => {
+        if (!ensureReady()) return;
+        const seq = ['right', 'left', 'pan', 'direct'];
+        const next = seq[(seq.indexOf(handKey) + 1) % seq.length];
+        subState.drawPanMode = (next === 'pan');
+        if (next !== 'pan') subState.drawHand = next;
+        notifyCanvasMode();
+        toast(next === 'pan' ? '손가락 화면 이동 모드 (1손가락 드래그로 이동)' : ('터치판: ' + handMap[next] + ' 모드'));
+        renderActivePanel();
+      }),
+      mkTopBtn('🗑️', '비움', '그리기 전체 지우기', false, () => {
+        if (ensureReady() && hooks.clearDrawOnly) { hooks.clearDrawOnly(); renderActivePanel(); }
+      })
+    );
+    box.appendChild(topBar);
+
+    const strip = el('div', 'ps-draw-strip');
+    DE.TOOLS.forEach((t) => {
+      const b = el('button', 'ps-draw-tool' + (!subState.drawPanMode && subState.drawTool === t.id ? ' active' : ''));
+      b.type = 'button'; b.title = t.name;
+      b.append(el('span', 'ps-dt-em', t.emoji), el('span', 'ps-dt-nm', t.name));
+      b.addEventListener('click', () => {
+        if (!ensureReady()) return;
+        subState.drawTool = t.id; subState.drawPanMode = false;
+        if (t.defSize && !subState.drawSizeTouched) subState.drawSize = t.defSize;
+        notifyCanvasMode(); renderActivePanel();
+      });
+      strip.appendChild(b);
+    });
+    strip.appendChild(el('span', 'ps-draw-sep'));
+    [
+      ['⭕', '도형',   () => { subState.stickerCat = 'shape'; setTool('sticker'); if (hooks.onStickerCatChange) hooks.onStickerCatChange('shape'); }],
+      ['🔤', '텍스트', () => setTool('text')],
+      ['😀', '스티커', () => { subState.stickerCat = 'emoji'; setTool('sticker'); if (hooks.onStickerCatChange) hooks.onStickerCatChange('emoji'); }]
+    ].forEach(([em, nm, fn]) => {
+      const b = el('button', 'ps-draw-tool link-tool'); b.type = 'button'; b.title = nm + ' 도구로 바로 연결';
+      b.append(el('span', 'ps-dt-em', em), el('span', 'ps-dt-nm', nm));
+      b.addEventListener('click', fn);
+      strip.appendChild(b);
+    });
+    box.appendChild(strip);
+
+    const colBar = el('div', 'ps-draw-colbar');
+    const bPickCol = el('button', 'ps-draw-cpbtn'); bPickCol.type = 'button'; bPickCol.title = '색도표 열기';
+    bPickCol.style.borderColor = subState.drawColor;
+    bPickCol.append(el('span', 'ps-dt-em', '🎨'));
+    bPickCol.addEventListener('click', () => {
+      if (!ensureReady()) return;
+      openColorPicker(subState.drawColor, (hx) => { subState.drawColor = hx; notifyCanvasMode(); renderActivePanel(); });
+    });
+    colBar.appendChild(bPickCol);
+
+    const swWrap = el('div', 'ps-draw-sws');
+    DE.QUICK_COLORS.forEach((hx) => {
+      const s = el('button', 'ps-draw-sw' + (subState.drawColor.toLowerCase() === hx ? ' active' : ''));
+      s.type = 'button'; s.style.backgroundColor = hx; s.setAttribute('aria-label', hx);
+      s.addEventListener('click', () => { if (!ensureReady()) return; subState.drawColor = hx; notifyCanvasMode(); renderActivePanel(); });
+      swWrap.appendChild(s);
+    });
+    colBar.appendChild(swWrap);
+
+    const dotWrap = el('div', 'ps-draw-dots');
+    DE.SIZE_DOTS.forEach((sd) => {
+      const b = el('button', 'ps-draw-dotbtn' + (Math.abs(subState.drawSize - sd.px) <= 4 ? ' active' : ''));
+      b.type = 'button'; b.title = '굵기 ' + sd.label + ' (' + sd.px + 'px)';
+      const d = el('span', 'ps-draw-dot'); d.style.width = sd.dot + 'px'; d.style.height = sd.dot + 'px';
+      b.appendChild(d);
+      b.addEventListener('click', () => { if (!ensureReady()) return; subState.drawSize = sd.px; subState.drawSizeTouched = true; notifyCanvasMode(); renderActivePanel(); });
+      dotWrap.appendChild(b);
+    });
+    colBar.appendChild(dotWrap);
+    box.appendChild(colBar);
+
+    const slBox = el('div', 'ps-draw-sls');
+    slBox.appendChild(makeSliderRow('굵기', 2, 60, 1, subState.drawSize, 'px', (v) => { subState.drawSize = v; subState.drawSizeTouched = true; notifyCanvasMode(); }));
+    slBox.appendChild(makeSliderRow('투명도', 15, 100, 5, subState.drawOpacity, '%', (v) => { subState.drawOpacity = v; notifyCanvasMode(); }));
+    box.appendChild(slBox);
+
+    wrap.appendChild(box);
+    wrap.appendChild(el('div', 'ps-mini-tip', '손가락으로 [터치판]을 누르고 끌면 이모지 끝으로 그려집니다 · 두 손가락 확대/축소 지원'));
   }
 
   function renderActivePanel() {
@@ -1267,7 +1401,7 @@ window.ProStudio = (function () {
     else if (activeTool === 'effect') buildEffectPanel(panelEl);
     else if (activeTool === 'text') buildTextPanel(panelEl);
     else if (activeTool === 'sticker') buildStickerPanel(panelEl);
-    else if (activeTool === 'rotate') buildRotatePanel(panelEl);
+    else if (activeTool === 'draw') buildDrawPanel(panelEl);
   }
 
   function init(opts) {
@@ -1284,7 +1418,7 @@ window.ProStudio = (function () {
     parseAutoNumPattern, formatPatternAt, getTitleGroups, recommendTextColor,
     listPhrases, savePhrase, deletePhrase, openColorPicker, extractPhotoPalette, pickLocalImageUrl, pruneUnusedBlobUrls,
     init, setTool, getTool: () => activeTool, getCanvasMode,
-    getStickerCat: () => subState.stickerCat, setStickerCat: (c) => { subState.stickerCat = c; renderActivePanel(); },
+    setDrawColor: (hx) => { if (!hx) return; subState.drawColor = hx; if (subState.drawTool === 'eyedropper') subState.drawTool = 'pen'; notifyCanvasMode(); if (activeTool === 'draw') renderActivePanel(); }, getStickerCat: () => subState.stickerCat, setStickerCat: (c) => { subState.stickerCat = c; renderActivePanel(); },
     refresh: renderActivePanel, invalidateThumbs: () => { thumbCacheKey = ''; thumbMap = {}; thumbSeq++; }, onBaseCanvasReady
   };
 })();

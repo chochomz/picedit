@@ -4,7 +4,7 @@
   <meta charset='UTF-8' />
   <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover' />
   <meta http-equiv='Content-Security-Policy' content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>PicBox 사용설명서 v2.5.4</title>
+  <title>PicBox 사용설명서 v2.5.7</title>
   <link rel='icon' type='image/png' href='./picbox_logo.png' />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -14,7 +14,7 @@
       min-height: 100%;
       background: var(--pb-tex-bg, var(--pb-bg, #ecf4e8));
       color: var(--pb-txt, #24351e);
-      font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
       font-size: 13.5px;
       line-height: 1.62;
       -webkit-text-size-adjust: 100%;
@@ -165,6 +165,16 @@
       transition: opacity .2s ease, transform .2s ease;
     }
     .fab-top.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+    .emoji-c { font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif !important; font-style: normal; }
+    body[data-skin='minimal'] .thumb, body[data-skin='gallery'] .thumb { background: #e8eaee; }
+    body[data-skin='t_concrete'] .thumb { background: #d8dcdf; }
+    body[data-skin='darkroom'] .thumb, body[data-skin='cinema'] .thumb, body[data-skin='darkpro'] .thumb,
+    body[data-skin^='t_']:not([data-skin='t_neumorph']):not([data-skin='t_kraft']):not([data-skin='t_ceramic']):not([data-skin='t_concrete']) .thumb {
+      background: rgba(255,255,255,.075);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.15);
+    }
+    body[data-skin='darkroom'] .tip b, body[data-skin='cinema'] .tip b, body[data-skin='darkpro'] .tip b { color: var(--pb-acc); }
   </style>
 </head>
 <body data-skin='season'>
@@ -176,7 +186,7 @@
           <div class='brand-txt'>
             <div class='brand-title-row'>
               <h1>PicBox 사용설명서</h1>
-              <span class='ver-pill'>v2.5.4</span>
+              <span class='ver-pill'>v2.5.7</span>
             </div>
             <div id='themeSub' class='theme-sub'>현재 테마에 맞춰 편안하게 안내해 드려요</div>
           </div>
@@ -227,7 +237,7 @@
         <div class='g-body'>
           <div class='g-title'>사진관 10종 + 입체·질감 20종 테마</div>
           <p class='g-desc'>화면 위쪽의 <span class='tag'>테마</span> 버튼을 누르시면 계절에 따라 색이 바뀌는 네이처 테마, 클래식 암실, 빈티지 필름부터 브러시드 메탈·카메라 가죽·글라스·닉시관까지 <b>총 30가지 스킨</b>을 바로 바꿔 보실 수 있어요.</p>
-          <div class='tip'><b>💡 팁</b> 고르신 테마는 기기에 자동 기억되어 다음 방문 때와 이 설명서 화면에도 그대로 이어집니다.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 고르신 테마는 기기에 자동 기억되어 다음 방문 때와 이 설명서 화면에도 그대로 이어집니다.</div>
         </div>
       </article>
       <article class='guide-item'>
@@ -235,7 +245,7 @@
         <div class='g-body'>
           <div class='g-title'>홈 화면 앱 등록 · 링크공유 · 3초 새로고침</div>
           <p class='g-desc'><span class='tag'>홈추가</span>를 눌러 스마트폰 바탕화면에 아이콘을 추가해 두시면, <b>브라우저 주소창 없이 진짜 앱처럼</b> 넓고 깔끔하게 사용하실 수 있어요. <span class='tag'>링크공유</span>로 카카오톡에 예쁜 카드로 지인에게 바로 전해 보세요.</p>
-          <div class='tip'><b>💡 팁</b> 새 버전이 올라왔을 때는 모바일 화면 맨 위를 <b>3초 동안 지그시 아래로 당기시거나</b> PC에서 <b>Ctrl+Alt+R</b>을 누르면 캐시를 깔끔히 비우고 최신 화면으로 새로고침됩니다.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 새 버전이 올라왔을 때는 모바일 화면 맨 위를 <b>3초 동안 지그시 아래로 당기시거나</b> PC에서 <b>Ctrl+Alt+R</b>을 누르면 캐시를 깔끔히 비우고 최신 화면으로 새로고침됩니다.</div>
         </div>
       </article>
     </section>
@@ -251,7 +261,7 @@
         <div class='g-body'>
           <div class='g-title'>일상 고화질 기본값 · 원본 지정 · 직접 입력</div>
           <p class='g-desc'>처음 열면 스마트폰 초고화질 사진도 빠르고 가볍게 다룰 수 있도록 <span class='tag'>일상 고화질</span>(1080px 비율유지)이 기본 선택되어 있어요. 원본 해상도를 한 픽셀도 줄이지 않고 쓰고 싶다면 <span class='tag'>원본 지정</span>을, 원하는 픽셀이 있다면 가로·세로 칸에 숫자를 직접 입력해 주세요.</p>
-          <div class='tip'><b>💡 팁</b> <span class='tag'>비율유지</span>와 <span class='tag'>자유비율</span> 스위치로 틀의 비율을 고정하거나 자유롭게 늘릴 수 있어요.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> <span class='tag'>비율유지</span>와 <span class='tag'>자유비율</span> 스위치로 틀의 비율을 고정하거나 자유롭게 늘릴 수 있어요.</div>
         </div>
       </article>
       <article class='guide-item'>
@@ -274,7 +284,7 @@
         <div class='g-body'>
           <div class='g-title'>체크(✓) 후 선택적용 vs 모두적용</div>
           <p class='g-desc'><b>스마트폰 최대 30장 · 태블릿 350장 · PC 1,000장</b>까지 기기 메모리에 맞춰 안전하게 불러옵니다. 작업할 사진을 눌러 체크(✓)한 뒤 <span class='tag'>선택적용</span>을 누르면 03·04 편집창으로 바로 열리고, 전체 사진을 01번 규격으로 한 번에 변환하려면 <span class='tag'>모두적용</span>을 눌러주세요.</p>
-          <div class='tip'><b>💡 팁</b> 여러 장을 선택적용한 경우 03·04 상단의 <span class='tag'>◀</span> <span class='tag'>▶</span> 버튼으로 넘겨가며 차례대로 편하게 작업할 수 있어요.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 여러 장을 선택적용한 경우 03·04 상단의 <span class='tag'>◀</span> <span class='tag'>▶</span> 버튼으로 넘겨가며 차례대로 편하게 작업할 수 있어요.</div>
         </div>
       </article>
     </section>
@@ -309,7 +319,7 @@
       </div>
 
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='12' width='16' height='40' rx='5' fill='#0d9488'/><rect x='24' y='12' width='16' height='40' rx='5' fill='#f59e0b'/><rect x='42' y='12' width='16' height='40' rx='5' fill='#ec4899'/><circle cx='32' cy='32' r='11' fill='#fff' fill-opacity='.88'/><path d='M26 32h12M32 26v12' stroke='#0f172a' stroke-width='2.2' stroke-linecap='round'/></svg></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='12' width='16' height='40' rx='5' fill='#0d9488'/><rect x='24' y='12' width='16' height='40' rx='5' fill='#f59e0b'/><rect x='42' y='12' width='16' height='40' rx='5' fill='#ec4899'/><circle cx='32' cy='32' r='11' fill='#fff' fill-opacity='.88'/><path d='M26 32h12M32 26v12' stroke='#1e293b' stroke-width='2.2' stroke-linecap='round'/></svg></div>
         <div class='g-body'>
           <div class='g-title'>고급 필터 21종 · 정밀 보정 19항목</div>
           <p class='g-desc'>내 사진으로 만들어진 썸네일을 옆으로 넘겨 보며 색감을 고를 수 있어요. <b>1차 필터 위에 2차 필터 겹치기</b>, 손가락으로 원하는 곳만 색감을 입히는 <b>부분필터 칠하기</b>, 마음에 드는 조합을 저장해 두는 <span class='tag'>+필터저장</span>을 지원합니다. 보정 탭에서는 <span class='tag'>자동보정</span> 한 번으로 밝기·색온도를 화사하게 맞추고 <span class='tag'>누름 원본보기</span>로 전후를 비교해 보세요.</p>
@@ -321,12 +331,12 @@
         <div class='g-body'>
           <div class='g-title'>04 전용 배경 만들기 · 배경불러오기 · 5종 빠른 프리셋</div>
           <p class='g-desc'><span class='tag'>배경·테두리</span> 상단의 <b>① 배경 만들기</b>에서 사진 없이도 멋진 카드나 표지를 바로 제작할 수 있어요. 최상단 <span class='tag'>🖼 배경불러오기</span>로 내 기기 사진을 배경으로 열거나, 단색·그라데이션·표지, 그리고 하단 <b>5종 썸네일 프리셋(모눈노트·노을·초대장·매거진·한지)</b>을 눌러 즉시 추가하고 모든 도구로 꾸며 보세요.</p>
-          <div class='tip'><b>💡 팁</b> 여기서 만든 배경은 <b>03번 사진 맞추기 작업에는 전혀 영향을 주지 않고 04번에서만 독립적으로</b> 열리며, 완성 후 05번에서 바로 이미지·PDF 저장이나 공유를 하실 수 있어요.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 여기서 만든 배경은 <b>03번 사진 맞추기 작업에는 전혀 영향을 주지 않고 04번에서만 독립적으로</b> 열리며, 완성 후 05번에서 바로 이미지·PDF 저장이나 공유를 하실 수 있어요.</div>
         </div>
       </article>
 
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='7' width='44' height='50' rx='5' fill='#fff' stroke='var(--pb-acc)' stroke-width='2'/><rect x='15' y='12' width='34' height='30' rx='2' fill='var(--pb-acc)' fill-opacity='.22'/><circle cx='24' cy='21' r='3.5' fill='#f59e0b'/><path d='M16 40l9-10 7 6 6-7 10 11z' fill='var(--pb-acc)' fill-opacity='.60'/><path d='M22 49h20' stroke='#64748b' stroke-width='2.2' stroke-linecap='round'/></svg></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='10' y='7' width='44' height='50' rx='5' fill='#fff' stroke='var(--pb-acc)' stroke-width='2'/><rect x='15' y='12' width='34' height='30' rx='2' fill='var(--pb-acc)' fill-opacity='.22'/><circle cx='24' cy='21' r='3.5' fill='#f59e0b'/><path d='M16 40l9-10 7 6 6-7 10 11z' fill='var(--pb-acc)' fill-opacity='.60'/><path d='M22 49h20' stroke='#94a3b8' stroke-width='2.2' stroke-linecap='round'/></svg></div>
         <div class='g-body'>
           <div class='g-title'>테두리 · 액자 스킨 15종 + 직접 편집 날짜</div>
           <p class='g-desc'><b>② 테두리·액자 15종</b>에서 단색·이중선·둥근/원형·점선, 폴라로이드(한 줄 메모)·필름·빈티지 인화지·45° 액자, 그림자카드·베벨·네온빛·비네팅, 그라데이션·모서리 장식·우표 패턴·천조각을 골라보세요. 날짜 스탬프를 켜면 사진 위에서 손가락으로 이동·회전하고 <span class='tag'>T</span>로 글자도 직접 수정할 수 있습니다.</p>
@@ -339,7 +349,7 @@
           <div class='g-title'>20줄 확장 미니 워드창 · 밑줄 3종 · 배경 크기 바 · 번호넣기</div>
           <p class='g-desc'>한글 18종·영문 10종 글꼴을 <b>최대 20줄까지 넓어지는 워드 입력창</b>에서 편안하게 꾸며 보세요. 상단 벡터 툴바로 <b>글꼴 · 굵게 · 밑줄 3종(실선·점선·이중선) · 글자크기 · 줄간격 · 좌/중/우 정렬 · 색상</b>을 선택 영역 풀림 없이 연속 적용할 수 있으며, 입력창을 길게 누르는 브라우저 기본 복사·붙여넣기·커서 이동도 자연스럽게 함께 동작합니다.</p>
           <p class='g-desc'>배경 모양 5종 중 <span class='tag'>사각배경</span> <span class='tag'>둥근</span> <span class='tag'>반구</span>를 고르시면 아래 크기 바가 글자는 그대로 두고 <b>배경 박스 크기만 섬세하게 조절</b>해 줍니다. 우측 상단 <span class='tag'>+ 추가</span>를 누르면 입력한 모습 그대로 04 창 안에 쏙 맞춰 배치되며, 편집 버튼(<span class='tag'>T</span> <span class='tag'>X</span> <span class='tag'>↘</span>)이 창 밖으로 숨지 않도록 자동 보호됩니다.</p>
-          <div class='tip'><b>💡 팁</b> 1글자든 긴 글이든 사진 위 <span class='tag'>T</span> 편집창에서 <span class='tag'>워드창</span> 버튼을 누르면 20줄 넓은 입력창으로 불러와 편하게 다듬을 수 있어요. 여러 장에 <span class='tag'>01</span>, <span class='tag'>a</span>, <span class='tag'>- 1 -</span> 연번을 넣을 때는 <span class='tag'>번호넣기</span>를 활용해 보세요.</div>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 1글자든 긴 글이든 사진 위 <span class='tag'>T</span> 편집창에서 <span class='tag'>워드창</span> 버튼을 누르면 20줄 넓은 입력창으로 불러와 편하게 다듬을 수 있어요. 여러 장에 <span class='tag'>01</span>, <span class='tag'>a</span>, <span class='tag'>- 1 -</span> 연번을 넣을 때는 <span class='tag'>번호넣기</span>를 활용해 보세요.</div>
         </div>
       </article>
 
@@ -359,6 +369,15 @@
           <p class='g-desc'>흐림·모자이크·물결·빛번짐·이중노출·배경흐림 등 26종 효과와 손가락 부분 모자이크 칠하기를 지원해요. 스티커 도형 하단의 <span class='tag'>가리기</span>를 켜면 얼굴이나 번호판만 깔끔하게 가릴 수 있고, 완성된 사진 모서리를 입체적으로 꾸미는 <span class='tag'>3D구부림</span>(말림·종이접기·들뜸)도 즐겨 보세요.</p>
         </div>
       </article>
+
+      <article class='guide-item'>
+        <div class='thumb'><svg viewBox='0 0 64 64'><path d='M12 46 Q24 20 38 30 T52 16' fill='none' stroke='#38bdf8' stroke-width='4' stroke-linecap='round'/><circle cx='47' cy='44' r='9' fill='var(--pb-acc)' fill-opacity='.26' stroke='var(--pb-acc)' stroke-width='2' stroke-dasharray='3 2'/><circle cx='32' cy='28' r='4' fill='#f59e0b'/></svg></div>
+        <div class='g-body'>
+          <div class='g-title'>고화질 DPI 그리기 · 이모지 펜촉 · 손가락 오프셋 터치판</div>
+          <p class='g-desc'><span class='tag'>그리기</span> 도구에서 <b>펜·연필·붓·브러쉬·형광펜·채우기·스포이드·지우개</b>를 바로 사용할 수 있어요. 선택한 도구의 이모지 끝으로 선이 정밀하게 그려지며, 손가락으로 가리지 않도록 약간 옆에 생기는 <b>오프셋 터치판</b>을 누른 채 드래그해 보세요.</p>
+          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 두 손가락으로 캔버스를 확대해도 이모지 펜촉 크기가 일정하게 유지되어 세밀한 그림·필기가 가능하며, 저장 시 원본 출력 해상도(고DPI)로 깨짐 없이 합성됩니다. 도구 줄의 도형·텍스트·스티커 버튼으로 기존 꾸미기 기능과도 바로 연결됩니다.</div>
+        </div>
+      </article>
     </section>
 
     <!-- 05 저장 -->
@@ -368,7 +387,7 @@
         <div class='ch-sub'>완성된 작품을 내 기기에 가장 편한 방식으로 저장해요</div>
       </div>
       <article class='guide-item'>
-        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='14' rx='7' fill='var(--pb-acc)'/><text x='32' y='20' text-anchor='middle' font-size='8.5' font-weight='900' fill='#fff'>바로 저장하기</text><rect x='8' y='30' width='22' height='22' rx='6' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='1.8'/><text x='19' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='#854d0e'>공유</text><rect x='34' y='30' width='22' height='22' rx='6' fill='var(--pb-acc-soft)' stroke='var(--pb-acc)' stroke-width='1.8'/><text x='45' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='var(--pb-acc)'>PDF</text></svg></div>
+        <div class='thumb'><svg viewBox='0 0 64 64'><rect x='8' y='10' width='48' height='14' rx='7' fill='var(--pb-acc)'/><text x='32' y='20' text-anchor='middle' font-size='8.5' font-weight='900' fill='#fff'>바로 저장하기</text><rect x='8' y='30' width='22' height='22' rx='6' fill='#facc15' fill-opacity='.35' stroke='#ca8a04' stroke-width='1.8'/><text x='19' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='#b45309'>공유</text><rect x='34' y='30' width='22' height='22' rx='6' fill='var(--pb-acc-soft)' stroke='var(--pb-acc)' stroke-width='1.8'/><text x='45' y='44' text-anchor='middle' font-size='8.5' font-weight='800' fill='var(--pb-acc)'>PDF</text></svg></div>
         <div class='g-body'>
           <div class='g-title'>개별·꾸밈 vs 모두저장 2-트랙 & 기기 맞춤 저장</div>
           <p class='g-desc'>03·04에서 정성껏 작업한 사진과 04 전용 배경은 <span class='tag'>개별·꾸밈</span> 탭에, 02에서 일괄 변환한 사진은 <span class='tag'>모두저장</span> 탭에 깔끔하게 나뉘어 모입니다. 썸네일을 <b>짧게 누르면 선택/해제</b>, <b>길게 누르면 크게 확대</b>해 마지막까지 꼼꼼히 확인하실 수 있어요.</p>

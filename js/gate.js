@@ -9,6 +9,7 @@
   const ALLOWED_HOSTS = new Set(['chochomz.github.io', 'localhost', '127.0.0.1']);
   const ENTRY_KEY = 'picbox_entry_ok';
   const _LOCK_KEY = 'picbox_gate_lock';
+  const _FAIL_KEY = 'picbox_gate_fail';
   const LOCK_MS = 30000;
   const _m8 = 0x6d, _m16 = 0x55aa;
   const _k = [0x37, 0xce, 0x51, 0xaa];
@@ -28,7 +29,10 @@
     try { if (ts > 0) sessionStorage.setItem(_LOCK_KEY, String(ts)); else sessionStorage.removeItem(_LOCK_KEY); } catch (_) {}
     try { if (ts > 0) localStorage.setItem(_LOCK_KEY, String(ts)); else localStorage.removeItem(_LOCK_KEY); } catch (_) {}
   }
+  function readFailCount() { try { return Math.max(0, Number(sessionStorage.getItem(_FAIL_KEY)) || 0); } catch (_) { return 0; } }
+  function writeFailCount(n) { _failCount = Math.max(0, n | 0); try { if (_failCount > 0) sessionStorage.setItem(_FAIL_KEY, String(_failCount)); else sessionStorage.removeItem(_FAIL_KEY); } catch (_) {} }
   _lockUntil = readLockUntil();
+  _failCount = readFailCount();
 
   function _chk(s) {
     if (typeof s !== 'string' || s.length !== 4) return false;
@@ -216,7 +220,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.6', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.5.7', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
@@ -228,7 +232,7 @@
     function renderSlots() { slotEls.forEach((el, i) => { el.classList.toggle('active', !_ok && i === curPos); if (entered[i]) { el.textContent = '😊'; el.classList.add('ok'); el.classList.remove('err'); } else if (!el.classList.contains('err')) { el.textContent = ''; el.classList.remove('ok'); } }); }
     function resetLoginState() { clearTimeout(errTimer); clearTimeout(unlockTimer); entered = ['', '', '', '']; curPos = 0; if (input) { input.value = ''; input.disabled = false; } slotEls.forEach((el) => { el.textContent = ''; el.classList.remove('ok', 'err', 'active'); }); renderSlots(); }
     function completeUnlock() {
-      _ok = true; _failCount = 0; writeLockUntil(0);
+      _ok = true; writeFailCount(0); writeLockUntil(0);
       if (ws) { ws.classList.remove('locked'); ws.removeAttribute('inert'); }
       document.body.classList.remove('login-kb-open', 'is-mobile-kb');
       document.documentElement.style.setProperty('--pb-kb-scale', '1'); document.documentElement.style.setProperty('--pb-kb-credit-y', '0px');
@@ -236,9 +240,9 @@
       if (input) { input.blur(); input.disabled = true; input.value = ''; }
     }
     function registerFailure(slotEl) {
-      _failCount++;
+      writeFailCount(readFailCount() + 1);
       if (slotEl) { slotEl.textContent = '😌'; slotEl.classList.remove('ok'); slotEl.classList.add('err'); }
-      if (_failCount >= 5) { writeLockUntil(Date.now() + LOCK_MS); _failCount = 0; showToast('코드 5회 오류 · 30초간 입력 잠금'); clearTimeout(errTimer); errTimer = setTimeout(() => { resetLoginState(); }, 650); }
+      if (_failCount >= 5) { writeLockUntil(Date.now() + LOCK_MS); writeFailCount(0); showToast('코드 5회 오류 · 30초간 입력 잠금'); clearTimeout(errTimer); errTimer = setTimeout(() => { resetLoginState(); }, 650); }
       else { showToast('코드 불일치 (' + _failCount + '/5)'); if (slotEl) { clearTimeout(errTimer); errTimer = setTimeout(() => { slotEl.textContent = ''; slotEl.classList.remove('err'); renderSlots(); }, 550); } }
     }
 
@@ -262,6 +266,16 @@
       const focusInput = () => { if (!_ok && !_blocked && !input.disabled) { try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); } renderSlots(); } };
       if (slotsWrap) slotsWrap.addEventListener('click', focusInput);
       if (loginCard) loginCard.addEventListener('click', focusInput);
+      const btnLoginAbout = document.getElementById('btnLoginAbout'), aboutModal = document.getElementById('loginAboutModal'), btnCloseAbout = document.getElementById('btnCloseLoginAbout');
+      const closeAbout = () => { if (!aboutModal) return; aboutModal.classList.add('hidden'); aboutModal.setAttribute('aria-hidden', 'true'); };
+      if (btnLoginAbout && aboutModal) {
+        const openAbout = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (input) input.blur(); aboutModal.classList.remove('hidden'); aboutModal.setAttribute('aria-hidden', 'false'); };
+        btnLoginAbout.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        btnLoginAbout.addEventListener('click', openAbout);
+        if (btnCloseAbout) btnCloseAbout.addEventListener('click', closeAbout);
+        aboutModal.addEventListener('click', (ev) => { if (ev.target === aboutModal) closeAbout(); });
+        window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeAbout(); });
+      }
       input.addEventListener('focus', () => { if (!_ok && !_blocked) { scheduleKbSync(); setTimeout(scheduleKbSync, 240); } renderSlots(); });
       input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) resetMobileKb(); }, 50); });
       const onVpChange = () => { if (document.activeElement !== input) { baseVH = Math.max(window.innerHeight || 0, (window.visualViewport && window.visualViewport.height) || 0); return; } scheduleKbSync(); };
@@ -313,7 +327,7 @@
 
     const btnHelp = document.getElementById('btnHelp'), helpModal = document.getElementById('helpOverlayModal'), helpFrame = document.getElementById('helpFrame');
     const closeHelpOverlay = () => { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); };
-    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.5.3'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
+    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.5.7'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
     window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
     window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행'); setTimeout(() => { hardRefreshClearCache(); }, 120); } });

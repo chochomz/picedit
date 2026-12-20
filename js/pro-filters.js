@@ -88,6 +88,7 @@ window.ProFilters = (function () {
       filter2: 'none', filter2Amt: 55,
       duoColors: ['#1e293b', '#f97316', '#fef3c7'],
       filterBrush: [],
+      drawOps: [],
       grain: 0, blur: 0, vignette: 0,
       decor: 'none', curlCorner: 'br', decorAmt: 35,
       adj: defaultAdj(),
@@ -111,6 +112,7 @@ window.ProFilters = (function () {
           pts: Array.isArray(st.pts) ? st.pts.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : []
         }))
       : [];
+    out.drawOps = (window.DrawEngine && window.DrawEngine.cloneOps) ? window.DrawEngine.cloneOps(cfg.drawOps) : (Array.isArray(cfg.drawOps) ? cfg.drawOps.slice() : []);
     out.geo = Object.assign({}, def.geo, cfg.geo || {});
     out.geo.cropRect = Object.assign({ x: 0, y: 0, w: 1, h: 1 }, (cfg.geo && cfg.geo.cropRect) || {});
     out.fx = Object.assign({}, def.fx, cfg.fx || {});
@@ -987,6 +989,7 @@ window.ProFilters = (function () {
     if (f2 !== 'none' && (Number(cfg.filter2Amt) || 0) > 0) parts.push('+' + (FILTER_NAME_MAP[f2] || f2));
     if (Array.isArray(cfg.filterBrush) && cfg.filterBrush.length) parts.push('부분칠');
     if (hasAdjActive(cfg)) parts.push('보정');
+    if (Array.isArray(cfg.drawOps) && cfg.drawOps.length) parts.push('그리기');
     return parts.length ? parts.join('·') : '원본';
   }
 
@@ -994,7 +997,7 @@ window.ProFilters = (function () {
     FILTER_GROUPS, DUO_PRESETS, FILTER_NAME_MAP, normalizeFilterId,
     defaultAdj, defaultConfig, cloneConfig,
     hasAdjActive, hasFilterActive,
-    hasActive: (cfg) => hasAdjActive(cfg) || hasFilterActive(cfg),
+    hasActive: (cfg) => hasAdjActive(cfg) || hasFilterActive(cfg) || !!(cfg && Array.isArray(cfg.drawOps) && cfg.drawOps.length > 0),
     applyAdjustments, applyFilters, applyAll,
     analyzeAutoAdjust, generateThumbnail,
     listCustomFilters, saveCustomFilter, deleteCustomFilter,
