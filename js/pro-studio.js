@@ -356,6 +356,18 @@ window.ProStudio = (function () {
   }
 
   const BG_RATIOS = { '3:4':[1080,1440], 'a4':[1050,1485], '1:1':[1080,1080], '4:3':[1440,1080], '16:9':[1600,900] };
+  let myWorkSlots = [null, null, null, null, null];
+  let myWorkLoaded = false;
+  async function refreshMyWorkSlots() {
+    if (!window.PresetDB || !window.PresetDB.list) return;
+    try {
+      const rows = await window.PresetDB.list();
+      if (Array.isArray(rows) && rows.length === 5) myWorkSlots = rows;
+      myWorkLoaded = true;
+      if (activeTool === 'border' && panelEl && panelEl.isConnected) renderActivePanel();
+    } catch (_) {}
+  }
+
   const MY_BG_KEY = 'picbox_my_bg_presets_v1';
   function listMyBgPresets() {
     const out = [null, null, null, null, null];
@@ -532,6 +544,7 @@ window.ProStudio = (function () {
     if (activeTool !== 'effect') subState.fxBrushMode = 'none';
     if (hooks && hooks.onToolChange) hooks.onToolChange(activeTool, getCanvasMode());
     renderToolGrid(); renderActivePanel();
+    if (!myWorkLoaded) refreshMyWorkSlots();
   }
 
   function getCanvasMode() {
@@ -843,44 +856,50 @@ window.ProStudio = (function () {
     });
     preWrap.appendChild(preRow);
 
-    const myWrap = el('div', 'ps-mybg-row');
-    const myList = listMyBgPresets();
+    const myLbl = el('span', 'ps-bg-preset-lbl ps-mywork-lbl', '내 작품 프리셋 (5칸 · 편집상태 통째 저장)');
+    preWrap.appendChild(myLbl);
+    const myWrap = el('div', 'ps-bg-preset-row ps-mywork-row');
     for (let si = 0; si < 5; si++) {
-      const saved = myList[si];
+      const saved = myWorkSlots[si];
       if (!saved) {
-        const bEmpty = el('button', 'ps-mybg-slot empty', '+'); bEmpty.type = 'button';
-        bEmpty.title = '내 프리셋 ' + (si + 1) + ' 저장 (현재 배경)';
-        bEmpty.addEventListener('click', () => {
-          const item = { cat: subState.bgCat, key: subState.bgKey, c1: subState.bgColor1, c2: subState.bgColor2, gradDir: subState.bgGradDir, label: '내' + (si + 1) };
-          if (item.cat === 'solid' && !['white', 'ivory', 'gray', 'custom'].includes(item.key)) item.key = 'custom';
-          if (item.cat === 'grad' && !BG_GRADS[item.key]) item.key = 'customGrad';
-          if (item.cat === 'cover' && !['grid', 'lined', 'hanji', 'dots', 'invite', 'magazine'].includes(item.key)) item.key = 'grid';
-          saveMyBgPreset(si, item);
-          toast('내 배경 프리셋 ' + (si + 1) + '번 저장됨');
-          renderActivePanel();
+        const bEmpty = el('button', 'ps-bg-thumb-btn ps-mywork-empty'); bEmpty.type = 'button';
+        bEmpty.title = '내 작품 ' + (si + 1) + '번 칸에 현재 04 편집화면 저장';
+        const sw = el('span', 'ps-bg-thumb-sw ps-mywork-plus', '+');
+        bEmpty.append(sw, el('span', 'ps-bg-thumb-nm', '내' + (si + 1)));
+        bEmpty.addEventListener('click', async () => {
+          if (!hooks || !hooks.saveWorkPreset) return;
+          const res = await hooks.saveWorkPreset(si);
+          if (res) { myWorkSlots[si] = res; renderActivePanel(); }
         });
         myWrap.appendChild(bEmpty);
       } else {
-        const cell = el('div', 'ps-mybg-slot filled');
-        const bUse = el('button', 'ps-mybg-use'); bUse.type = 'button';
-        bUse.title = '내 프리셋 ' + (si + 1) + ' 적용';
-        const dot = el('span', 'ps-mybg-sw'); dot.style.background = getMyBgSwatchCss(saved);
-        bUse.append(dot, el('span', 'ps-mybg-lbl', '내' + (si + 1)));
+        const card = el('div', 'ps-bg-thumb-btn ps-mywork-filled');
+        const bUse = el('button', 'ps-mywork-use'); bUse.type = 'button';
+        bUse.title = (saved.name || ('내작품' + (si + 1))) + ' 불러오기';
+        const sw = el('span', 'ps-bg-thumb-sw ps-mywork-pic');
+        if (saved.thumbUrl) {
+          const im = document.createElement('img');
+          im.src = saved.thumbUrl; im.alt = '내' + (si + 1); im.className = 'ps-mywork-img'; im.draggable = false;
+          sw.appendChild(im);
+        }
+        bUse.append(sw, el('span', 'ps-bg-thumb-nm', '내' + (si + 1)));
         bUse.addEventListener('click', () => {
-          subState.bgCat = saved.cat; subState.bgKey = saved.key;
-          subState.bgColor1 = saved.c1 || subState.bgColor1;
-          subState.bgColor2 = saved.c2 || subState.bgColor2;
-          subState.bgGradDir = saved.gradDir || subState.bgGradDir;
-          runBg({ cat: saved.cat, key: saved.key, c1: saved.c1, c2: saved.c2, gradDir: saved.gradDir, label: '내배경' + (si + 1) });
+          if (hooks && hooks.loadWorkPreset) hooks.loadWorkPreset(si);
+        });
+        const bDel = el('button', 'ps-mywork-del', '×'); bDel.type = 'button';
+        bDel.title = '내 작품 ' + (si + 1) + '번 삭제';
+        bDel.setAttribute('aria-label', '내 작품 ' + (si + 1) + '번 삭제');
+        bDel.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          if (window.PresetDB && window.PresetDB.remove) {
+            try { await window.PresetDB.remove(si); } catch (_) {}
+          }
+          myWorkSlots[si] = null;
+          toast('내 작품 ' + (si + 1) + '번 삭제됨');
           renderActivePanel();
         });
-        const bDel = el('button', 'ps-mybg-del', '×'); bDel.type = 'button';
-        bDel.title = '내 프리셋 ' + (si + 1) + ' 삭제';
-        bDel.addEventListener('click', (ev) => {
-          ev.stopPropagation(); saveMyBgPreset(si, null);
-          toast('내 배경 프리셋 ' + (si + 1) + '번 삭제됨'); renderActivePanel();
-        });
-        cell.append(bUse, bDel); myWrap.appendChild(cell);
+        card.append(bUse, bDel);
+        myWrap.appendChild(card);
       }
     }
     preWrap.appendChild(myWrap);

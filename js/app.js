@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.0';
+  window.__PICBOX_VER = '2.6.1';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1634,6 +1634,79 @@
             redo: () => window.OverlayEditor.redo(),
             setDrawZoom: (z) => window.OverlayEditor.setDrawZoom && window.OverlayEditor.setDrawZoom(z),
             getDrawZoom: () => (window.OverlayEditor.getDrawZoom ? window.OverlayEditor.getDrawZoom() : 1),
+            saveWorkPreset: async (slotIdx) => {
+              if (!isUnlocked() || !window.PresetDB) return null;
+              const curPh = getEditPhoto();
+              if (!curPh || !window.OverlayEditor) { toast('저장할 04 편집 화면이 없습니다 · 배경이나 사진을 먼저 열어주세요'); return null; }
+              saveCurrentCropData();
+              const rawBase = window.OverlayEditor.getRawBaseCanvas ? window.OverlayEditor.getRawBaseCanvas() : null;
+              if (!rawBase || !(rawBase.width > 0 && rawBase.height > 0)) { toast('04 편집창의 기본 이미지가 준비되지 않았습니다'); return null; }
+              const thC = document.createElement('canvas'); thC.width = rawBase.width; thC.height = rawBase.height;
+              try {
+                thC.getContext('2d').drawImage(rawBase, 0, 0);
+                window.OverlayEditor.compositeToCanvas(thC, curPh.overlays, curPh.frameBorder, curPh.filterCfg, false);
+                const baseBlobOpt = (curPh.rawFile instanceof Blob && curPh.rawFile.size <= 1800000 && Math.max(curPh.width || 0, curPh.height || 0) <= 1600) ? curPh.rawFile : null;
+                const saved = await window.PresetDB.save(slotIdx, {
+                  name: curPh.name || ('내작품' + (slotIdx + 1)),
+                  baseCanvas: rawBase, baseBlob: baseBlobOpt,
+                  w: curPh.width || curPh.origWidth || rawBase.width,
+                  h: curPh.height || curPh.origHeight || rawBase.height,
+                  overlays: curPh.overlays, frameBorder: curPh.frameBorder, filterCfg: curPh.filterCfg,
+                  thumbCanvas: thC
+                });
+                toast('내 작품 ' + (slotIdx + 1) + '번 저장 완료 (기기 영구보관)');
+                return saved;
+              } catch (err) {
+                const msg = err && err.message === 'QUOTA_EXCEEDED' ? '기기 저장공간이 부족합니다' : '작품 저장 오류 (시크릿모드 여부를 확인하세요)';
+                toast(msg); return null;
+              } finally { thC.width = 0; thC.height = 0; }
+            },
+            loadWorkPreset: async (slotIdx) => {
+              if (!isUnlocked() || !window.PresetDB) return false;
+              try {
+                const rec = await window.PresetDB.get(slotIdx);
+                if (!rec || !(rec.baseBlob instanceof Blob)) { toast('저장된 작품이 없습니다'); return false; }
+                const ovs = Array.isArray(rec.overlays) ? rec.overlays : [];
+                if (window.ProStudio && window.ProStudio.ensureFontsReady) {
+                  const fArr = ovs.slice();
+                  if (rec.frameBorder && rec.frameBorder.style === 'polaroid' && rec.frameBorder.polFont) fArr.push({ fontFamily: rec.frameBorder.polFont });
+                  await window.ProStudio.ensureFontsReady(fArr);
+                }
+                saveCurrentCropData();
+                const url = URL.createObjectURL(rec.baseBlob);
+                const fname = (rec.name || ('내작품' + (slotIdx + 1) + '.jpg'));
+                const fObj = new File([rec.baseBlob], fname, { type: rec.baseBlob.type || 'image/jpeg' });
+                const curPh = getEditPhoto();
+                let targetIdx = -1;
+                if (curPh && curPh.isBgSheet) {
+                  state.editIdx = -1;
+                  if (curPh.safeUrl) { try { URL.revokeObjectURL(curPh.safeUrl); } catch (_) {} }
+                  if (curPh.thumbUrl && curPh.thumbUrl !== curPh.safeUrl) { try { URL.revokeObjectURL(curPh.thumbUrl); } catch (_) {} }
+                  if (curPh.pvUrl) { try { URL.revokeObjectURL(curPh.pvUrl); } catch (_) {} curPh.pvUrl = ''; }
+                  curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url;
+                  curPh.width = rec.w; curPh.height = rec.h; curPh.origWidth = rec.w; curPh.origHeight = rec.h; curPh.origBytes = rec.baseBlob.size;
+                  curPh.overlays = ovs; curPh.frameBorder = rec.frameBorder || { style: 'none', color: '#ffffff', width: 12 };
+                  curPh.filterCfg = rec.filterCfg || defFilter();
+                  curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
+                  targetIdx = state.photos.indexOf(curPh);
+                } else {
+                  const initOpts = snapshotOpts();
+                  const ph = {
+                    id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
+                    safeUrl: url, thumbUrl: url, origBytes: rec.baseBlob.size, origExt: 'jpg', width: rec.w, height: rec.h, origWidth: rec.w, origHeight: rec.h,
+                    presetSpec: { mode: state.mode, presetId: 'portrait_orig', w: rec.w, h: rec.h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
+                    cropData: null, snapMap: null, overlays: ovs, frameBorder: rec.frameBorder || { style: 'none', color: '#ffffff', width: 12 }, filterCfg: rec.filterCfg || defFilter(),
+                    _analyzing: false, checked: false, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
+                    edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
+                  };
+                  state.photos.push(ph); targetIdx = state.photos.length - 1;
+                }
+                renderSlots();
+                await loadToEditors(targetIdx, { only04: true });
+                toast('내 작품 ' + (slotIdx + 1) + '번 불러오기 완료 · 자유롭게 이어서 편집하세요!');
+                return true;
+              } catch (_) { toast('작품 불러오기 중 오류가 발생했습니다'); return false; }
+            },
             clearDrawOnly: () => { if (window.OverlayEditor.clearDrawOnly && window.OverlayEditor.clearDrawOnly()) toast('그리기 내용을 모두 지웠습니다'); },
             applyColor: (col, u) => { state.ovStyle.colorTarget = 'text'; state.ovStyle.color = col; syncTextColorTargetUI(); syncWordBarUI(); window.OverlayEditor.updateSelected({ color: col }, u); }
           });
