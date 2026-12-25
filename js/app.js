@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.1';
+  window.__PICBOX_VER = '2.6.2';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -172,6 +172,7 @@
     if (ph.thumbUrl && ph.thumbUrl !== ph.safeUrl) { try { URL.revokeObjectURL(ph.thumbUrl); } catch (_) {} }
     if (ph.safeUrl) { try { URL.revokeObjectURL(ph.safeUrl); } catch (_) {} }
     if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; }
+    if (Array.isArray(ph.presetAssetUrls)) { ph.presetAssetUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); ph.presetAssetUrls = []; }
     ph.rawFile = null; ph.snapMap = null; ph.overlays = []; ph.frameBorder = { style: 'none', color: '#ffffff', width: 12 }; ph.filterCfg = defFilter();
   }
 
@@ -1524,6 +1525,9 @@
           onDrawColorPick(hex) {
             if (window.ProStudio && window.ProStudio.setDrawColor) window.ProStudio.setDrawColor(hex);
             toast('스포이드 색상 추출: ' + String(hex).toUpperCase());
+          },
+          onDrawLayerChange() {
+            if (window.ProStudio && window.ProStudio.getTool && window.ProStudio.getTool() === 'draw') window.ProStudio.refresh();
           }
         });
         if (window.ProStudio) {
@@ -1667,6 +1671,17 @@
                 const rec = await window.PresetDB.get(slotIdx);
                 if (!rec || !(rec.baseBlob instanceof Blob)) { toast('저장된 작품이 없습니다'); return false; }
                 const ovs = Array.isArray(rec.overlays) ? rec.overlays : [];
+                if (window.ProStudio && window.ProStudio.sanitizeFontFamily) {
+                  const san = window.ProStudio.sanitizeFontFamily;
+                  ovs.forEach((it) => {
+                    if (!it) return;
+                    if (it.fontFamily) it.fontFamily = san(it.fontFamily);
+                    if (it.textFontFamily) it.textFontFamily = san(it.textFontFamily);
+                    if (Array.isArray(it.runs)) it.runs.forEach((r) => { if (r && r.fontFamily) r.fontFamily = san(r.fontFamily); });
+                    if (Array.isArray(it.innerRuns)) it.innerRuns.forEach((r) => { if (r && r.fontFamily) r.fontFamily = san(r.fontFamily); });
+                  });
+                  if (rec.frameBorder && rec.frameBorder.polFont) rec.frameBorder.polFont = san(rec.frameBorder.polFont);
+                }
                 if (window.ProStudio && window.ProStudio.ensureFontsReady) {
                   const fArr = ovs.slice();
                   if (rec.frameBorder && rec.frameBorder.style === 'polaroid' && rec.frameBorder.polFont) fArr.push({ fontFamily: rec.frameBorder.polFont });
@@ -1685,6 +1700,8 @@
                   if (curPh.pvUrl) { try { URL.revokeObjectURL(curPh.pvUrl); } catch (_) {} curPh.pvUrl = ''; }
                   curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url;
                   curPh.width = rec.w; curPh.height = rec.h; curPh.origWidth = rec.w; curPh.origHeight = rec.h; curPh.origBytes = rec.baseBlob.size;
+                  if (Array.isArray(curPh.presetAssetUrls)) curPh.presetAssetUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+                  curPh.presetAssetUrls = Array.isArray(rec.assetUrls) ? rec.assetUrls.slice() : [];
                   curPh.overlays = ovs; curPh.frameBorder = rec.frameBorder || { style: 'none', color: '#ffffff', width: 12 };
                   curPh.filterCfg = rec.filterCfg || defFilter();
                   curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
@@ -1695,7 +1712,7 @@
                     id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
                     safeUrl: url, thumbUrl: url, origBytes: rec.baseBlob.size, origExt: 'jpg', width: rec.w, height: rec.h, origWidth: rec.w, origHeight: rec.h,
                     presetSpec: { mode: state.mode, presetId: 'portrait_orig', w: rec.w, h: rec.h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
-                    cropData: null, snapMap: null, overlays: ovs, frameBorder: rec.frameBorder || { style: 'none', color: '#ffffff', width: 12 }, filterCfg: rec.filterCfg || defFilter(),
+                    cropData: null, snapMap: null, presetAssetUrls: Array.isArray(rec.assetUrls) ? rec.assetUrls.slice() : [], overlays: ovs, frameBorder: rec.frameBorder || { style: 'none', color: '#ffffff', width: 12 }, filterCfg: rec.filterCfg || defFilter(),
                     _analyzing: false, checked: false, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
                     edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
                   };
@@ -1707,7 +1724,14 @@
                 return true;
               } catch (_) { toast('작품 불러오기 중 오류가 발생했습니다'); return false; }
             },
-            clearDrawOnly: () => { if (window.OverlayEditor.clearDrawOnly && window.OverlayEditor.clearDrawOnly()) toast('그리기 내용을 모두 지웠습니다'); },
+            clearDrawOnly: (id) => { const cleared = window.OverlayEditor.clearDrawOnly && window.OverlayEditor.clearDrawOnly(id); if (cleared) toast(cleared + ' 레이어 내용을 비웠습니다'); },
+            getDrawLayerState: () => (window.OverlayEditor.getDrawLayerState ? window.OverlayEditor.getDrawLayerState() : { layers: [{ id: 'L1', name: 'L1', visible: true, opacity: 100, count: 0 }], activeId: 'L1', maxLayers: 2 }),
+            addDrawLayer: () => (window.OverlayEditor.addDrawLayer ? window.OverlayEditor.addDrawLayer() : null),
+            setActiveDrawLayer: (id) => (window.OverlayEditor.setActiveDrawLayer ? window.OverlayEditor.setActiveDrawLayer(id) : false),
+            toggleDrawLayerVisible: (id) => (window.OverlayEditor.toggleDrawLayerVisible ? window.OverlayEditor.toggleDrawLayerVisible(id) : false),
+            setDrawLayerOpacity: (id, v, u) => (window.OverlayEditor.setDrawLayerOpacity ? window.OverlayEditor.setDrawLayerOpacity(id, v, u) : false),
+            swapDrawLayers: () => (window.OverlayEditor.swapDrawLayers ? window.OverlayEditor.swapDrawLayers() : false),
+            deleteDrawLayer: (id) => (window.OverlayEditor.deleteDrawLayer ? window.OverlayEditor.deleteDrawLayer(id) : false),
             applyColor: (col, u) => { state.ovStyle.colorTarget = 'text'; state.ovStyle.color = col; syncTextColorTargetUI(); syncWordBarUI(); window.OverlayEditor.updateSelected({ color: col }, u); }
           });
           syncLegacySubPanels(window.ProStudio.getTool());
