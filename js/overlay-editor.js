@@ -1,10 +1,9 @@
 /* =========================================================================
- * PicBox v2.5.1 · OverlayEditor (js/overlay-editor.js)
- * - 인라인/캔버스 줄간격(lineHeight 0.9~2.3) 지원
- * - 문자 배경색(bgColor) & 배경투명도(bgOpacity) 독립 지원
- * - 화살표 이동점 위치에서 정확히 휘는 2구간 C1 스플라인 곡선
- * - 닫힌 도형 하단 중앙 사진 아이콘 + 도형 맞춤 사진 채우기(fillImgUrl)
- * - 이미지 위 직접 편집 날짜스탬프(isDateStamp) & 번호 위치/서식 승계
+ * PicBox v2.6.3 · OverlayEditor (js/overlay-editor.js)
+ * - Universal 8-Tool Pinch Zoom/Pan + Quick Pinch-In Center Snap Reset
+ * - Side Concave Layer Tabs (+ -> L1/+ -> L1/L2, B-Plan Fixed Stack L1->L2)
+ * - Cutout Tool (Rect / Polygon + Vertex Add / Freehand Scissors ✂️)
+ * - Keep-BG Move & White-Cut Move with High-DPI Non-Destructive Composite
  * ========================================================================= */
 window.OverlayEditor = (function () {
   let stageEl = null, canvas = null, ctx = null;
@@ -12,30 +11,89 @@ window.OverlayEditor = (function () {
 
   let drawLayerCanvases = new Map(), liveStrokeCanvas = null, drawView = { zoom: 1, panX: 0, panY: 0 };
   let drawCursor = { visible: false, tipX: 0, tipY: 0, padX: 0, padY: 0, drawing: false, moving: false, pickColor: '' };
-  let drawPointers = new Map(), drawPinch = null, activeDrawStroke = null;
+  let stagePointers = new Map(), stagePinch = null, activeDrawStroke = null, viewAnimRaf = 0;
   let onDrawColorPickCb = null, onDrawLayerChangeCb = null, sideLayerBar = null;
+  let cutState = null;
 
-  function getDrawImgRect() {
-    if (canvasMode.mode !== 'draw' || (drawView.zoom === 1 && drawView.panX === 0 && drawView.panY === 0)) return imgRect;
+  let shapePhotoPanId = null;
+  let stageW = 0, stageH = 0, dpr = 1;
+  let imgRect = { x: 0, y: 0, w: 100, h: 100 };
+
+  const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
+  const defBorder = () => (window.ProEffects ? window.ProEffects.defaultBorder() : { style: 'none', color: '#ffffff', color2: '#f59e0b', width: 12, radius: 0, shadow: 0, stampPos: 'none', stampText: '', stampColor: '#ff7b24' });
+
+  let items = [];
+  let frameBorder = defBorder();
+  let filterCfg = defFilter();
+  let compareOrig = false, selectedId = null, editingId = null;
+  let canvasMode = { mode: 'normal' };
+  let doubleExpImg = null, lastAutoNumTpl = null;
+  let blinkTimer = null, blinkPhase = 0;
+  const stickerImgCache = new Map();
+  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; lastAutoNumTpl = null; stopBlinkTimer(); });
+
+  let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
+  let rafId = 0, dirty = false, ready = false, resizeObs = null;
+  let onChangeCb = null, onSelectCb = null, onInlineEditCb = null, onShapePhotoCb = null;
+  let drag = null, pendingPhotoItem = null, lastTap = { time: 0, id: null };
+
+  const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
+  const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
+  const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought']);
+  const ASYM_SHAPES = new Set(['arrow', 'blockArrow', 'curveArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
+  const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'pin', 'clip']);
+  const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
+  const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'blockArrow']);
+  const THREE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow']);
+  const isBendableArrow = (it) => !!(it && it.kind === 'shape' && BENDABLE_ARROWS.has(it.shape || ''));
+  const isStyleableArrow = (it) => !!(it && it.kind === 'shape' && THREE_ARROWS.has(it.shape || ''));
+
+  function stopViewAnim() { if (viewAnimRaf) { cancelAnimationFrame(viewAnimRaf); viewAnimRaf = 0; } }
+  function isViewZoomed() { return drawView.zoom > 1.005 || Math.abs(drawView.panX) > 0.5 || Math.abs(drawView.panY) > 0.5; }
+  function getViewImgRect() {
+    if (!isViewZoomed()) return imgRect;
     const z = drawView.zoom, w = imgRect.w * z, h = imgRect.h * z;
     const cx = imgRect.x + imgRect.w * 0.5 + drawView.panX, cy = imgRect.y + imgRect.h * 0.5 + drawView.panY;
     return { x: cx - w * 0.5, y: cy - h * 0.5, w, h };
   }
-  function clampDrawPan() {
-    if (drawView.zoom <= 1.01) { drawView.zoom = 1; drawView.panX = 0; drawView.panY = 0; return; }
+  function clampViewPan() {
+    if (drawView.zoom <= 1.005) { drawView.zoom = 1; drawView.panX = 0; drawView.panY = 0; return; }
     const maxX = Math.max(40, (imgRect.w * (drawView.zoom - 1)) * 0.65);
     const maxY = Math.max(40, (imgRect.h * (drawView.zoom - 1)) * 0.65);
     drawView.panX = Math.max(-maxX, Math.min(maxX, drawView.panX));
     drawView.panY = Math.max(-maxY, Math.min(maxY, drawView.panY));
   }
+  function animateResetView() {
+    stopViewAnim();
+    const sZ = drawView.zoom, sX = drawView.panX, sY = drawView.panY;
+    if (Math.abs(sZ - 1) < 0.01 && Math.abs(sX) < 1 && Math.abs(sY) < 1) { drawView = { zoom: 1, panX: 0, panY: 0 }; syncSideLayerTabs(); requestDraw(); return; }
+    const t0 = performance.now(), dur = 180;
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      drawView.zoom = sZ + (1 - sZ) * e;
+      drawView.panX = sX * (1 - e);
+      drawView.panY = sY * (1 - e);
+      syncSideLayerTabs(); requestDraw();
+      if (p < 1) viewAnimRaf = requestAnimationFrame(step);
+      else { viewAnimRaf = 0; drawView = { zoom: 1, panX: 0, panY: 0 }; syncSideLayerTabs(); requestDraw(); if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState()); }
+    };
+    viewAnimRaf = requestAnimationFrame(step);
+  }
+  function screenToViewStage(pt) {
+    if (!isViewZoomed()) return pt;
+    const vr = getViewImgRect();
+    return { x: imgRect.x + ((pt.x - vr.x) / Math.max(1, vr.w)) * imgRect.w, y: imgRect.y + ((pt.y - vr.y) / Math.max(1, vr.h)) * imgRect.h };
+  }
   function screenToDrawNorm(pt) {
-    const r = getDrawImgRect();
+    const r = getViewImgRect();
     return { x: Math.max(0, Math.min(1, (pt.x - r.x) / Math.max(1, r.w))), y: Math.max(0, Math.min(1, (pt.y - r.y) / Math.max(1, r.h))) };
   }
   function getPreviewDrawDims(src) {
     const maxS = 840, sc = Math.min(1.25, maxS / Math.max(1, src.width, src.height));
     return { lw: Math.min(maxS, Math.max(32, Math.round(src.width * sc))), lh: Math.min(maxS, Math.max(32, Math.round(src.height * sc))) };
   }
+
   function getDrawLayers(ensureAtLeastOne) {
     if (!filterCfg) return [];
     const DE = window.DrawEngine;
@@ -44,11 +102,14 @@ window.OverlayEditor = (function () {
       if (filterCfg.drawLayers.length) filterCfg.drawOps = [];
     }
     if (ensureAtLeastOne && !filterCfg.drawLayers.length && DE && DE.createLayer) {
-      filterCfg.drawLayers = [DE.createLayer('L1', 'L1')];
+      filterCfg.drawLayers = [DE.createLayer('L1', '레이어 1')];
       filterCfg.activeDrawLayer = 'L1';
     }
-    if (filterCfg.drawLayers.length && !filterCfg.drawLayers.some((l) => l && l.id === filterCfg.activeDrawLayer)) {
-      filterCfg.activeDrawLayer = filterCfg.drawLayers[0].id;
+    if (filterCfg.drawLayers.length) {
+      filterCfg.drawLayers.sort((a, b) => (a.id === 'L1' ? -1 : (b.id === 'L1' ? 1 : 0)));
+      if (!filterCfg.drawLayers.some((l) => l && l.id === filterCfg.activeDrawLayer)) filterCfg.activeDrawLayer = filterCfg.drawLayers[0].id;
+    } else {
+      filterCfg.activeDrawLayer = '';
     }
     return filterCfg.drawLayers;
   }
@@ -68,21 +129,13 @@ window.OverlayEditor = (function () {
     if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
     return { lw, lh, lc };
   }
-  function clearLiveStrokeCanvas() {
-    if (liveStrokeCanvas) liveStrokeCanvas.getContext('2d').clearRect(0, 0, liveStrokeCanvas.width, liveStrokeCanvas.height);
-  }
-  function disposeDrawLayerCanvases() {
-    drawLayerCanvases.forEach((c) => { c.width = 0; c.height = 0; });
-    drawLayerCanvases.clear();
-  }
+  function clearLiveStrokeCanvas() { if (liveStrokeCanvas) liveStrokeCanvas.getContext('2d').clearRect(0, 0, liveStrokeCanvas.width, liveStrokeCanvas.height); }
+  function disposeDrawLayerCanvases() { drawLayerCanvases.forEach((c) => { c.width = 0; c.height = 0; }); drawLayerCanvases.clear(); }
   function rebuildDrawLayer() {
     const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
     clearLiveStrokeCanvas();
     const list = getDrawLayers(false);
-    if (!src || !window.DrawEngine || !list.length) {
-      disposeDrawLayerCanvases();
-      return;
-    }
+    if (!src || !window.DrawEngine || !list.length) { disposeDrawLayerCanvases(); return; }
     const keepIds = new Set(list.map((l) => l.id));
     drawLayerCanvases.forEach((c, id) => { if (!keepIds.has(id)) { c.width = 0; c.height = 0; drawLayerCanvases.delete(id); } });
     for (let i = 0; i < list.length; i++) {
@@ -148,49 +201,221 @@ window.OverlayEditor = (function () {
       tctx.globalAlpha = alpha;
       if (lc) tctx.drawImage(lc, x, y, w, h);
       if (ly.id === activeId && activeDrawStroke && activeDrawStroke.tool !== 'eraser' && liveStrokeCanvas) {
-        if (activeDrawStroke.tool === 'highlighter' && window.DrawEngine) {
-          tctx.globalAlpha = alpha * window.DrawEngine.getHighlighterAlpha(activeDrawStroke);
-        }
+        if (activeDrawStroke.tool === 'highlighter' && window.DrawEngine) tctx.globalAlpha = alpha * window.DrawEngine.getHighlighterAlpha(activeDrawStroke);
         tctx.drawImage(liveStrokeCanvas, x, y, w, h);
       }
       tctx.restore();
     }
   }
+
+  /* === 오리기(Cutout) 3종 헬퍼 === */
+  function disposeCutSnap() {
+    if (cutState && cutState.snapCanvas) { cutState.snapCanvas.width = 0; cutState.snapCanvas.height = 0; cutState.snapCanvas = null; }
+  }
+  function computePolyCenter(pts) {
+    if (!pts || !pts.length) return { cx: 0.5, cy: 0.5, minX: 0.25, maxX: 0.75, minY: 0.25, maxY: 0.75 };
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (let i = 0; i < pts.length; i++) { if (pts[i].x < minX) minX = pts[i].x; if (pts[i].x > maxX) maxX = pts[i].x; if (pts[i].y < minY) minY = pts[i].y; if (pts[i].y > maxY) maxY = pts[i].y; }
+    return { cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5, minX, maxX, minY, maxY };
+  }
+  function pointInPoly(px, py, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+      if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-7) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function buildCutoutSnap() {
+    const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
+    if (!src) return null;
+    const { lw, lh } = getPreviewDrawDims(src);
+    const c = document.createElement('canvas'); c.width = lw; c.height = lh;
+    const cctx = c.getContext('2d'); cctx.imageSmoothingEnabled = true; cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(src, 0, 0, lw, lh);
+    drawAllDrawLayersOnCtx(cctx, 0, 0, lw, lh);
+    return c;
+  }
+  function initCutSelection(shapeKind, cutModeStr) {
+    disposeCutSnap();
+    const sh = shapeKind || 'rect', md = cutModeStr || (canvasMode.cutMode || 'keep');
+    if (sh === 'free') {
+      cutState = { shape: 'free', phase: 'freeDraw', pts: [], cx: 0.5, cy: 0.5, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      initDrawCursorPos();
+    } else if (sh === 'poly') {
+      const pts = [{ x: 0.50, y: 0.24 }, { x: 0.74, y: 0.42 }, { x: 0.65, y: 0.72 }, { x: 0.35, y: 0.72 }, { x: 0.26, y: 0.42 }];
+      const b = computePolyCenter(pts);
+      cutState = { shape: 'poly', phase: 'edit', pts, cx: b.cx, cy: b.cy, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      drawCursor.visible = false;
+    } else {
+      const pts = [{ x: 0.28, y: 0.28 }, { x: 0.72, y: 0.28 }, { x: 0.72, y: 0.72 }, { x: 0.28, y: 0.72 }];
+      cutState = { shape: 'rect', phase: 'edit', pts, cx: 0.5, cy: 0.5, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      drawCursor.visible = false;
+    }
+    requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+  }
+  function enterCutFloating() {
+    if (!cutState || cutState.pts.length < 3) return;
+    if (cutState.phase !== 'floating') {
+      const b = computePolyCenter(cutState.pts);
+      cutState.cx = b.cx; cutState.cy = b.cy; cutState.dx = 0; cutState.dy = 0; cutState.scale = 1;
+      disposeCutSnap(); cutState.snapCanvas = buildCutoutSnap();
+      cutState.phase = 'floating'; drawCursor.visible = false;
+      if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    }
+  }
+  function commitCutout() {
+    if (!cutState || cutState.pts.length < 3 || cutState.phase !== 'floating') return false;
+    const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
+    if (!srcBg || !window.DrawEngine) return false;
+    compareOrig = false; pushUndo();
+    const activeLy = getActiveDrawLayerObj(true);
+    if (activeLy.visible === false) activeLy.visible = true;
+    const op = {
+      type: 'cutout',
+      mode: cutState.mode === 'white' ? 'white' : 'keep',
+      pts: cutState.pts.map((p) => ({ x: Math.round(p.x * 10000) / 10000, y: Math.round(p.y * 10000) / 10000 })),
+      cx: Math.round(cutState.cx * 10000) / 10000,
+      cy: Math.round(cutState.cy * 10000) / 10000,
+      dx: Math.round(cutState.dx * 10000) / 10000,
+      dy: Math.round(cutState.dy * 10000) / 10000,
+      scale: Math.round((cutState.scale || 1) * 1000) / 1000
+    };
+    activeLy.ops.push(op);
+    const dims = ensureDrawCanvases(srcBg, activeLy.id);
+    if (dims && dims.lc) window.DrawEngine.renderCutoutOp(dims.lc, srcBg, op);
+    const keepShape = cutState.shape, keepMode = cutState.mode;
+    disposeCutSnap();
+    initCutSelection(keepShape, keepMode);
+    syncSideLayerTabs(); requestDraw(); notifyChange(true);
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    return true;
+  }
+  function cancelCutout() {
+    if (!cutState) return false;
+    const sh = cutState.shape, md = cutState.mode;
+    disposeCutSnap();
+    if (canvasMode.mode === 'draw' && canvasMode.drawTool === 'cut') initCutSelection(sh, md);
+    else cutState = null;
+    requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    return true;
+  }
+  function setCutMode(mode) {
+    canvasMode.cutMode = mode === 'white' ? 'white' : 'keep';
+    if (cutState) { cutState.mode = canvasMode.cutMode; requestDraw(); }
+  }
+  function getCutState() {
+    if (!cutState) return null;
+    return { shape: cutState.shape, phase: cutState.phase, mode: cutState.mode, count: cutState.pts.length };
+  }
+  function getCutTransformedPts(cs) {
+    return cs.pts.map((p) => ({ x: cs.cx + (p.x - cs.cx) * cs.scale + cs.dx, y: cs.cy + (p.y - cs.cy) * cs.scale + cs.dy }));
+  }
+  function drawCutoutOverlay() {
+    if (!cutState || canvasMode.mode !== 'draw' || canvasMode.drawTool !== 'cut') return;
+    const cs = cutState;
+    if (cs.phase === 'floating' && cs.snapCanvas && cs.pts.length >= 3) {
+      ctx.save();
+      if (cs.mode === 'white') {
+        ctx.beginPath();
+        cs.pts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+        ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
+      }
+      const tPts = getCutTransformedPts(cs);
+      ctx.save();
+      ctx.beginPath();
+      tPts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+      ctx.closePath(); ctx.clip();
+      ctx.translate(imgRect.x + (cs.cx + cs.dx) * imgRect.w, imgRect.y + (cs.cy + cs.dy) * imgRect.h);
+      ctx.scale(cs.scale, cs.scale);
+      ctx.translate(-(imgRect.x + cs.cx * imgRect.w), -(imgRect.y + cs.cy * imgRect.h));
+      ctx.drawImage(cs.snapCanvas, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+      ctx.restore();
+
+      ctx.beginPath();
+      tPts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+      ctx.closePath();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]); ctx.stroke();
+      ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 1.4; ctx.lineDashOffset = 4; ctx.stroke(); ctx.setLineDash([]);
+      const b = computePolyCenter(tPts);
+      const rx = imgRect.x + b.maxX * imgRect.w, ry = imgRect.y + b.maxY * imgRect.h;
+      ctx.beginPath(); ctx.arc(rx, ry, 8.5, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(rx - 3, ry - 3); ctx.lineTo(rx + 3, ry + 3); ctx.moveTo(rx + 0.5, ry + 3); ctx.lineTo(rx + 3, ry + 3); ctx.lineTo(rx + 3, ry + 0.5); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (cs.pts.length >= 2) {
+      ctx.save();
+      ctx.beginPath();
+      cs.pts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+      if (cs.phase === 'edit') ctx.closePath();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4; ctx.lineDashOffset = 4; ctx.stroke(); ctx.setLineDash([]);
+      if (cs.phase === 'freeDraw' && cs.pts.length >= 3) {
+        const sx0 = imgRect.x + cs.pts[0].x * imgRect.w, sy0 = imgRect.y + cs.pts[0].y * imgRect.h;
+        ctx.beginPath(); ctx.arc(sx0, sy0, 6.5, 0, Math.PI * 2); ctx.fillStyle = '#fef08a'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6; ctx.stroke();
+      }
+      if (cs.phase === 'edit') {
+        if (cs.shape === 'rect' || cs.shape === 'poly') {
+          cs.pts.forEach((p) => {
+            const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h;
+            ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+          });
+        }
+        if (cs.shape === 'poly' && cs.pts.length < 16) {
+          for (let i = 0; i < cs.pts.length; i++) {
+            const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
+            const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
+            ctx.beginPath(); ctx.arc(mx, my, 4.8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(mx - 2.2, my); ctx.lineTo(mx + 2.2, my); ctx.moveTo(mx, my - 2.2); ctx.lineTo(mx, my + 2.2); ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function syncSideLayerTabs() {
     if (!sideLayerBar) return;
     const show = !!(ready && baseCanvas && !compareOrig && canvasMode.mode === 'draw' && stageW > 40 && stageH > 40);
     sideLayerBar.classList.toggle('hidden', !show);
     if (!show) return;
-    const list = getDrawLayers(true);
-    const activeId = filterCfg.activeDrawLayer || (list[0] ? list[0].id : 'L1');
+    const list = getDrawLayers(false);
+    const activeId = filterCfg.activeDrawLayer || '';
+    const maxLy = window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2;
     const isLandscape = imgRect.w > imgRect.h * 1.04;
     sideLayerBar.dataset.dir = isLandscape ? 'bottom' : 'right';
     if (isLandscape) {
       sideLayerBar.style.left = Math.round(imgRect.x + imgRect.w * 0.5) + 'px';
-      sideLayerBar.style.top = Math.min(stageH - 28, Math.round(imgRect.y + imgRect.h + 4)) + 'px';
-      sideLayerBar.style.right = 'auto';
+      sideLayerBar.style.top = Math.min(stageH - 22, Math.round(imgRect.y + imgRect.h)) + 'px';
     } else {
-      const rightSpace = stageW - (imgRect.x + imgRect.w);
-      const leftPos = rightSpace >= 34 ? Math.round(imgRect.x + imgRect.w + 4) : Math.max(4, Math.round(stageW - 34));
-      sideLayerBar.style.left = leftPos + 'px';
+      const edgeX = Math.min(stageW - 24, Math.round(imgRect.x + imgRect.w));
+      sideLayerBar.style.left = edgeX + 'px';
       sideLayerBar.style.top = Math.round(imgRect.y + imgRect.h * 0.5) + 'px';
-      sideLayerBar.style.right = 'auto';
     }
     sideLayerBar.textContent = '';
-    const ordered = list.slice().sort((a, b) => (a.id === 'L1' ? -1 : (b.id === 'L1' ? 1 : 0)));
-    ordered.forEach((ly) => {
+    list.forEach((ly) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ov-slay-btn' + (ly.id === activeId ? ' active' : '') + (ly.visible === false ? ' muted' : '');
       btn.textContent = ly.id;
-      btn.title = ly.id + (ly.visible === false ? ' (숨김 · 터치 시 활성화)' : ' 작업 레이어 전환');
+      btn.title = ly.name + (ly.visible === false ? ' (안보기)' : ' 작업 선택');
       btn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        setActiveDrawLayer(ly.id);
-      });
+      btn.addEventListener('click', (ev) => { ev.stopPropagation(); setActiveDrawLayer(ly.id); });
       sideLayerBar.appendChild(btn);
     });
+    if (list.length < maxLy) {
+      const bAdd = document.createElement('button');
+      bAdd.type = 'button';
+      bAdd.className = 'ov-slay-btn is-add';
+      bAdd.textContent = '+';
+      bAdd.title = list.length === 0 ? '레이어 1 추가' : '레이어 2 추가';
+      bAdd.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      bAdd.addEventListener('click', (ev) => { ev.stopPropagation(); addDrawLayer(); });
+      sideLayerBar.appendChild(bAdd);
+    }
   }
   function initDrawCursorPos() {
     if (!window.DrawEngine || !(stageW > 0 && stageH > 0)) return;
@@ -200,32 +425,36 @@ window.OverlayEditor = (function () {
     drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
   }
   function setDrawZoom(z) {
-    drawView.zoom = Math.max(1, Math.min(4.5, Number(z) || 1));
-    clampDrawPan(); requestDraw(); return drawView.zoom;
+    stopViewAnim();
+    const nz = Math.max(1, Math.min(4.5, Number(z) || 1));
+    if (nz <= 1.01) { animateResetView(); return 1; }
+    drawView.zoom = nz; clampViewPan(); syncSideLayerTabs(); requestDraw(); return drawView.zoom;
   }
   function getDrawLayerState() {
-    const list = getDrawLayers(canvasMode.mode === 'draw');
+    const list = getDrawLayers(false);
     return {
-      layers: list.map((l) => ({ id: l.id, name: l.name, visible: l.visible !== false, opacity: l.opacity, count: Array.isArray(l.ops) ? l.ops.length : 0 })),
-      activeId: filterCfg.activeDrawLayer || (list[0] ? list[0].id : 'L1'),
-      maxLayers: window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2
+      layers: list.map((l) => ({ id: l.id, name: l.id === 'L2' ? '레이어 2' : '레이어 1', visible: l.visible !== false, opacity: l.opacity, count: Array.isArray(l.ops) ? l.ops.length : 0 })),
+      activeId: filterCfg.activeDrawLayer || '',
+      maxLayers: window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2,
+      cut: getCutState()
     };
   }
   function addDrawLayer() {
     if (!baseCanvas || !window.DrawEngine) return null;
-    const list = getDrawLayers(true);
+    const list = getDrawLayers(false);
     if (list.length >= window.DrawEngine.MAX_LAYERS) return null;
     compareOrig = false; pushUndo();
-    const newId = list.some((l) => l.id === 'L2') ? 'L1' : 'L2';
-    const nl = window.DrawEngine.createLayer(newId, newId);
+    const newId = list.some((l) => l.id === 'L1') ? 'L2' : 'L1';
+    const nl = window.DrawEngine.createLayer(newId, newId === 'L2' ? '레이어 2' : '레이어 1');
     filterCfg.drawLayers.push(nl);
+    filterCfg.drawLayers.sort((a, b) => (a.id === 'L1' ? -1 : (b.id === 'L1' ? 1 : 0)));
     filterCfg.activeDrawLayer = nl.id;
     rebuildDrawLayer(); syncSideLayerTabs(); requestDraw(); notifyChange(true);
     if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
     return nl.id;
   }
   function setActiveDrawLayer(id) {
-    const list = getDrawLayers(true);
+    const list = getDrawLayers(false);
     const target = list.find((l) => l && l.id === id); if (!target) return false;
     filterCfg.activeDrawLayer = target.id;
     if (target.visible === false) target.visible = true;
@@ -250,22 +479,13 @@ window.OverlayEditor = (function () {
     requestDraw(); notifyChange(true);
     return true;
   }
-  function swapDrawLayers() {
-    const list = getDrawLayers(false);
-    if (list.length < 2) return false;
-    compareOrig = false; pushUndo();
-    filterCfg.drawLayers.reverse();
-    syncSideLayerTabs(); requestDraw(); notifyChange(true);
-    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
-    return true;
-  }
+  function swapDrawLayers() { return false; }
   function deleteDrawLayer(id) {
     const list = getDrawLayers(false);
-    if (list.length <= 1) return false;
     const idx = list.findIndex((l) => l && l.id === id); if (idx < 0) return false;
     compareOrig = false; pushUndo();
     filterCfg.drawLayers.splice(idx, 1);
-    filterCfg.activeDrawLayer = filterCfg.drawLayers[0].id;
+    filterCfg.activeDrawLayer = filterCfg.drawLayers[0] ? filterCfg.drawLayers[0].id : '';
     rebuildDrawLayer(); syncSideLayerTabs(); requestDraw(); notifyChange(true);
     if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
     return true;
@@ -278,50 +498,14 @@ window.OverlayEditor = (function () {
     ly.ops = [];
     rebuildDrawLayer(); syncSideLayerTabs(); requestDraw(); notifyChange(true);
     if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
-    return ly.id;
+    return ly.name || ly.id;
   }
-
-  let shapePhotoPanId = null;
-  let stageW = 0, stageH = 0, dpr = 1;
-  let imgRect = { x: 0, y: 0, w: 100, h: 100 };
-
-  const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
-  const defBorder = () => (window.ProEffects ? window.ProEffects.defaultBorder() : { style: 'none', color: '#ffffff', color2: '#f59e0b', width: 12, radius: 0, shadow: 0, stampPos: 'none', stampText: '', stampColor: '#ff7b24' });
-
-  let items = [];
-  let frameBorder = defBorder();
-  let filterCfg = defFilter();
-  let compareOrig = false, selectedId = null, editingId = null;
-  let canvasMode = { mode: 'normal' };
-  let doubleExpImg = null, lastAutoNumTpl = null;
-  let blinkTimer = null, blinkPhase = 0;
-  const stickerImgCache = new Map();
-  window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; lastAutoNumTpl = null; stopBlinkTimer(); });
-
-  let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
-  let rafId = 0, dirty = false, ready = false, resizeObs = null;
-  let onChangeCb = null, onSelectCb = null, onInlineEditCb = null, onShapePhotoCb = null;
-  let drag = null, pendingPhotoItem = null, lastTap = { time: 0, id: null };
-
-  const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
-  const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
-  const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought']);
-  const ASYM_SHAPES = new Set(['arrow', 'blockArrow', 'curveArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
-  const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'pin', 'clip']);
-  const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
-  const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'blockArrow']);
-  const THREE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow']);
-  const isBendableArrow = (it) => !!(it && it.kind === 'shape' && BENDABLE_ARROWS.has(it.shape || ''));
-  const isStyleableArrow = (it) => !!(it && it.kind === 'shape' && THREE_ARROWS.has(it.shape || ''));
 
   function stopBlinkTimer() { if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; } }
   function syncBlinkTimer() {
     const need = !!(ready && !compareOrig && frameBorder && frameBorder.style === 'neonGlow' && frameBorder.ngBlink);
-    if (need && !blinkTimer) {
-      blinkTimer = setInterval(() => { blinkPhase = (blinkPhase + 0.55) % (Math.PI * 2); requestDraw(); }, 110);
-    } else if (!need && blinkTimer) {
-      stopBlinkTimer();
-    }
+    if (need && !blinkTimer) blinkTimer = setInterval(() => { blinkPhase = (blinkPhase + 0.55) % (Math.PI * 2); requestDraw(); }, 110);
+    else if (!need && blinkTimer) stopBlinkTimer();
   }
 
   function getArrowCurveGeom(it, box) {
@@ -331,44 +515,26 @@ window.OverlayEditor = (function () {
     const mx = Math.max(-hw * 0.84, Math.min(hw * 0.84, bx * box.w));
     const my = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, by * box.w));
     const p0x = -hw, p0y = 0, p2x = hw, p2y = 0;
-    const c1x = p0x + (mx - p0x) * 0.45, c1y = my;
-    const c2x = p2x - (p2x - mx) * 0.45, c2y = my;
-    return { p0x, p0y, p2x, p2y, mx, my, c1x, c1y, c2x, c2y };
+    return { p0x, p0y, p2x, p2y, mx, my, c1x: p0x + (mx - p0x) * 0.45, c1y: my, c2x: p2x - (p2x - mx) * 0.45, c2y: my };
   }
   function evalArrowSplineAt(g, u) {
     if (u <= 0.5) {
       const t = u * 2, m = 1 - t;
-      return {
-        x: m * m * g.p0x + 2 * m * t * g.c1x + t * t * g.mx,
-        y: m * m * g.p0y + 2 * m * t * g.c1y + t * t * g.my,
-        dx: 2 * m * (g.c1x - g.p0x) + 2 * t * (g.mx - g.c1x),
-        dy: 2 * m * (g.c1y - g.p0y) + 2 * t * (g.my - g.c1y)
-      };
+      return { x: m * m * g.p0x + 2 * m * t * g.c1x + t * t * g.mx, y: m * m * g.p0y + 2 * m * t * g.c1y + t * t * g.my, dx: 2 * m * (g.c1x - g.p0x) + 2 * t * (g.mx - g.c1x), dy: 2 * m * (g.c1y - g.p0y) + 2 * t * (g.my - g.c1y) };
     }
     const t = (u - 0.5) * 2, m = 1 - t;
-    return {
-      x: m * m * g.mx + 2 * m * t * g.c2x + t * t * g.p2x,
-      y: m * m * g.my + 2 * m * t * g.c2y + t * t * g.p2y,
-      dx: 2 * m * (g.c2x - g.mx) + 2 * t * (g.p2x - g.c2x),
-      dy: 2 * m * (g.c2y - g.my) + 2 * t * (g.p2y - g.c2y)
-    };
+    return { x: m * m * g.mx + 2 * m * t * g.c2x + t * t * g.p2x, y: m * m * g.my + 2 * m * t * g.c2y + t * t * g.p2y, dx: 2 * m * (g.c2x - g.mx) + 2 * t * (g.p2x - g.c2x), dy: 2 * m * (g.c2y - g.my) + 2 * t * (g.p2y - g.c2y) };
   }
   function drawArrowHead(c, ex, ey, ang, head, headStyle) {
-    c.save(); c.translate(ex, ey); c.rotate(ang);
-    c.beginPath(); c.moveTo(0, 0);
-    if (headStyle === 'tri') {
-      c.lineTo(-head, -head * 0.577); c.lineTo(-head, head * 0.577);
-    } else {
-      c.lineTo(-head, -head * 0.56); c.lineTo(-head * 0.72, 0); c.lineTo(-head, head * 0.56);
-    }
-    c.closePath(); c.fill();
-    c.restore();
+    c.save(); c.translate(ex, ey); c.rotate(ang); c.beginPath(); c.moveTo(0, 0);
+    if (headStyle === 'tri') { c.lineTo(-head, -head * 0.577); c.lineTo(-head, head * 0.577); }
+    else { c.lineTo(-head, -head * 0.56); c.lineTo(-head * 0.72, 0); c.lineTo(-head, head * 0.56); }
+    c.closePath(); c.fill(); c.restore();
   }
   function drawArrowCore(c, it, box, col, lw) {
     const sh = it.shape || 'arrow', g = getArrowCurveGeom(it, box);
     const hs = Math.max(0.6, Math.min(2.2, Number(it.arrowHeadScale) || 1));
-    const headStyle = it.arrowHeadStyle === 'tri' ? 'tri' : 'swallow';
-    const trimK = headStyle === 'tri' ? 0.88 : 0.64;
+    const headStyle = it.arrowHeadStyle === 'tri' ? 'tri' : 'swallow', trimK = headStyle === 'tri' ? 0.88 : 0.64;
     c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
     if (sh === 'arrow' || sh === 'curveArrow') {
       const head = Math.max(lw * 3.0, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52)) * hs;
@@ -377,20 +543,16 @@ window.OverlayEditor = (function () {
       c.beginPath();
       if (Math.abs(g.my) < 1.5) { c.moveTo(g.p0x, 0); c.lineTo(g.p2x - trimE, 0); }
       else { c.moveTo(g.p0x, g.p0y); c.quadraticCurveTo(g.c1x, g.c1y, g.mx, g.my); c.quadraticCurveTo(g.c2x, g.c2y, g.p2x - Math.cos(angEnd) * trimE, g.p2y - Math.sin(angEnd) * trimE); }
-      c.stroke();
-      drawArrowHead(c, g.p2x, g.p2y, angEnd, head, headStyle);
+      c.stroke(); drawArrowHead(c, g.p2x, g.p2y, angEnd, head, headStyle);
     } else {
       const head = Math.max(lw * 2.8, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5)) * hs;
       const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
       const angStart = (Math.abs(g.p0x - g.c1x) < 0.01 && Math.abs(g.p0y - g.c1y) < 0.01) ? Math.PI : Math.atan2(g.p0y - g.c1y, g.p0x - g.c1x);
-      const trimS = Math.min(head * trimK, Math.hypot(g.mx - g.p0x, g.my - g.p0y) * 0.85);
-      const trimE = Math.min(head * trimK, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.85);
+      const trimS = Math.min(head * trimK, Math.hypot(g.mx - g.p0x, g.my - g.p0y) * 0.85), trimE = Math.min(head * trimK, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.85);
       c.beginPath();
       if (Math.abs(g.my) < 1.5) { c.moveTo(g.p0x + trimS, 0); c.lineTo(g.p2x - trimE, 0); }
       else { c.moveTo(g.p0x - Math.cos(angStart) * trimS, g.p0y - Math.sin(angStart) * trimS); c.quadraticCurveTo(g.c1x, g.c1y, g.mx, g.my); c.quadraticCurveTo(g.c2x, g.c2y, g.p2x - Math.cos(angEnd) * trimE, g.p2y - Math.sin(angEnd) * trimE); }
-      c.stroke();
-      drawArrowHead(c, g.p2x, g.p2y, angEnd, head, headStyle);
-      drawArrowHead(c, g.p0x, g.p0y, angStart, head, headStyle);
+      c.stroke(); drawArrowHead(c, g.p2x, g.p2y, angEnd, head, headStyle); drawArrowHead(c, g.p0x, g.p0y, angStart, head, headStyle);
     }
   }
   function drawArrowNoOverlap(c, it, box, col, lw, alpha) {
@@ -401,36 +563,27 @@ window.OverlayEditor = (function () {
     const padH = Math.min(2048, Math.max(32, Math.ceil(Math.max(box.h, Math.abs(g.my) * 2.4) + headMax * 3 + lw * 4)));
     if (!arrowScratch) arrowScratch = document.createElement('canvas');
     if (arrowScratch.width !== padW || arrowScratch.height !== padH) { arrowScratch.width = padW; arrowScratch.height = padH; }
-    const sctx = arrowScratch.getContext('2d');
-    sctx.clearRect(0, 0, padW, padH);
-    sctx.save(); sctx.globalAlpha = 1; sctx.translate(padW * 0.5, padH * 0.5);
-    drawArrowCore(sctx, it, box, col, lw);
-    sctx.restore();
+    const sctx = arrowScratch.getContext('2d'); sctx.clearRect(0, 0, padW, padH);
+    sctx.save(); sctx.globalAlpha = 1; sctx.translate(padW * 0.5, padH * 0.5); drawArrowCore(sctx, it, box, col, lw); sctx.restore();
     c.drawImage(arrowScratch, -padW * 0.5, -padH * 0.5, padW, padH);
   }
   function drawFilledShapeImage(c, fillImg, box, it) {
-    const nw = fillImg.naturalWidth, nh = fillImg.naturalHeight;
-    if (!(nw > 0 && nh > 0)) return;
-    const baseS = Math.max(box.w / nw, box.h / nh);
-    const zm = Math.max(0.2, Math.min(3.5, Number(it.fillImgZoom) || 1));
+    const nw = fillImg.naturalWidth, nh = fillImg.naturalHeight; if (!(nw > 0 && nh > 0)) return;
+    const baseS = Math.max(box.w / nw, box.h / nh), zm = Math.max(0.2, Math.min(3.5, Number(it.fillImgZoom) || 1));
     const dw = nw * baseS * zm, dh = nh * baseS * zm;
-    const ox = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffX) || 0));
-    const oy = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffY) || 0));
+    const ox = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffX) || 0)), oy = Math.max(-1.4, Math.min(1.4, Number(it.fillImgOffY) || 0));
     if (it.fill) { c.fillStyle = it.color || '#ffffff'; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
     c.drawImage(fillImg, -dw * 0.5 + ox * box.w, -dh * 0.5 + oy * box.h, dw, dh);
   }
   function buildBentBlockArrowPath(c, box, g) {
-    const hh = box.h * 0.5, steps = 16, sEnd = 0.72;
-    const shaftH = Math.min(hh * 0.42, box.w * 0.12), headH = Math.min(hh * 0.92, shaftH * 2.25);
+    const hh = box.h * 0.5, steps = 16, sEnd = 0.72, shaftH = Math.min(hh * 0.42, box.w * 0.12), headH = Math.min(hh * 0.92, shaftH * 2.25);
     const evalN = (u) => { const p = evalArrowSplineAt(g, u), L = Math.max(0.001, Math.hypot(p.dx, p.dy)); return { x: p.x, y: p.y, nx: -p.dy / L, ny: p.dx / L }; };
     const top = [], bot = [];
     for (let i = 0; i <= steps; i++) { const u = (i / steps) * sEnd, q = evalN(u); top.push([q.x + q.nx * shaftH, q.y + q.ny * shaftH]); bot.push([q.x - q.nx * shaftH, q.y - q.ny * shaftH]); }
     const qE = evalN(sEnd);
-    c.beginPath(); c.moveTo(top[0][0], top[0][1]);
-    for (let i = 1; i < top.length; i++) c.lineTo(top[i][0], top[i][1]);
+    c.beginPath(); c.moveTo(top[0][0], top[0][1]); for (let i = 1; i < top.length; i++) c.lineTo(top[i][0], top[i][1]);
     c.lineTo(qE.x + qE.nx * headH, qE.y + qE.ny * headH); c.lineTo(g.p2x, g.p2y); c.lineTo(qE.x - qE.nx * headH, qE.y - qE.ny * headH);
-    for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
-    c.closePath();
+    for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]); c.closePath();
   }
 
   const isClosedShape = (it) => !!(it && it.kind === 'shape' && !OPEN_SHAPES.has(it.shape || 'rect'));
@@ -458,8 +611,7 @@ window.OverlayEditor = (function () {
 
   function drawRoundRectPath(c, x, y, w, h, r) {
     const rr = Math.max(0, Math.min(r, Math.abs(w) * 0.5, Math.abs(h) * 0.5));
-    c.beginPath();
-    c.moveTo(x + rr, y); c.lineTo(x + w - rr, y); c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.beginPath(); c.moveTo(x + rr, y); c.lineTo(x + w - rr, y); c.quadraticCurveTo(x + w, y, x + w, y + rr);
     c.lineTo(x + w, y + h - rr); c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
     c.lineTo(x + rr, y + h); c.quadraticCurveTo(x, y + h, x, y + h - rr);
     c.lineTo(x, y + rr); c.quadraticCurveTo(x, y, x + rr, y); c.closePath();
@@ -478,29 +630,20 @@ window.OverlayEditor = (function () {
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (!baseCanvas || !(baseW > 0 && baseH > 0)) return;
     if (!hasAnyFilterOrGeo(filterCfg)) { computeImgRect(); return; }
-
-    const geoForPrev = (canvasMode && canvasMode.mode === 'crop' && filterCfg.geo)
-      ? Object.assign({}, filterCfg.geo, { cropRect: { x: 0, y: 0, w: 1, h: 1 } })
-      : filterCfg.geo;
-
+    const geoForPrev = (canvasMode && canvasMode.mode === 'crop' && filterCfg.geo) ? Object.assign({}, filterCfg.geo, { cropRect: { x: 0, y: 0, w: 1, h: 1 } }) : filterCfg.geo;
     let work = null;
     if (window.ProEffects && window.ProEffects.hasGeoActive(geoForPrev)) work = window.ProEffects.applyGeometry(baseCanvas, geoForPrev, false);
     else { work = document.createElement('canvas'); work.width = baseW; work.height = baseH; work.getContext('2d').drawImage(baseCanvas, 0, 0, baseW, baseH); }
     if (window.ProFilters) window.ProFilters.applyAll(work, filterCfg);
     if (window.ProEffects) window.ProEffects.applyEffects(work, filterCfg, false, doubleExpImg);
-    filteredCanvas = work;
-    fitStageToImage();
-    computeImgRect();
+    filteredCanvas = work; fitStageToImage(); computeImgRect();
   }
 
   function normalizeRuns(runs, fallbackText, fb) {
     const f = fb || {};
-    if (Array.isArray(runs) && runs.length) {
-      return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none', align: r.align || f.align || '' }));
-    }
+    if (Array.isArray(runs) && runs.length) return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none', align: r.align || f.align || '' }));
     return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10, underline: f.underline || 'none', align: f.align || '' }];
   }
-
   function splitRunsToLines(runs) {
     const lines = [[]];
     for (let i = 0; i < runs.length; i++) {
@@ -509,7 +652,6 @@ window.OverlayEditor = (function () {
     }
     return lines;
   }
-
   function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult) {
     const mult = scaleMult || 1, lh = Math.max(0.85, Math.min(2.5, Number(lineHeightMult) || 1.3));
     const rawLines = splitRunsToLines(runs), measured = [];
@@ -530,22 +672,16 @@ window.OverlayEditor = (function () {
     }
     return { lines: measured, maxW, totalH, maxFontPx };
   }
-
   function drawRichLines(c, m, bgStyle, fallbackColor, align, shadowOn, customBgColor, customBgAlpha) {
     let curY = -m.totalH * 0.5;
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (let li = 0; li < m.lines.length; li++) {
-      const ln = m.lines[li], ly = curY + ln.lineH * 0.5;
-      const lnAl = ln.align || align || 'center';
+      const ln = m.lines[li], ly = curY + ln.lineH * 0.5, lnAl = ln.align || align || 'center';
       let curX = lnAl === 'left' ? -m.maxW * 0.5 : (lnAl === 'right' ? (m.maxW * 0.5 - ln.lineW) : -ln.lineW * 0.5);
       for (let si = 0; si < ln.segs.length; si++) {
         const seg = ln.segs[si], col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
         c.save(); c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}`;
-        if (shadowOn || bgStyle === 'none') {
-          c.shadowColor = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.68)';
-          c.shadowBlur = Math.max(2, seg.fpx * (shadowOn ? 0.18 : 0.11));
-          c.shadowOffsetY = Math.max(1, seg.fpx * (shadowOn ? 0.08 : 0.04));
-        }
+        if (shadowOn || bgStyle === 'none') { c.shadowColor = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.68)'; c.shadowBlur = Math.max(2, seg.fpx * (shadowOn ? 0.18 : 0.11)); c.shadowOffsetY = Math.max(1, seg.fpx * (shadowOn ? 0.08 : 0.04)); }
         if (bgStyle === 'stroke') {
           let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
           if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${customBgAlpha != null ? customBgAlpha : 0.9})`; }
@@ -555,49 +691,38 @@ window.OverlayEditor = (function () {
         if (seg.underline && seg.underline !== 'none' && seg.w > 1) {
           const ulY = ly + seg.fpx * 0.46, ulW = Math.max(1.1, seg.fpx * 0.068);
           c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = col; c.lineWidth = ulW; c.lineCap = 'butt';
-          if (seg.underline === 'dashed') c.setLineDash([Math.max(3, seg.fpx * 0.24), Math.max(2, seg.fpx * 0.16)]);
-          else c.setLineDash([]);
+          if (seg.underline === 'dashed') c.setLineDash([Math.max(3, seg.fpx * 0.24), Math.max(2, seg.fpx * 0.16)]); else c.setLineDash([]);
           c.beginPath(); c.moveTo(curX, ulY); c.lineTo(curX + seg.w, ulY); c.stroke();
-          if (seg.underline === 'double') {
-            const gap = Math.max(2, ulW * 2.1);
-            c.beginPath(); c.moveTo(curX, ulY + gap); c.lineTo(curX + seg.w, ulY + gap); c.stroke();
-          }
+          if (seg.underline === 'double') { const gap = Math.max(2, ulW * 2.1); c.beginPath(); c.moveTo(curX, ulY + gap); c.lineTo(curX + seg.w, ulY + gap); c.stroke(); }
           c.setLineDash([]);
         }
-        c.restore();
-        curX += seg.w;
+        c.restore(); curX += seg.w;
       }
       curY += ln.lineH;
     }
   }
-
   function measureItemBoxPx(c, it, refW, refH) {
     const refMin = Math.min(refW, refH);
     if (it.kind === 'text') {
       const m = measureRichLines(c, normalizeRuns(it.runs, it.text || '텍스트', it), refMin, 1, it.lineHeight || 1.3);
       const isBoxBg = (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill');
       const bgScale = isBoxBg ? Math.max(0.3, Math.min(2.4, (Number(it.bgPad) || 100) / 100)) : 1;
-      const basePadX = (it.bgStyle === 'pill') ? m.maxFontPx * 1.18 : (isBoxBg ? m.maxFontPx * 0.96 : m.maxFontPx * 0.84);
-      const basePadY = isBoxBg ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56;
-      const padX = basePadX * bgScale, padY = basePadY * bgScale;
+      const padX = ((it.bgStyle === 'pill') ? m.maxFontPx * 1.18 : (isBoxBg ? m.maxFontPx * 0.96 : m.maxFontPx * 0.84)) * bgScale;
+      const padY = (isBoxBg ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56) * bgScale;
       return { w: Math.max(24, m.maxW + padX), h: Math.max(16, m.totalH + padY), rich: m, bgScale };
     }
     if (it.kind === 'emoji') { const sz = Math.max(22, (it.sizeRatio || 0.22) * refMin); return { w: sz, h: sz }; }
     return { w: Math.max(20, (it.w || 0.28) * refW), h: Math.max(18, (it.h || 0.22) * refH) };
   }
-
   function drawRegularPolygon(c, sides, rx, ry, startAngle) {
     c.beginPath();
     for (let i = 0; i < sides; i++) { const a = startAngle + (i * Math.PI * 2) / sides; if (i === 0) c.moveTo(Math.cos(a) * rx, Math.sin(a) * ry); else c.lineTo(Math.cos(a) * rx, Math.sin(a) * ry); }
     c.closePath();
   }
-
   function buildBubblePath(c, sh, hw, hh, dir) {
     const d = dir || 'bottom', w = hw * 2, h = hh * 2;
-    const tL = (d === 'left') ? w * 0.20 : 0, tR = (d === 'right') ? w * 0.20 : 0;
-    const tT = (d === 'top') ? h * 0.22 : 0, tB = (d === 'bottom') ? h * 0.22 : 0;
-    const x1 = -hw + tL, x2 = hw - tR, y1 = -hh + tT, y2 = hh - tB;
-    const bw = Math.max(8, x2 - x1), bh = Math.max(8, y2 - y1), bCx = (x1 + x2) * 0.5, bCy = (y1 + y2) * 0.5;
+    const tL = (d === 'left') ? w * 0.20 : 0, tR = (d === 'right') ? w * 0.20 : 0, tT = (d === 'top') ? h * 0.22 : 0, tB = (d === 'bottom') ? h * 0.22 : 0;
+    const x1 = -hw + tL, x2 = hw - tR, y1 = -hh + tT, y2 = hh - tB, bw = Math.max(8, x2 - x1), bh = Math.max(8, y2 - y1), bCx = (x1 + x2) * 0.5, bCy = (y1 + y2) * 0.5;
     if (sh === 'bubbleOval') {
       const rx = bw * 0.5, ry = bh * 0.5, tailAng = d === 'bottom' ? Math.PI * 0.62 : (d === 'top' ? -Math.PI * 0.38 : (d === 'left' ? Math.PI * 0.88 : Math.PI * 0.12));
       const a1 = tailAng - 0.18, a2 = tailAng + 0.18, tx = d === 'left' ? -hw : (d === 'right' ? hw : bCx + Math.cos(tailAng) * rx * 1.15), ty = d === 'top' ? -hh : (d === 'bottom' ? hh : bCy + Math.sin(tailAng) * ry * 1.15);
@@ -622,7 +747,6 @@ window.OverlayEditor = (function () {
     c.lineTo(x1, y1 + r); if (r) c.quadraticCurveTo(x1, y1, x1 + r, y1); c.closePath();
     return { cx: bCx, cy: bCy, bw, bh };
   }
-
   function buildClosedShapePath(c, sh, box, tailDir) {
     const hw = box.w * 0.5, hh = box.h * 0.5;
     let textBox = { cx: 0, cy: 0, bw: box.w, bh: box.h };
@@ -650,7 +774,6 @@ window.OverlayEditor = (function () {
     else if (sh === 'labelTag') { c.beginPath(); c.moveTo(-hw + hw * 0.25, -hh); c.lineTo(hw, -hh); c.lineTo(hw, hh); c.lineTo(-hw + hw * 0.25, hh); c.lineTo(-hw, 0); c.closePath(); textBox = { cx: hw * 0.14, cy: 0, bw: box.w * 0.72, bh: box.h * 0.78 }; }
     return textBox;
   }
-
   function drawSpecialVectorShape(c, sh, box, col, lw) {
     const hw = box.w * 0.5, hh = box.h * 0.5;
     if (sh === 'tape' || sh === 'tapeDot') {
@@ -670,10 +793,7 @@ window.OverlayEditor = (function () {
       c.beginPath(); c.arc(-r * 0.3, -hh * 0.15 - r * 0.3, r * 0.28, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.65)'; c.fill();
       c.restore(); return true;
     }
-    if (sh === 'clip') {
-      c.save(); c.strokeStyle = col; c.lineWidth = Math.max(2.2, lw * 1.1);
-      c.beginPath(); c.moveTo(-hw * 0.32, hh * 0.5); c.lineTo(-hw * 0.32, -hh * 0.55); c.arc(0, -hh * 0.55, hw * 0.32, Math.PI, 0); c.lineTo(hw * 0.32, hh * 0.45); c.arc(0, hh * 0.45, hw * 0.22, 0, Math.PI); c.lineTo(-hw * 0.12, -hh * 0.35); c.stroke(); c.restore(); return true;
-    }
+    if (sh === 'clip') { c.save(); c.strokeStyle = col; c.lineWidth = Math.max(2.2, lw * 1.1); c.beginPath(); c.moveTo(-hw * 0.32, hh * 0.5); c.lineTo(-hw * 0.32, -hh * 0.55); c.arc(0, -hh * 0.55, hw * 0.32, Math.PI, 0); c.lineTo(hw * 0.32, hh * 0.45); c.arc(0, hh * 0.45, hw * 0.22, 0, Math.PI); c.lineTo(-hw * 0.12, -hh * 0.35); c.stroke(); c.restore(); return true; }
     if (sh === 'button4' || sh === 'button2') {
       const r = Math.min(hw, hh) * 0.88; c.save();
       c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = Math.max(1.5, r * 0.08); c.stroke();
@@ -694,7 +814,6 @@ window.OverlayEditor = (function () {
     }
     return false;
   }
-
   function renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box) {
     if (!srcImgCanvas || !(srcImgCanvas.width > 0 && srcImgCanvas.height > 0)) return;
     const amt = Math.max(1, Math.min(100, Number(it.maskAmt) || 0)), mode = it.maskMode === 'blur' ? 'blur' : 'mosaic', refMin = Math.min(refW, refH);
@@ -704,31 +823,19 @@ window.OverlayEditor = (function () {
     const sx = ((x0 - originX) / refW) * srcImgCanvas.width, sy = ((y0 - originY) / refH) * srcImgCanvas.height, sw = (dw / refW) * srcImgCanvas.width, sh = (dh / refH) * srcImgCanvas.height;
     if (sw < 1 || sh < 1) return;
     const tmp = document.createElement('canvas');
-    if (mode === 'mosaic') {
-      const blockPx = Math.max(3, refMin * (0.011 + (amt / 100) * 0.056));
-      tmp.width = Math.max(2, Math.round(dw / blockPx)); tmp.height = Math.max(2, Math.round(dh / blockPx));
-      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'medium'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
-    } else {
-      const factor = 1.6 + (amt / 100) * 18;
-      tmp.width = Math.max(3, Math.round(dw / factor)); tmp.height = Math.max(3, Math.round(dh / factor));
-      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
-    }
+    if (mode === 'mosaic') { const blockPx = Math.max(3, refMin * (0.011 + (amt / 100) * 0.056)); tmp.width = Math.max(2, Math.round(dw / blockPx)); tmp.height = Math.max(2, Math.round(dh / blockPx)); const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'medium'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height); }
+    else { const factor = 1.6 + (amt / 100) * 18; tmp.width = Math.max(3, Math.round(dw / factor)); tmp.height = Math.max(3, Math.round(dh / factor)); const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.drawImage(srcImgCanvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height); }
     c.save(); buildClosedShapePath(c, it.shape || 'rect', box, it.tailDir); c.clip();
     if (rotRad) c.rotate(-rotRad); c.translate(-cx, -cy);
     c.imageSmoothingEnabled = (mode === 'blur'); if (mode === 'blur') c.imageSmoothingQuality = 'high';
     c.drawImage(tmp, 0, 0, tmp.width, tmp.height, x0, y0, dw, dh); c.restore();
     tmp.width = 0; tmp.height = 0;
   }
-
   function renderItemToCtx(c, it, originX, originY, refW, refH, skipTextIfEditing, srcImgCanvas) {
     const cx = originX + it.x * refW, cy = originY + it.y * refH;
     const box = measureItemBoxPx(c, it, refW, refH), refMin = Math.min(refW, refH), rotRad = ((it.rot || 0) * Math.PI) / 180;
     const isEditingThis = skipTextIfEditing && editingId === it.id;
-    c.save();
-    c.globalAlpha = Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100));
-    c.translate(cx, cy);
-    if (rotRad) c.rotate(rotRad);
-
+    c.save(); c.globalAlpha = Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100)); c.translate(cx, cy); if (rotRad) c.rotate(rotRad);
     if (it.kind === 'text') {
       if (!isEditingThis) {
         const col = it.color || '#ffffff', light = isLightColor(col), bgs = it.bgStyle || 'stroke';
@@ -742,31 +849,23 @@ window.OverlayEditor = (function () {
       }
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
-      c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
+      c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
     } else if (it.kind === 'stickerImg') {
-      const img = stickerImgCache.get(it.imgUrl), hw = box.w * 0.5, hh = box.h * 0.5;
-      const shName = it.clipShape || 'circle';
+      const img = stickerImgCache.get(it.imgUrl), hw = box.w * 0.5, hh = box.h * 0.5, shName = it.clipShape || 'circle';
       const buildClip = () => {
         if (shName === 'circle') { c.beginPath(); c.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2); }
         else if (shName === 'rect') { c.beginPath(); c.rect(-hw, -hh, box.w, box.h); }
-        else if (shName === 'heart' || shName === 'star') { buildClosedShapePath(c, shName, box); }
+        else if (shName === 'heart' || shName === 'star') buildClosedShapePath(c, shName, box);
         else drawRoundRectPath(c, -hw, -hh, box.w, box.h, Math.min(box.w, box.h) * 0.16);
       };
       c.save(); buildClip(); c.save(); c.clip();
       if (img && img.naturalWidth > 0) {
-        const sr = img.naturalWidth / img.naturalHeight, dr = box.w / box.h;
-        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        const sr = img.naturalWidth / img.naturalHeight, dr = box.w / box.h; let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
         if (sr > dr) { sw = sh * dr; sx = (img.naturalWidth - sw) * 0.5; } else { sh = sw / dr; sy = (img.naturalHeight - sh) * 0.5; }
         c.drawImage(img, sx, sy, sw, sh, -hw, -hh, box.w, box.h);
       } else { c.fillStyle = '#334155'; c.fillRect(-hw, -hh, box.w, box.h); }
       c.restore();
-      if (!it.fill) {
-        buildClip();
-        c.strokeStyle = it.color || '#ffffff';
-        c.lineWidth = Math.max(1.5, (Number(it.strokeWidth) || 3) * (refMin / 320));
-        c.lineJoin = 'round'; c.stroke();
-      }
+      if (!it.fill) { buildClip(); c.strokeStyle = it.color || '#ffffff'; c.lineWidth = Math.max(1.5, (Number(it.strokeWidth) || 3) * (refMin / 320)); c.lineJoin = 'round'; c.stroke(); }
       c.restore();
     } else {
       const hw = box.w * 0.5, hh = box.h * 0.5, lw = Math.max(1.5, (it.strokeWidth || 3) * (refMin / 320)), col = it.color || '#ef4444';
@@ -774,39 +873,23 @@ window.OverlayEditor = (function () {
       const sh = it.shape || 'rect', hasMask = isClosedShape(it) && (it.maskAmt || 0) > 0 && srcImgCanvas;
       const fillImg = (isClosedShape(it) && it.fillImgUrl) ? stickerImgCache.get(it.fillImgUrl) : null;
       let textBox = { cx: 0, cy: 0, bw: box.w, bh: box.h };
-
       if (drawSpecialVectorShape(c, sh, box, col, lw)) {
         if (sh === 'tape' || sh === 'tapeDot' || sh === 'laceStrip') textBox = { cx: 0, cy: 0, bw: box.w * 0.86, bh: box.h * 0.62 };
         else if (sh === 'button4' || sh === 'button2') textBox = { cx: 0, cy: 0, bw: box.w * 0.68, bh: box.h * 0.68 };
       } else if (sh === 'line') { c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke(); }
-      else if (sh === 'arrow' || sh === 'curveArrow' || sh === 'dblArrow') {
-        const alphaNow = Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100));
-        drawArrowNoOverlap(c, it, box, col, lw, alphaNow);
-      } else if (sh === 'blockArrow' && Math.abs(getArrowCurveGeom(it, box).my) >= 1.5) {
+      else if (sh === 'arrow' || sh === 'curveArrow' || sh === 'dblArrow') drawArrowNoOverlap(c, it, box, col, lw, Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100)));
+      else if (sh === 'blockArrow' && Math.abs(getArrowCurveGeom(it, box).my) >= 1.5) {
         const g = getArrowCurveGeom(it, box);
-        if (fillImg && fillImg.naturalWidth > 0) {
-          c.save(); buildBentBlockArrowPath(c, box, g); c.clip();
-          drawFilledShapeImage(c, fillImg, box, it); c.restore();
-          if (!it.fillImgNoStroke) { buildBentBlockArrowPath(c, box, g); c.stroke(); }
-        } else { buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke(); }
+        if (fillImg && fillImg.naturalWidth > 0) { c.save(); buildBentBlockArrowPath(c, box, g); c.clip(); drawFilledShapeImage(c, fillImg, box, it); c.restore(); if (!it.fillImgNoStroke) { buildBentBlockArrowPath(c, box, g); c.stroke(); } }
+        else { buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke(); }
         textBox = { cx: g.mx, cy: g.my, bw: box.w * 0.58, bh: box.h * 0.48 };
       } else {
-        if (hasMask) {
-          c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore();
+        if (hasMask) { c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore(); textBox = buildClosedShapePath(c, sh, box, it.tailDir); }
+        else if (fillImg && fillImg.naturalWidth > 0) { c.save(); textBox = buildClosedShapePath(c, sh, box, it.tailDir); c.clip(); drawFilledShapeImage(c, fillImg, box, it); c.restore(); if (!it.fillImgNoStroke) { buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); } }
+        else {
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
-        } else if (fillImg && fillImg.naturalWidth > 0) {
-          c.save();
-          textBox = buildClosedShapePath(c, sh, box, it.tailDir);
-          c.clip();
-          drawFilledShapeImage(c, fillImg, box, it);
-          c.restore();
-          if (!it.fillImgNoStroke) { buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); }
-        } else {
-          textBox = buildClosedShapePath(c, sh, box, it.tailDir);
-          if (sh === 'patchRect' || sh === 'patchHeart' || sh === 'labelTag') {
-            c.fillStyle = col; c.fill(); c.save(); c.strokeStyle = isLightColor(col) ? '#785e43' : '#f8fafc'; c.lineWidth = Math.max(1.3, lw * 0.65); c.setLineDash([4, 3]); c.scale(0.88, 0.88); buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); c.restore();
-            if (sh === 'labelTag') { c.beginPath(); c.arc(-hw * 0.64, 0, Math.min(hw, hh) * 0.14, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); }
-          } else { if (it.fill) c.fill(); else c.stroke(); }
+          if (sh === 'patchRect' || sh === 'patchHeart' || sh === 'labelTag') { c.fillStyle = col; c.fill(); c.save(); c.strokeStyle = isLightColor(col) ? '#785e43' : '#f8fafc'; c.lineWidth = Math.max(1.3, lw * 0.65); c.setLineDash([4, 3]); c.scale(0.88, 0.88); buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); c.restore(); if (sh === 'labelTag') { c.beginPath(); c.arc(-hw * 0.64, 0, Math.min(hw, hh) * 0.14, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); } }
+          else { if (it.fill) c.fill(); else c.stroke(); }
           if (sh === 'cloudThought') {
             const d = it.tailDir || 'bottom', r1 = Math.min(hw, hh) * 0.14, r2 = r1 * 0.62;
             const p1 = d === 'bottom' ? [-hw * 0.25, hh * 0.66] : (d === 'top' ? [-hw * 0.25, -hh * 0.66] : (d === 'left' ? [-hw * 0.72, hh * 0.20] : [hw * 0.72, hh * 0.20]));
@@ -815,25 +898,22 @@ window.OverlayEditor = (function () {
           }
         }
       }
-
       if (!isEditingThis && isTextableShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
         const isFilledLook = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh) || !!(fillImg && fillImg.naturalWidth > 0);
         const defCol = it.textColor || (isFilledLook ? (isLightColor(col) ? '#111827' : '#ffffff') : col);
         const inRuns = normalizeRuns(it.innerRuns, it.innerText || '', { fontFamily: it.textFontFamily || "'Noto Sans KR', sans-serif", color: defCol, bold: it.textBold !== undefined ? !!it.textBold : false, fontRatio: it.textSizeRatio || 0.08 });
         const m = measureRichLines(c, inRuns, refMin, 1, it.lineHeight || 1.3);
         const fitSc = Math.min(1, (textBox.bw * 0.78) / Math.max(1, m.maxW), (textBox.bh * 0.76) / Math.max(1, m.totalH));
-        c.save(); c.translate(textBox.cx, textBox.cy); if (fitSc < 1) c.scale(fitSc, fitSc);
-        drawRichLines(c, m, it.textBgStyle || 'none', defCol, 'center', false); c.restore();
+        c.save(); c.translate(textBox.cx, textBox.cy); if (fitSc < 1) c.scale(fitSc, fitSc); drawRichLines(c, m, it.textBgStyle || 'none', defCol, 'center', false); c.restore();
       }
     }
-    c.restore();
-    return box;
+    c.restore(); return box;
   }
+
   function requestDraw() { dirty = true; if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; if (dirty && ready) { dirty = false; draw(); } }); }
   function fitStageToImage() {
     if (!stageEl) return;
-    const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
-    const dw = src ? src.width : baseW, dh = src ? src.height : baseH;
+    const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas, dw = src ? src.width : baseW, dh = src ? src.height : baseH;
     if (!(dw > 0 && dh > 0)) { stageEl.style.removeProperty('--ov-fit-h'); stageEl.style.removeProperty('--ov-fit-h-exp'); delete stageEl.dataset.fitKey; return; }
     const wNow = Math.max(220, Math.round(stageEl.clientWidth || stageW || 320)), ratio = dw / dh, vh = window.innerHeight || 700, isDesk = window.innerWidth >= 880;
     const maxNorm = Math.min(isDesk ? 320 : 276, Math.round(vh * (isDesk ? 0.42 : 0.38))), maxExp = Math.min(isDesk ? 440 : 390, Math.round(vh * (isDesk ? 0.58 : 0.54)));
@@ -842,8 +922,7 @@ window.OverlayEditor = (function () {
     if (stageEl.dataset.fitKey !== fKey) { stageEl.dataset.fitKey = fKey; stageEl.style.setProperty('--ov-fit-h', fitNorm + 'px'); stageEl.style.setProperty('--ov-fit-h-exp', fitExp + 'px'); }
   }
   function computeImgRect() {
-    const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
-    const dw = src ? src.width : baseW, dh = src ? src.height : baseH;
+    const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas, dw = src ? src.width : baseW, dh = src ? src.height : baseH;
     if (!(stageW > 0 && stageH > 0) || !(dw > 0 && dh > 0)) return;
     const availW = Math.max(40, stageW - 8), availH = Math.max(40, stageH - 8), ratio = dw / dh;
     let w, h; if (availW / availH > ratio) { h = availH; w = h * ratio; } else { w = availW; h = w / ratio; }
@@ -854,17 +933,11 @@ window.OverlayEditor = (function () {
     const rect = stageEl.getBoundingClientRect(); if (rect.width < 40 || rect.height < 40) return;
     stageW = Math.max(160, Math.round(rect.width)); stageH = Math.max(120, Math.round(rect.height));
     dpr = Math.min(3, window.devicePixelRatio || 1); canvas.width = Math.round(stageW * dpr); canvas.height = Math.round(stageH * dpr);
-    computeImgRect(); syncSideLayerTabs(); requestDraw();
+    computeImgRect(); clampViewPan(); syncSideLayerTabs(); requestDraw();
   }
 
-  function itemLocalToStage(lx, ly, cx, cy, rotRad) {
-    const c = Math.cos(rotRad), s = Math.sin(rotRad);
-    return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c };
-  }
-  function clampHandlePt(pt) {
-    const pad = 13;
-    return { x: Math.max(pad, Math.min(Math.max(pad, stageW - pad), pt.x)), y: Math.max(pad, Math.min(Math.max(pad, stageH - pad), pt.y)) };
-  }
+  function itemLocalToStage(lx, ly, cx, cy, rotRad) { const c = Math.cos(rotRad), s = Math.sin(rotRad); return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c }; }
+  function clampHandlePt(pt) { const pad = 13; return { x: Math.max(pad, Math.min(Math.max(pad, stageW - pad), pt.x)), y: Math.max(pad, Math.min(Math.max(pad, stageH - pad), pt.y)) }; }
   function getHandlePtsStage(it) {
     const cx = imgRect.x + it.x * imgRect.w, cy = imgRect.y + it.y * imgRect.h;
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), padBox = (it.kind === 'text' && (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill')) ? (HANDLE_R + 6) : 6, hw = box.w * 0.5 + padBox, hh = box.h * 0.5 + padBox, rotRad = ((it.rot || 0) * Math.PI) / 180;
@@ -881,56 +954,23 @@ window.OverlayEditor = (function () {
     const p = getHandlePtsStage(it), panOn = (shapePhotoPanId === it.id && !!it.fillImgUrl);
     ctx.save(); ctx.translate(p.cx, p.cy); if (p.rotRad) ctx.rotate(p.rotRad);
     ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 3]); ctx.strokeRect(-p.hw, -p.hh, p.hw * 2, p.hh * 2);
-    ctx.strokeStyle = panOn ? '#10b981' : (it.isAutoNum ? '#f59e0b' : (it.isDateStamp ? '#ff7b24' : '#0ea5e9')); ctx.lineWidth = 1.5; ctx.strokeRect(-p.hw, -p.hh, p.hw * 2, p.hh * 2); ctx.setLineDash([]);
-    ctx.restore();
-
+    ctx.strokeStyle = panOn ? '#10b981' : (it.isAutoNum ? '#f59e0b' : (it.isDateStamp ? '#ff7b24' : '#0ea5e9')); ctx.lineWidth = 1.5; ctx.strokeRect(-p.hw, -p.hh, p.hw * 2, p.hh * 2); ctx.setLineDash([]); ctx.restore();
     ctx.save();
     ctx.beginPath(); ctx.moveTo(p.topMid.x, p.topMid.y); ctx.lineTo(p.rotate.x, p.rotate.y); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, HANDLE_R - 1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
-
-    if (p.editText) {
-      ctx.beginPath(); ctx.arc(p.editText.x, p.editText.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 11px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', p.editText.x, p.editText.y + 0.5);
-    }
-    if (p.arrowStyle) {
-      const isTri = it.arrowHeadStyle === 'tri';
-      ctx.beginPath(); ctx.arc(p.arrowStyle.x, p.arrowStyle.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#7c3aed'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath();
-      if (isTri) { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y + 4.5); }
-      else { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 2, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y + 4.5); }
-      ctx.closePath(); ctx.fill();
-    }
-    if (p.arrowSize) {
-      const sc = Number(it.arrowHeadScale) || 1;
-      ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 8.5px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.9 ? 'S' : (sc < 1.2 ? 'M' : (sc < 1.6 ? 'L' : 'XL')), p.arrowSize.x, p.arrowSize.y + 0.5);
-    }
-    if (p.flipDir) {
-      ctx.beginPath(); ctx.arc(p.flipDir.x, p.flipDir.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.save(); ctx.translate(p.flipDir.x, p.flipDir.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore();
-    }
-    if (p.fillPhoto) {
-      ctx.beginPath(); ctx.arc(p.fillPhoto.x, p.fillPhoto.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = panOn ? '#059669' : '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.save(); ctx.translate(p.fillPhoto.x, p.fillPhoto.y);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.strokeRect(-4.6, -3.6, 9.2, 7.2);
-      ctx.beginPath(); ctx.arc(-1.8, -1.2, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-4, 2.8); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.6); ctx.lineTo(2.8, -0.4); ctx.lineTo(4.2, 2.8); ctx.stroke(); ctx.restore();
-    }
+    if (p.editText) { ctx.beginPath(); ctx.arc(p.editText.x, p.editText.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 11px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', p.editText.x, p.editText.y + 0.5); }
+    if (p.arrowStyle) { const isTri = it.arrowHeadStyle === 'tri'; ctx.beginPath(); ctx.arc(p.arrowStyle.x, p.arrowStyle.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#7c3aed'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); if (isTri) { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y + 4.5); } else { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 2, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y + 4.5); } ctx.closePath(); ctx.fill(); }
+    if (p.arrowSize) { const sc = Number(it.arrowHeadScale) || 1; ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 8.5px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.9 ? 'S' : (sc < 1.2 ? 'M' : (sc < 1.6 ? 'L' : 'XL')), p.arrowSize.x, p.arrowSize.y + 0.5); }
+    if (p.flipDir) { ctx.beginPath(); ctx.arc(p.flipDir.x, p.flipDir.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.save(); ctx.translate(p.flipDir.x, p.flipDir.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore(); }
+    if (p.fillPhoto) { ctx.beginPath(); ctx.arc(p.fillPhoto.x, p.fillPhoto.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = panOn ? '#059669' : '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.save(); ctx.translate(p.fillPhoto.x, p.fillPhoto.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.strokeRect(-4.6, -3.6, 9.2, 7.2); ctx.beginPath(); ctx.arc(-1.8, -1.2, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-4, 2.8); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.6); ctx.lineTo(2.8, -0.4); ctx.lineTo(4.2, 2.8); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(p.resize.x, p.resize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p.resize.x - 3.5, p.resize.y - 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 3.5); ctx.moveTo(p.resize.x + 0.5, p.resize.y + 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 0.5); ctx.stroke();
     ctx.beginPath(); ctx.arc(p.delete.x, p.delete.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(p.delete.x - 3.5, p.delete.y - 3.5); ctx.lineTo(p.delete.x + 3.5, p.delete.y + 3.5); ctx.moveTo(p.delete.x + 3.5, p.delete.y - 3.5); ctx.lineTo(p.delete.x - 3.5, p.delete.y + 3.5); ctx.stroke();
-    if (p.bend) {
-      if (Math.hypot(p.bend.x - p.bendOrigin.x, p.bend.y - p.bendOrigin.y) > 2) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.3; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(p.bendOrigin.x, p.bendOrigin.y); ctx.lineTo(p.bend.x, p.bend.y); ctx.stroke(); ctx.restore(); }
-      ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, HANDLE_R - 0.5, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, 2.8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-    }
+    if (p.bend) { if (Math.hypot(p.bend.x - p.bendOrigin.x, p.bend.y - p.bendOrigin.y) > 2) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.3; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(p.bendOrigin.x, p.bendOrigin.y); ctx.lineTo(p.bend.x, p.bend.y); ctx.stroke(); ctx.restore(); } ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, HANDLE_R - 0.5, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, 2.8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); }
     ctx.restore();
   }
-
   function drawCropOverlay() {
     const cr = (filterCfg.geo && filterCfg.geo.cropRect) || { x: 0, y: 0, w: 1, h: 1 };
     const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
@@ -946,8 +986,8 @@ window.OverlayEditor = (function () {
     if (!ctx || !canvas) return;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, stageW, stageH);
     if (baseCanvas && baseW > 0 && baseH > 0) {
-      const dRect = getDrawImgRect(), isDrawZoomed = (canvasMode.mode === 'draw' && (drawView.zoom > 1.01 || drawView.panX !== 0 || drawView.panY !== 0));
-      if (isDrawZoomed) { ctx.save(); ctx.translate(dRect.x, dRect.y); ctx.scale(dRect.w / Math.max(1, imgRect.w), dRect.h / Math.max(1, imgRect.h)); ctx.translate(-imgRect.x, -imgRect.y); }
+      const dRect = getViewImgRect(), zoomed = isViewZoomed();
+      if (zoomed) { ctx.save(); ctx.translate(dRect.x, dRect.y); ctx.scale(dRect.w / Math.max(1, imgRect.w), dRect.h / Math.max(1, imgRect.h)); ctx.translate(-imgRect.x, -imgRect.y); }
       const skipOuterRound = frameBorder.style === 'shadowCard' || (frameBorder.style === 'round' && frameBorder.roundShape === 'circle');
       const rVal = (!compareOrig && !skipOuterRound) ? (Number(frameBorder.radius) || (frameBorder.style === 'round' ? 18 : 0)) : 0;
       const isRound = rVal > 0, rPx = isRound ? Math.min(imgRect.w, imgRect.h) * 0.5 * (Math.min(50, rVal) / 50) : 0;
@@ -962,8 +1002,7 @@ window.OverlayEditor = (function () {
       ctx.save();
       if (isRound) drawRoundRectPath(ctx, imgRect.x, imgRect.y, imgRect.w, imgRect.h, rPx);
       else { ctx.beginPath(); ctx.rect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); }
-      ctx.clip();
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       const srcDraw = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       const hasPost = !compareOrig && window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(filterCfg);
       const needOffscreen = hasPost || (!compareOrig && frameBorder.style === 'pattern' && frameBorder.patKind === 'stamp');
@@ -973,8 +1012,7 @@ window.OverlayEditor = (function () {
         const pw = Math.max(16, Math.round(imgRect.w * dpr)), ph = Math.max(16, Math.round(imgRect.h * dpr));
         if (!postScratch) postScratch = document.createElement('canvas');
         if (postScratch.width !== pw || postScratch.height !== ph) { postScratch.width = pw; postScratch.height = ph; }
-        const pctx = postScratch.getContext('2d');
-        pctx.clearRect(0, 0, pw, ph); pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = 'high';
+        const pctx = postScratch.getContext('2d'); pctx.clearRect(0, 0, pw, ph); pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = 'high';
         if (window.ProEffects && window.ProEffects.renderPhotoWithBorder) window.ProEffects.renderPhotoWithBorder(pctx, srcDraw, bdNoStamp, 0, 0, pw, ph, { isPng: false, blinkPhase });
         else pctx.drawImage(srcDraw, 0, 0, pw, ph);
         drawAllDrawLayersOnCtx(pctx, 0, 0, pw, ph);
@@ -1000,6 +1038,7 @@ window.OverlayEditor = (function () {
         else { ctx.moveTo(imgRect.x, imgRect.y + imgRect.h * 0.5); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + imgRect.h * 0.5); }
         ctx.stroke(); ctx.restore();
       }
+      if (!compareOrig) drawCutoutOverlay();
       ctx.restore();
 
       if (!compareOrig && canvasMode.mode === 'crop') drawCropOverlay();
@@ -1012,10 +1051,19 @@ window.OverlayEditor = (function () {
         const sel = items.find((x) => x.id === selectedId);
         if (sel && editingId !== sel.id) drawSelectionUI(sel);
       }
-      if (isDrawZoomed) ctx.restore();
+      if (zoomed) ctx.restore();
+
       if (!compareOrig && canvasMode.mode === 'draw' && window.DrawEngine && drawCursor.visible) {
-        const drNow = getDrawImgRect(), szN = window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12);
-        window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', variant: canvasMode.drawVariant, hand: canvasMode.drawHand || 'right', tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
+        const isCutFree = canvasMode.drawTool === 'cut' && cutState && cutState.shape === 'free' && cutState.phase === 'freeDraw';
+        if (canvasMode.drawTool !== 'cut' || isCutFree) {
+          const drNow = getViewImgRect(), szN = window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12);
+          window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', variant: canvasMode.drawVariant, hand: canvasMode.drawHand || 'right', tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
+        }
+      }
+      if (zoomed && !compareOrig) {
+        ctx.save(); drawRoundRectPath(ctx, 6, 6, 42, 18, 99); ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fill();
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '800 9.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(drawView.zoom.toFixed(1) + 'x', 27, 15.5); ctx.restore();
       }
     }
     ctx.restore();
@@ -1023,34 +1071,24 @@ window.OverlayEditor = (function () {
 
   function toItemLocal(pt, it) { const vx = pt.x - (imgRect.x + it.x * imgRect.w), vy = pt.y - (imgRect.y + it.y * imgRect.h), rad = (-(it.rot || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad); return { lx: vx * c - vy * s, ly: vx * s + vy * c }; }
   function hitTestHandles(pt, it) {
-    const p = getHandlePtsStage(it);
-    const check = (k) => p[k] && Math.hypot(pt.x - p[k].x, pt.y - p[k].y) <= HANDLE_HIT;
-    if (check('bend')) return 'bend';
-    if (check('editText')) return 'editText';
-    if (check('arrowStyle')) return 'arrowStyle';
-    if (check('arrowSize')) return 'arrowSize';
-    if (check('fillPhoto')) return 'fillPhoto';
-    if (check('flipDir')) return 'flipDir';
-    if (check('delete')) return 'delete';
-    if (check('resize')) return 'resize';
-    if (check('rotate')) return 'rotate';
+    const p = getHandlePtsStage(it), hitR = HANDLE_HIT / Math.max(1, drawView.zoom * 0.75);
+    const check = (k) => p[k] && Math.hypot(pt.x - p[k].x, pt.y - p[k].y) <= hitR;
+    if (check('bend')) return 'bend'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize';
+    if (check('fillPhoto')) return 'fillPhoto'; if (check('flipDir')) return 'flipDir'; if (check('delete')) return 'delete'; if (check('resize')) return 'resize'; if (check('rotate')) return 'rotate';
     return null;
   }
   function hitTestItem(pt) {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i], box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), { lx, ly } = toItemLocal(pt, it);
       if (Math.abs(lx) <= box.w * 0.5 + 10 && Math.abs(ly) <= box.h * 0.5 + 10) return it;
-      if (isBendableArrow(it)) {
-        const g = getArrowCurveGeom(it, box);
-        for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16) return it; }
-      }
+      if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16) return it; } }
     }
     return null;
   }
   function getItemScreenBox(id) {
     const it = items.find((x) => x.id === (id || selectedId)); if (!it || !ctx) return null;
-    const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
-    return { cx: imgRect.x + it.x * imgRect.w, cy: imgRect.y + it.y * imgRect.h, w: box.w, h: box.h, rot: it.rot || 0, imgRect: Object.assign({}, imgRect), stageW, stageH };
+    const vr = getViewImgRect(), box = measureItemBoxPx(ctx, it, vr.w, vr.h);
+    return { cx: vr.x + it.x * vr.w, cy: vr.y + it.y * vr.h, w: box.w, h: box.h, rot: it.rot || 0, imgRect: Object.assign({}, vr), stageW, stageH };
   }
   const getLocalPt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const toNormPt = (pt) => ({ x: Math.max(0, Math.min(1, (pt.x - imgRect.x) / Math.max(1, imgRect.w))), y: Math.max(0, Math.min(1, (pt.y - imgRect.y) / Math.max(1, imgRect.h))) });
@@ -1058,7 +1096,6 @@ window.OverlayEditor = (function () {
   const notifySelect = () => { const s = items.find((x) => x.id === selectedId) || null; if (onSelectCb) onSelectCb(s ? cloneItems([s])[0] : null); };
   function blockPinchCollision(e) { if (e.type === 'gesturestart' || e.type === 'gesturechange' || (e.touches && e.touches.length >= 2)) e.preventDefault(); }
   function syncAutoNumTpl(it) { if (it && it.isAutoNum) lastAutoNumTpl = cloneItems([it])[0]; }
-
   function flipSelectedAsym() {
     const it = items.find((x) => x.id === selectedId); if (!it || !isAsymShape(it)) return false;
     compareOrig = false; pushUndo();
@@ -1067,66 +1104,138 @@ window.OverlayEditor = (function () {
     notifySelect(); notifyChange(true); requestDraw(); return true;
   }
 
-  function onCanvasClick() {
-    if (!pendingPhotoItem) return;
-    const target = pendingPhotoItem; pendingPhotoItem = null;
-    if (onShapePhotoCb) onShapePhotoCb(target);
-  }
-  function onPointerDown(e) {
-    if (!ready || !baseCanvas || compareOrig) return;
-    const pt = getLocalPt(e); pendingPhotoItem = null;
-    if (canvasMode.mode !== 'filterBrush' && canvasMode.mode !== 'fxBrush' && canvasMode.mode !== 'crop') {
-      const selPre = items.find((x) => x.id === selectedId);
-      if (selPre && hitTestHandles(pt, selPre) === 'fillPhoto') { pendingPhotoItem = cloneItems([selPre])[0]; return; }
+  function onCanvasClick() { if (!pendingPhotoItem) return; const target = pendingPhotoItem; pendingPhotoItem = null; if (onShapePhotoCb) onShapePhotoCb(target); }
+
+  function beginUniversalPinch() {
+    stopViewAnim();
+    if (activeDrawStroke) {
+      const curLy = getActiveDrawLayerObj(false);
+      if (activeDrawStroke.pts.length <= 5 && curLy && Array.isArray(curLy.ops)) { curLy.ops.pop(); if (undoStack.length) undoStack.pop(); rebuildDrawLayer(); }
+      else commitLiveStrokeToLayer(activeDrawStroke);
+      activeDrawStroke = null;
     }
-    e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (drag && !drag.moved && drag.kind !== 'stagePan' && drag.kind !== 'drawMove' && drag.kind !== 'cutMove' && drag.kind !== 'cutVtx' && drag.kind !== 'cutResize' && drag.kind !== 'cutFree' && undoStack.length) undoStack.pop();
+    drag = null; drawCursor.drawing = false; drawCursor.moving = false;
+    const arr = Array.from(stagePointers.values());
+    const dist = Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+    stagePinch = {
+      startDist: dist, lastDist: dist, lastT: performance.now(), shrinkVel: 0,
+      startMidX: (arr[0].x + arr[1].x) * 0.5, startMidY: (arr[0].y + arr[1].y) * 0.5,
+      startZoom: drawView.zoom, startPanX: drawView.panX, startPanY: drawView.panY
+    };
+    requestDraw();
+  }
 
+  function handleCutPointerDown(e, pt, vpt) {
+    const cs = cutState;
+    if (!cs) { initCutSelection('rect', canvasMode.cutMode || 'keep'); return; }
+    const np = toNormPt(vpt), hitTol = 18 / Math.max(1, drawView.zoom);
 
-    if (canvasMode.mode === 'draw' && window.DrawEngine) {
-      drawPointers.set(e.pointerId, pt);
-      if (drawPointers.size === 2) {
-        const curLy = getActiveDrawLayerObj(false);
-        if (activeDrawStroke && activeDrawStroke.pts.length <= 5 && curLy && Array.isArray(curLy.ops)) {
-          curLy.ops.pop(); if (undoStack.length) undoStack.pop();
-          rebuildDrawLayer();
-        } else if (activeDrawStroke) {
-          commitLiveStrokeToLayer(activeDrawStroke);
-        }
-        activeDrawStroke = null; drag = null; drawCursor.drawing = false; drawCursor.moving = false;
-        const arr = Array.from(drawPointers.values());
-        drawPinch = {
-          startDist: Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y)),
-          startMidX: (arr[0].x + arr[1].x) * 0.5, startMidY: (arr[0].y + arr[1].y) * 0.5,
-          startZoom: drawView.zoom, startPanX: drawView.panX, startPanY: drawView.panY
-        };
-        requestDraw(); return;
+    if (cs.phase === 'floating') {
+      const tPts = getCutTransformedPts(cs), b = computePolyCenter(tPts);
+      const rx = imgRect.x + b.maxX * imgRect.w, ry = imgRect.y + b.maxY * imgRect.h;
+      if (Math.hypot(vpt.x - rx, vpt.y - ry) <= hitTol + 4) {
+        const scx = imgRect.x + (cs.cx + cs.dx) * imgRect.w, scy = imgRect.y + (cs.cy + cs.dy) * imgRect.h;
+        drag = { kind: 'cutResize', pointerId: e.pointerId, cx: scx, cy: scy, startDist: Math.max(12, Math.hypot(vpt.x - scx, vpt.y - scy)), startScale: cs.scale };
+        return;
       }
-      if (drawPointers.size > 2) return;
+      if (pointInPoly(np.x, np.y, tPts)) {
+        drag = { kind: 'cutMove', pointerId: e.pointerId, startNx: np.x, startNy: np.y, origDx: cs.dx, origDy: cs.dy };
+        return;
+      }
+      commitCutout();
+      return;
+    }
 
-      const hand = canvasMode.drawHand || 'right', tool = canvasMode.drawTool || 'pen', isTouchPtr = (e.pointerType !== 'mouse');
-      const variant = canvasMode.drawVariant != null ? Number(canvasMode.drawVariant) : window.DrawEngine.getDefaultVariant(tool);
-      const isDirect = (hand === 'direct');
+    if (cs.shape === 'free' && cs.phase === 'freeDraw') {
+      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType !== 'mouse'), isDirect = (hand === 'direct');
       const hitPad = !isDirect && drawCursor.visible && Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) <= 34;
-
       if (!isDirect && !hitPad) {
         const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
         const ox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, oy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
-        const tipX = pt.x + ox, tipY = pt.y + oy;
-        const pad = window.DrawEngine.tipToPad(tipX, tipY, hand);
+        const tipX = pt.x + ox, tipY = pt.y + oy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand);
         drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
         drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
         drag = { kind: 'drawMove', pointerId: e.pointerId, ox, oy, hand };
         requestDraw(); return;
       }
-
       const ox = hitPad ? (drawCursor.padX - pt.x) : 0, oy = hitPad ? (drawCursor.padY - pt.y) : 0;
-      const padX = pt.x + ox, padY = pt.y + oy;
-      const tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
-      drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY;
-      drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
+      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
+      drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
+      const fnp = screenToDrawNorm(tip);
+      cs.pts = [{ x: fnp.x, y: fnp.y }];
+      drag = { kind: 'cutFree', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, closed: false };
+      requestDraw(); return;
+    }
 
-      const np = screenToDrawNorm(tip);
-      const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
+    if (cs.phase === 'edit') {
+      if (cs.shape === 'rect' || cs.shape === 'poly') {
+        for (let i = 0; i < cs.pts.length; i++) {
+          const sx = imgRect.x + cs.pts[i].x * imgRect.w, sy = imgRect.y + cs.pts[i].y * imgRect.h;
+          if (Math.hypot(vpt.x - sx, vpt.y - sy) <= hitTol) {
+            drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i, isRect: cs.shape === 'rect' };
+            return;
+          }
+        }
+      }
+      if (cs.shape === 'poly' && cs.pts.length < 16) {
+        for (let i = 0; i < cs.pts.length; i++) {
+          const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
+          const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
+          if (Math.hypot(vpt.x - mx, vpt.y - my) <= hitTol * 0.85) {
+            cs.pts.splice(i + 1, 0, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
+            drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i + 1, isRect: false };
+            requestDraw(); return;
+          }
+        }
+      }
+      if (cs.pts.length >= 3 && pointInPoly(np.x, np.y, cs.pts)) {
+        enterCutFloating();
+        drag = { kind: 'cutMove', pointerId: e.pointerId, startNx: np.x, startNy: np.y, origDx: 0, origDy: 0 };
+        requestDraw(); return;
+      }
+      if (cs.shape === 'rect') {
+        cs.pts = [{ x: np.x, y: np.y }, { x: np.x, y: np.y }, { x: np.x, y: np.y }, { x: np.x, y: np.y }];
+        drag = { kind: 'cutRectNew', pointerId: e.pointerId, sx: np.x, sy: np.y };
+        requestDraw(); return;
+      }
+      if (cs.shape === 'free') { initCutSelection('free', cs.mode); return; }
+    }
+  }
+
+  function onPointerDown(e) {
+    if (!ready || !baseCanvas || compareOrig) return;
+    const pt = getLocalPt(e), vpt = screenToViewStage(pt);
+    pendingPhotoItem = null;
+    if (stagePointers.size === 0 && canvasMode.mode !== 'filterBrush' && canvasMode.mode !== 'fxBrush' && canvasMode.mode !== 'crop' && canvasMode.mode !== 'draw') {
+      const selPre = items.find((x) => x.id === selectedId);
+      if (selPre && hitTestHandles(vpt, selPre) === 'fillPhoto') { pendingPhotoItem = cloneItems([selPre])[0]; return; }
+    }
+    e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    stagePointers.set(e.pointerId, pt);
+    if (stagePointers.size === 2) { beginUniversalPinch(); return; }
+    if (stagePointers.size > 2) return;
+
+    if (canvasMode.mode === 'draw' && window.DrawEngine) {
+      const tool = canvasMode.drawTool || 'pen';
+      if (tool === 'cut') { handleCutPointerDown(e, pt, vpt); return; }
+      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType !== 'mouse');
+      const variant = canvasMode.drawVariant != null ? Number(canvasMode.drawVariant) : window.DrawEngine.getDefaultVariant(tool);
+      const isDirect = (hand === 'direct');
+      const hitPad = !isDirect && drawCursor.visible && Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) <= 34;
+      if (!isDirect && !hitPad) {
+        const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
+        const ox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, oy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
+        const tipX = pt.x + ox, tipY = pt.y + oy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand);
+        drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+        drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+        drag = { kind: 'drawMove', pointerId: e.pointerId, ox, oy, hand };
+        requestDraw(); return;
+      }
+      const ox = hitPad ? (drawCursor.padX - pt.x) : 0, oy = hitPad ? (drawCursor.padY - pt.y) : 0;
+      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
+      drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
+      const np = screenToDrawNorm(tip), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       if (tool === 'eyedropper') {
         const rad = window.DrawEngine.getVariantMeta('eyedropper', variant).radius || 0;
         drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, rad);
@@ -1139,16 +1248,10 @@ window.OverlayEditor = (function () {
       }
       pushUndo();
       const activeLy = getActiveDrawLayerObj(true);
-      if (activeLy.visible === false) { activeLy.visible = true; syncSideLayerTabs(); }
-      const stroke = {
-        type: 'stroke', tool, variant,
-        color: canvasMode.drawColor || '#ef4444',
-        size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12),
-        opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100,
-        pts: [{ x: np.x, y: np.y, v: 0 }]
-      };
-      activeLy.ops.push(stroke);
-      activeDrawStroke = stroke;
+      if (activeLy.visible === false) activeLy.visible = true;
+      syncSideLayerTabs();
+      const stroke = { type: 'stroke', tool, variant, color: canvasMode.drawColor || '#ef4444', size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12), opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, pts: [{ x: np.x, y: np.y, v: 0 }] };
+      activeLy.ops.push(stroke); activeDrawStroke = stroke;
       const dims = ensureDrawCanvases(srcBg, activeLy.id);
       if (dims && dims.lc) {
         clearLiveStrokeCanvas();
@@ -1160,7 +1263,7 @@ window.OverlayEditor = (function () {
     }
 
     if (canvasMode.mode === 'filterBrush' || canvasMode.mode === 'fxBrush') {
-      pushUndo(); const np = toNormPt(pt);
+      pushUndo(); const np = toNormPt(vpt);
       if (canvasMode.mode === 'filterBrush') { if (!Array.isArray(filterCfg.filterBrush)) filterCfg.filterBrush = []; const stroke = { erase: !!canvasMode.erase, r: canvasMode.r || 0.08, pts: [np] }; filterCfg.filterBrush.push(stroke); drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true }; }
       else { if (!filterCfg.fx) filterCfg.fx = window.ProEffects.defaultFx(); if (!Array.isArray(filterCfg.fx.brushStrokes)) filterCfg.fx.brushStrokes = []; const stroke = { mode: canvasMode.brushMode || 'mosaic', r: canvasMode.r || 0.07, amt: filterCfg.fx.brushAmt || 55, pts: [np] }; filterCfg.fx.brushStrokes.push(stroke); drag = { kind: 'brush', pointerId: e.pointerId, stroke, moved: true }; }
       rebuildFilteredCache(); requestDraw(); return;
@@ -1169,29 +1272,30 @@ window.OverlayEditor = (function () {
     if (canvasMode.mode === 'crop') {
       const geo = filterCfg.geo || (window.ProEffects ? window.ProEffects.defaultGeo() : { cropRect: { x: 0, y: 0, w: 1, h: 1 } });
       const cr = Object.assign({ x: 0, y: 0, w: 1, h: 1 }, geo.cropRect || {});
-      const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
+      const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h, tol = 20 / Math.max(1, drawView.zoom * 0.75);
       let handle = '';
-      if (Math.hypot(pt.x - cx, pt.y - cy) <= 20) handle = 'nw'; else if (Math.hypot(pt.x - (cx + cw), pt.y - cy) <= 20) handle = 'ne';
-      else if (Math.hypot(pt.x - cx, pt.y - (cy + ch)) <= 20) handle = 'sw'; else if (Math.hypot(pt.x - (cx + cw), pt.y - (cy + ch)) <= 20) handle = 'se';
-      else if (pt.x >= cx && pt.x <= cx + cw && pt.y >= cy && pt.y <= cy + ch) handle = 'move';
-      if (handle) { pushUndo(); drag = { kind: 'crop', handle, pointerId: e.pointerId, startX: pt.x, startY: pt.y, orig: Object.assign({}, cr), moved: false }; }
+      if (Math.hypot(vpt.x - cx, vpt.y - cy) <= tol) handle = 'nw'; else if (Math.hypot(vpt.x - (cx + cw), vpt.y - cy) <= tol) handle = 'ne';
+      else if (Math.hypot(vpt.x - cx, vpt.y - (cy + ch)) <= tol) handle = 'sw'; else if (Math.hypot(vpt.x - (cx + cw), vpt.y - (cy + ch)) <= tol) handle = 'se';
+      else if (vpt.x >= cx && vpt.x <= cx + cw && vpt.y >= cy && vpt.y <= cy + ch) handle = 'move';
+      if (handle) { pushUndo(); drag = { kind: 'crop', handle, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, orig: Object.assign({}, cr), moved: false }; }
+      else if (isViewZoomed()) { drag = { kind: 'stagePan', pointerId: e.pointerId, startX: pt.x, startY: pt.y, origPanX: drawView.panX, origPanY: drawView.panY }; }
       return;
     }
 
     const curSel = items.find((x) => x.id === selectedId);
     if (curSel) {
-      const h = hitTestHandles(pt, curSel);
+      const h = hitTestHandles(vpt, curSel);
       if (h === 'editText') { if (onInlineEditCb) onInlineEditCb(cloneItems([curSel])[0], getItemScreenBox(curSel.id)); return; }
       if (h === 'arrowStyle') { pushUndo(); curSel.arrowHeadStyle = (curSel.arrowHeadStyle === 'tri') ? 'swallow' : 'tri'; notifySelect(); notifyChange(true); requestDraw(); return; }
       if (h === 'arrowSize') { pushUndo(); const steps = [0.75, 1.0, 1.4, 1.8]; const cur = Number(curSel.arrowHeadScale) || 1.0; const idx = steps.findIndex((v) => Math.abs(v - cur) < 0.12); curSel.arrowHeadScale = steps[(idx + 1) % steps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
       if (h === 'fillPhoto') { if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
       if (h === 'flipDir') { flipSelectedAsym(); return; }
       if (h === 'delete') { deleteSelected(); return; }
-      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startDist: Math.max(12, Math.hypot(pt.x - cx, pt.y - cy)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
+      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startDist: Math.max(12, Math.hypot(vpt.x - cx, vpt.y - cy)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
-      if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(pt.y - cy, pt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
+      if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
     }
-    const hit = hitTestItem(pt);
+    const hit = hitTestItem(vpt);
     if (hit) {
       const now = Date.now();
       if (hit.kind === 'text' && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
@@ -1199,131 +1303,188 @@ window.OverlayEditor = (function () {
       const idx = items.indexOf(hit); if (idx >= 0 && idx < items.length - 1) { items.splice(idx, 1); items.push(hit); }
       if (shapePhotoPanId && shapePhotoPanId !== hit.id) shapePhotoPanId = null;
       pushUndo();
-      if (shapePhotoPanId === hit.id && hit.fillImgUrl) {
-        drag = { kind: 'panShapePhoto', id: hit.id, pointerId: e.pointerId, startX: pt.x, startY: pt.y, origOx: Number(hit.fillImgOffX) || 0, origOy: Number(hit.fillImgOffY) || 0, moved: false };
-      } else {
-        drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: pt.x, startY: pt.y, origX: hit.x, origY: hit.y, moved: false };
-      }
+      if (shapePhotoPanId === hit.id && hit.fillImgUrl) drag = { kind: 'panShapePhoto', id: hit.id, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, origOx: Number(hit.fillImgOffX) || 0, origOy: Number(hit.fillImgOffY) || 0, moved: false };
+      else drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, origX: hit.x, origY: hit.y, moved: false };
       notifySelect(); requestDraw();
-    } else { selectedId = null; shapePhotoPanId = null; drag = null; notifySelect(); requestDraw(); }
+    } else {
+      selectedId = null; shapePhotoPanId = null; notifySelect();
+      if (isViewZoomed()) drag = { kind: 'stagePan', pointerId: e.pointerId, startX: pt.x, startY: pt.y, origPanX: drawView.panX, origPanY: drawView.panY };
+      else drag = null;
+      requestDraw();
+    }
   }
 
   function onPointerMove(e) {
     const pt = getLocalPt(e);
-    if (canvasMode.mode === 'draw' && window.DrawEngine) {
-      if (drawPointers.has(e.pointerId)) drawPointers.set(e.pointerId, pt);
-      if (drawPinch && drawPointers.size >= 2) {
-        e.preventDefault();
-        const arr = Array.from(drawPointers.values());
-        const dist = Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
-        const midX = (arr[0].x + arr[1].x) * 0.5, midY = (arr[0].y + arr[1].y) * 0.5;
-        const nz = Math.max(1, Math.min(4.5, drawPinch.startZoom * (dist / drawPinch.startDist)));
-        const k = nz / Math.max(1, drawPinch.startZoom);
-        drawView.zoom = nz;
-        drawView.panX = drawPinch.startPanX * k + (midX - drawPinch.startMidX);
-        drawView.panY = drawPinch.startPanY * k + (midY - drawPinch.startMidY);
-        clampDrawPan(); requestDraw(); return;
-      }
-      if (drag && e.pointerId === drag.pointerId && drag.kind === 'drawMove') {
-        e.preventDefault();
-        const tipX = pt.x + drag.ox, tipY = pt.y + drag.oy;
-        const pad = window.DrawEngine.tipToPad(tipX, tipY, drag.hand);
-        drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
-        requestDraw(); return;
-      }
-      if (drag && e.pointerId === drag.pointerId && (drag.kind === 'drawStroke' || drag.kind === 'drawPick' || drag.kind === 'drawFill')) {
-        e.preventDefault();
-        const padX = pt.x + drag.ox, padY = pt.y + drag.oy;
-        const tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
-        drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
-        const np = screenToDrawNorm(tip);
-        if (drag.kind === 'drawPick') {
-          const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
-          drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, drag.sampleRad || 0);
-          requestDraw(); return;
-        }
-        if (drag.kind === 'drawFill') { requestDraw(); return; }
-        const activeLc = drawLayerCanvases.get(drag.layerId || (filterCfg && filterCfg.activeDrawLayer) || 'L1');
-        if (activeDrawStroke && activeLc && liveStrokeCanvas) {
-          const dPx = Math.hypot(tip.x - drag.lastX, tip.y - drag.lastY);
-          if (dPx >= 1.8) {
-            const now = performance.now(), dt = Math.max(4, now - drag.lastT);
-            const vel = Math.min(1.5, (dPx / dt) * 1.1);
-            activeDrawStroke.pts.push({ x: np.x, y: np.y, v: Math.round(vel * 100) / 100 });
-            const tCtx = (activeDrawStroke.tool === 'eraser') ? activeLc.getContext('2d') : liveStrokeCanvas.getContext('2d');
-            window.DrawEngine.renderStrokeSegment(tCtx, activeDrawStroke, activeDrawStroke.pts.length - 1, activeLc.width, activeLc.height, activeDrawStroke.tool === 'highlighter');
-            drag.lastX = tip.x; drag.lastY = tip.y; drag.lastT = now;
-            requestDraw();
-          }
-        }
-        return;
-      }
+    if (stagePointers.has(e.pointerId)) stagePointers.set(e.pointerId, pt);
+    if (stagePinch && stagePointers.size >= 2) {
+      e.preventDefault();
+      const arr = Array.from(stagePointers.values());
+      const dist = Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+      const midX = (arr[0].x + arr[1].x) * 0.5, midY = (arr[0].y + arr[1].y) * 0.5;
+      const now = performance.now(), dt = Math.max(8, now - stagePinch.lastT);
+      stagePinch.shrinkVel = (dist - stagePinch.lastDist) / dt;
+      stagePinch.lastDist = dist; stagePinch.lastT = now;
+      const nz = Math.max(0.75, Math.min(4.5, stagePinch.startZoom * (dist / stagePinch.startDist)));
+      const k = nz / Math.max(0.75, stagePinch.startZoom);
+      drawView.zoom = nz;
+      drawView.panX = stagePinch.startPanX * k + (midX - stagePinch.startMidX);
+      drawView.panY = stagePinch.startPanY * k + (midY - stagePinch.startMidY);
+      if (nz > 1.005) clampViewPan(); else { drawView.panX *= 0.4; drawView.panY *= 0.4; }
+      syncSideLayerTabs(); requestDraw(); return;
     }
-    if (!drag || e.pointerId !== drag.pointerId) return; e.preventDefault();
-    if (drag.kind === 'brush') { const np = toNormPt(pt), last = drag.stroke.pts[drag.stroke.pts.length - 1]; if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.015) { drag.stroke.pts.push(np); rebuildFilteredCache(); requestDraw(); } return; }
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    e.preventDefault();
+    const vpt = screenToViewStage(pt);
+
+    if (drag.kind === 'stagePan') {
+      drawView.panX = drag.origPanX + (pt.x - drag.startX);
+      drawView.panY = drag.origPanY + (pt.y - drag.startY);
+      clampViewPan(); syncSideLayerTabs(); requestDraw(); return;
+    }
+    if (drag.kind === 'drawMove') {
+      const tipX = pt.x + drag.ox, tipY = pt.y + drag.oy, pad = window.DrawEngine.tipToPad(tipX, tipY, drag.hand);
+      drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutFree' && cutState) {
+      const padX = pt.x + drag.ox, padY = pt.y + drag.oy, tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
+      drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
+      const np = screenToDrawNorm(tip), pts = cutState.pts, last = pts[pts.length - 1];
+      if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.008) {
+        pts.push({ x: np.x, y: np.y });
+        if (pts.length >= 10) {
+          const p0 = pts[0], vr = getViewImgRect();
+          const dStart = Math.hypot((np.x - p0.x) * vr.w, (np.y - p0.y) * vr.h);
+          if (dStart <= 18) { drag.closed = true; cutState.phase = 'edit'; drawCursor.drawing = false; drawCursor.visible = false; drag = null; if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState()); }
+        }
+      }
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutVtx' && cutState) {
+      const np = toNormPt(vpt);
+      if (drag.isRect && cutState.pts.length === 4) {
+        const opp = cutState.pts[(drag.idx + 2) % 4];
+        const x0 = Math.min(opp.x, np.x), x1 = Math.max(opp.x, np.x), y0 = Math.min(opp.y, np.y), y1 = Math.max(opp.y, np.y);
+        if (x1 - x0 >= 0.04 && y1 - y0 >= 0.04) cutState.pts = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+      } else if (cutState.pts[drag.idx]) { cutState.pts[drag.idx] = { x: np.x, y: np.y }; }
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutRectNew' && cutState) {
+      const np = toNormPt(vpt);
+      const x0 = Math.min(drag.sx, np.x), x1 = Math.max(drag.sx, np.x), y0 = Math.min(drag.sy, np.y), y1 = Math.max(drag.sy, np.y);
+      cutState.pts = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutMove' && cutState) {
+      const np = toNormPt(vpt);
+      cutState.dx = Math.max(-0.9, Math.min(0.9, drag.origDx + (np.x - drag.startNx)));
+      cutState.dy = Math.max(-0.9, Math.min(0.9, drag.origDy + (np.y - drag.startNy)));
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutResize' && cutState) {
+      const dist = Math.max(10, Math.hypot(vpt.x - drag.cx, vpt.y - drag.cy));
+      cutState.scale = Math.max(0.2, Math.min(3.5, drag.startScale * (dist / drag.startDist)));
+      requestDraw(); return;
+    }
+    if (drag.kind === 'drawStroke' || drag.kind === 'drawPick' || drag.kind === 'drawFill') {
+      const padX = pt.x + drag.ox, padY = pt.y + drag.oy, tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
+      drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
+      const np = screenToDrawNorm(tip);
+      if (drag.kind === 'drawPick') { const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas; drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, drag.sampleRad || 0); requestDraw(); return; }
+      if (drag.kind === 'drawFill') { requestDraw(); return; }
+      const activeLc = drawLayerCanvases.get(drag.layerId || (filterCfg && filterCfg.activeDrawLayer) || 'L1');
+      if (activeDrawStroke && activeLc && liveStrokeCanvas) {
+        const dPx = Math.hypot(tip.x - drag.lastX, tip.y - drag.lastY);
+        if (dPx >= 1.8) {
+          const now = performance.now(), dt = Math.max(4, now - drag.lastT), vel = Math.min(1.5, (dPx / dt) * 1.1);
+          activeDrawStroke.pts.push({ x: np.x, y: np.y, v: Math.round(vel * 100) / 100 });
+          const tCtx = (activeDrawStroke.tool === 'eraser') ? activeLc.getContext('2d') : liveStrokeCanvas.getContext('2d');
+          window.DrawEngine.renderStrokeSegment(tCtx, activeDrawStroke, activeDrawStroke.pts.length - 1, activeLc.width, activeLc.height, activeDrawStroke.tool === 'highlighter');
+          drag.lastX = tip.x; drag.lastY = tip.y; drag.lastT = now; requestDraw();
+        }
+      }
+      return;
+    }
+    if (drag.kind === 'brush') { const np = toNormPt(vpt), last = drag.stroke.pts[drag.stroke.pts.length - 1]; if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.015) { drag.stroke.pts.push(np); rebuildFilteredCache(); requestDraw(); } return; }
     if (drag.kind === 'crop') {
-      drag.moved = true; const dx = (pt.x - drag.startX) / Math.max(1, imgRect.w), dy = (pt.y - drag.startY) / Math.max(1, imgRect.h), o = drag.orig; let x = o.x, y = o.y, w = o.w, h = o.h;
+      drag.moved = true; const dx = (vpt.x - drag.startX) / Math.max(1, imgRect.w), dy = (vpt.y - drag.startY) / Math.max(1, imgRect.h), o = drag.orig; let x = o.x, y = o.y, w = o.w, h = o.h;
       if (drag.handle === 'move') { x = Math.max(0, Math.min(1 - w, o.x + dx)); y = Math.max(0, Math.min(1 - h, o.y + dy)); }
       else { let l = o.x, t = o.y, r = o.x + o.w, b = o.y + o.h; if (drag.handle.includes('w')) l = Math.max(0, Math.min(r - 0.12, o.x + dx)); if (drag.handle.includes('e')) r = Math.min(1, Math.max(l + 0.12, o.x + o.w + dx)); if (drag.handle.includes('n')) t = Math.max(0, Math.min(b - 0.12, o.y + dy)); if (drag.handle.includes('s')) b = Math.min(1, Math.max(t + 0.12, o.y + o.h + dy)); x = l; y = t; w = r - l; h = b - t; }
       if (!filterCfg.geo) filterCfg.geo = window.ProEffects.defaultGeo(); filterCfg.geo.cropRect = { x, y, w, h }; requestDraw(); return;
     }
     const it = items.find((x) => x.id === drag.id); if (!it) return;
     if (drag.kind === 'move') {
-      if (Math.abs(pt.x - drag.startX) > 2 || Math.abs(pt.y - drag.startY) > 2) drag.moved = true;
-      let nx = Math.max(0.03, Math.min(0.97, drag.origX + (pt.x - drag.startX) / Math.max(1, imgRect.w))), ny = Math.max(0.03, Math.min(0.97, drag.origY + (pt.y - drag.startY) / Math.max(1, imgRect.h)));
+      if (Math.abs(vpt.x - drag.startX) > 2 || Math.abs(vpt.y - drag.startY) > 2) drag.moved = true;
+      let nx = Math.max(0.03, Math.min(0.97, drag.origX + (vpt.x - drag.startX) / Math.max(1, imgRect.w))), ny = Math.max(0.03, Math.min(0.97, drag.origY + (vpt.y - drag.startY) / Math.max(1, imgRect.h)));
       const sl = []; if (Math.abs(nx - 0.5) <= SNAP_PX / Math.max(1, imgRect.w)) { nx = 0.5; sl.push('v'); } if (Math.abs(ny - 0.5) <= SNAP_PX / Math.max(1, imgRect.h)) { ny = 0.5; sl.push('h'); }
       snapLines = sl; const key = sl.join('|'); if (key && key !== lastSnapKey && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} } lastSnapKey = key;
       it.x = nx; it.y = ny; requestDraw();
     } else if (drag.kind === 'resize') {
-      drag.moved = true; const mult = Math.max(10, Math.hypot(pt.x - drag.cx, pt.y - drag.cy)) / drag.startDist;
+      drag.moved = true; const mult = Math.max(10, Math.hypot(vpt.x - drag.cx, vpt.y - drag.cy)) / drag.startDist;
       if (it.kind === 'text') { const clamped = Math.max(0.025, Math.min(0.25, drag.startFontRatio * mult)), ratio = clamped / Math.max(0.01, drag.startFontRatio); it.fontRatio = clamped; if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.025, Math.min(0.25, (r.sizeRatio || drag.startFontRatio) * ratio)) })); }
       else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, drag.startSize * mult)); }
-      else if (it.kind === 'stickerImg') { const loc = toItemLocal(pt, it); it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = Math.max(0.06, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
-      else { const loc = toItemLocal(pt, it); it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow') ? Math.max(0.06, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
+      else if (it.kind === 'stickerImg') { const loc = toItemLocal(vpt, it); it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = Math.max(0.06, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
+      else { const loc = toItemLocal(vpt, it); it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow') ? Math.max(0.06, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
       notifySelect(); requestDraw();
     } else if (drag.kind === 'rotate') {
-      drag.moved = true; let deg = drag.startRot + ((Math.atan2(pt.y - drag.cy, pt.x - drag.cx) - drag.startAng) * 180) / Math.PI;
+      drag.moved = true; let deg = drag.startRot + ((Math.atan2(vpt.y - drag.cy, vpt.x - drag.cx) - drag.startAng) * 180) / Math.PI;
       deg = ((deg + 180) % 360 + 360) % 360 - 180;
       const snaps = [-180, -90, 0, 90, 180]; for (let i = 0; i < snaps.length; i++) if (Math.abs(deg - snaps[i]) <= 3.5) { deg = snaps[i] === -180 ? 180 : snaps[i]; break; }
       it.rot = Math.round(deg * 10) / 10; requestDraw();
     } else if (drag.kind === 'panShapePhoto') {
-      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
-      const rad = (-(it.rot || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
-      const rawDx = pt.x - drag.startX, rawDy = pt.y - drag.startY;
-      const locDx = rawDx * cos - rawDy * sin, locDy = rawDx * sin + rawDy * cos;
-      it.fillImgOffX = Math.max(-1.4, Math.min(1.4, drag.origOx + locDx / Math.max(24, box.w)));
-      it.fillImgOffY = Math.max(-1.4, Math.min(1.4, drag.origOy + locDy / Math.max(24, box.h)));
+      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), rad = (-(it.rot || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+      const rawDx = vpt.x - drag.startX, rawDy = vpt.y - drag.startY;
+      it.fillImgOffX = Math.max(-1.4, Math.min(1.4, drag.origOx + (rawDx * cos - rawDy * sin) / Math.max(24, box.w)));
+      it.fillImgOffY = Math.max(-1.4, Math.min(1.4, drag.origOy + (rawDx * sin + rawDy * cos) / Math.max(24, box.h)));
       requestDraw();
     } else if (drag.kind === 'bend') {
-      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(pt, it), hw = box.w * 0.5;
+      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(vpt, it), hw = box.w * 0.5;
       const clX = Math.max(-hw * 0.84, Math.min(hw * 0.84, loc.lx)); let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
       if (Math.abs(clY) <= 5) clY = 0; it.bendX = Math.round((clX / Math.max(1, box.w)) * 1000) / 1000; it.bendY = Math.round((clY / Math.max(1, box.w)) * 1000) / 1000; requestDraw();
     }
   }
 
   function onPointerUp(e) {
-    if (drawPointers.has(e.pointerId)) {
-      drawPointers.delete(e.pointerId);
-      if (drawPointers.size < 2) drawPinch = null;
-    }
-    if (drag && e.pointerId === drag.pointerId && drag.kind === 'drawMove') {
-      drag = null; drawCursor.moving = false; requestDraw(); return;
-    }
-    if (drag && e.pointerId === drag.pointerId && (drag.kind === 'drawStroke' || drag.kind === 'drawPick' || drag.kind === 'drawFill')) {
-      const prevDrag = drag, kind = prevDrag.kind; drag = null; drawCursor.drawing = false; drawCursor.moving = false;
-      if (kind === 'drawFill') prevDrag.variant = prevDrag.variant;
-      if (kind === 'drawPick') {
-        const picked = drawCursor.pickColor; drawCursor.pickColor = '';
-        if (picked && onDrawColorPickCb) onDrawColorPickCb(picked);
-        requestDraw(); return;
+    if (stagePointers.has(e.pointerId)) {
+      stagePointers.delete(e.pointerId);
+      if (stagePinch && stagePointers.size < 2) {
+        const quickShrink = (stagePinch.shrinkVel < -0.48 && stagePinch.lastDist < stagePinch.startDist * 0.88) || drawView.zoom <= 1.04;
+        stagePinch = null;
+        if (quickShrink) animateResetView();
+        else { clampViewPan(); syncSideLayerTabs(); requestDraw(); if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState()); }
+        return;
       }
+    }
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const prevDrag = drag, kind = prevDrag.kind; drag = null;
+    if (kind === 'stagePan') { clampViewPan(); syncSideLayerTabs(); requestDraw(); return; }
+    if (kind === 'drawMove') { drawCursor.moving = false; requestDraw(); return; }
+    if (kind === 'cutFree') {
+      drawCursor.drawing = false; drawCursor.moving = false;
+      if (cutState && cutState.pts.length >= 4) {
+        cutState.phase = 'edit'; drawCursor.visible = false;
+        if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+      } else if (cutState) { cutState.pts = []; }
+      requestDraw(); return;
+    }
+    if (kind === 'cutRectNew') {
+      if (cutState && cutState.pts.length === 4) {
+        const b = computePolyCenter(cutState.pts);
+        if ((b.maxX - b.minX) < 0.04 || (b.maxY - b.minY) < 0.04) initCutSelection('rect', cutState.mode);
+      }
+      requestDraw(); return;
+    }
+    if (kind === 'cutVtx' || kind === 'cutMove' || kind === 'cutResize') { requestDraw(); return; }
+    if (kind === 'drawStroke' || kind === 'drawPick' || kind === 'drawFill') {
+      drawCursor.drawing = false; drawCursor.moving = false;
+      if (kind === 'drawPick') { const picked = drawCursor.pickColor; drawCursor.pickColor = ''; if (picked && onDrawColorPickCb) onDrawColorPickCb(picked); requestDraw(); return; }
       if (kind === 'drawFill') {
-        const fillVariant = prevDrag && prevDrag.variant != null ? prevDrag.variant : (canvasMode.drawVariant != null ? canvasMode.drawVariant : 1);
-        const np = screenToDrawNorm({ x: drawCursor.tipX, y: drawCursor.tipY });
-        const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
+        const fillVariant = prevDrag.variant != null ? prevDrag.variant : (canvasMode.drawVariant != null ? canvasMode.drawVariant : 1);
+        const np = screenToDrawNorm({ x: drawCursor.tipX, y: drawCursor.tipY }), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
         pushUndo();
         const activeLy = getActiveDrawLayerObj(true);
-        if (activeLy.visible === false) { activeLy.visible = true; syncSideLayerTabs(); }
+        if (activeLy.visible === false) activeLy.visible = true;
         const tol = window.DrawEngine.getVariantMeta('fill', fillVariant).tol || 34;
         const fillOp = { type: 'fill', variant: fillVariant, x: np.x, y: np.y, color: canvasMode.drawColor || '#ef4444', opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, tol };
         activeLy.ops.push(fillOp);
@@ -1333,19 +1494,28 @@ window.OverlayEditor = (function () {
         if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
         return;
       }
-      if (activeDrawStroke) {
-        commitLiveStrokeToLayer(activeDrawStroke);
-        activeDrawStroke = null;
-      }
+      if (activeDrawStroke) { commitLiveStrokeToLayer(activeDrawStroke); activeDrawStroke = null; }
       syncSideLayerTabs(); requestDraw(); notifyChange(true);
       if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
       return;
     }
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const didMove = drag.moved, dragId = drag.id; drag = null; snapLines = []; lastSnapKey = '';
+    const didMove = prevDrag.moved, dragId = prevDrag.id; snapLines = []; lastSnapKey = '';
     if (!didMove && undoStack.length) undoStack.pop();
     if (didMove && dragId) { const movedIt = items.find((x) => x.id === dragId); if (movedIt) syncAutoNumTpl(movedIt); }
     requestDraw(); if (didMove) notifyChange(true);
+  }
+
+  function onStageWheel(e) {
+    if (!ready || !baseCanvas || compareOrig) return;
+    e.preventDefault(); stopViewAnim();
+    const pt = getLocalPt(e), factor = e.deltaY < 0 ? 1.14 : 0.86;
+    const nz = Math.max(0.85, Math.min(4.5, drawView.zoom * factor));
+    if (nz <= 1.03 && e.deltaY > 0) { animateResetView(); return; }
+    const k = nz / Math.max(1, drawView.zoom), cx = imgRect.x + imgRect.w * 0.5, cy = imgRect.y + imgRect.h * 0.5;
+    drawView.panX = (drawView.panX + cx - pt.x) * k + pt.x - cx;
+    drawView.panY = (drawView.panY + cy - pt.y) * k + pt.y - cy;
+    drawView.zoom = Math.max(1, nz); clampViewPan(); syncSideLayerTabs(); requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
   }
 
   function init(stageNode, opts) {
@@ -1358,15 +1528,17 @@ window.OverlayEditor = (function () {
     stageEl.appendChild(sideLayerBar);
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false }); canvas.addEventListener('pointermove', onPointerMove, { passive: false });
     canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp); canvas.addEventListener('click', onCanvasClick);
+    canvas.addEventListener('wheel', onStageWheel, { passive: false });
     canvas.addEventListener('touchstart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturestart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturechange', blockPinchCollision, { passive: false });
     if (typeof ResizeObserver !== 'undefined') { resizeObs = new ResizeObserver(() => resizeStage()); resizeObs.observe(stageEl); }
     ready = true; resizeStage(); syncBlinkTimer();
   }
 
   function setBaseCanvas(srcCanvas) {
+    stopViewAnim(); drawView = { zoom: 1, panX: 0, panY: 0 };
     if (baseCanvas) { baseCanvas.width = 0; baseCanvas.height = 0; baseCanvas = null; }
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
-    if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); requestDraw(); return; }
+    if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); syncSideLayerTabs(); requestDraw(); return; }
     const sc = Math.min(1, 640 / Math.max(srcCanvas.width, srcCanvas.height));
     baseW = Math.max(32, Math.round(srcCanvas.width * sc)); baseH = Math.max(32, Math.round(srcCanvas.height * sc));
     baseCanvas = document.createElement('canvas'); baseCanvas.width = baseW; baseCanvas.height = baseH;
@@ -1375,6 +1547,7 @@ window.OverlayEditor = (function () {
   }
 
   function loadState(list, border, filter) {
+    stopViewAnim(); drawView = { zoom: 1, panX: 0, panY: 0 }; disposeCutSnap(); cutState = null;
     items = cloneItems(list); frameBorder = cloneBorder(border); filterCfg = cloneFilter(filter);
     compareOrig = false; selectedId = null; editingId = null; undoStack = []; redoStack = [];
     items.forEach((it) => {
@@ -1386,7 +1559,29 @@ window.OverlayEditor = (function () {
     rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); requestDraw();
   }
 
-  function setCanvasMode(m) { const prev = canvasMode.mode; canvasMode = Object.assign({ mode: 'normal' }, m || {}); if (prev === 'crop' || canvasMode.mode === 'crop') rebuildFilteredCache(); if (canvasMode.mode === 'draw') { getDrawLayers(true); if (prev !== 'draw') { drawView = { zoom: 1, panX: 0, panY: 0 }; initDrawCursorPos(); rebuildDrawLayer(); } else if (drawCursor.visible && window.DrawEngine) { const pad = window.DrawEngine.tipToPad(drawCursor.tipX, drawCursor.tipY, canvasMode.drawHand || 'right'); drawCursor.padX = pad.x; drawCursor.padY = pad.y; } } else if (prev === 'draw') { drawView = { zoom: 1, panX: 0, panY: 0 }; drawCursor.visible = false; drawPointers.clear(); drawPinch = null; activeDrawStroke = null; drawCursor.moving = false; clearLiveStrokeCanvas(); } syncSideLayerTabs(); requestDraw(); }
+  function setCanvasMode(m) {
+    const prev = canvasMode.mode, prevTool = canvasMode.drawTool, prevVar = canvasMode.drawVariant;
+    canvasMode = Object.assign({ mode: 'normal' }, m || {});
+    if (prev === 'crop' || canvasMode.mode === 'crop') rebuildFilteredCache();
+    if (canvasMode.mode === 'draw') {
+      if (prev !== 'draw') rebuildDrawLayer();
+      if (canvasMode.drawTool === 'cut') {
+        const vMeta = window.DrawEngine ? window.DrawEngine.getVariantMeta('cut', canvasMode.drawVariant) : { shape: 'rect' };
+        const needInit = !cutState || prevTool !== 'cut' || prevVar !== canvasMode.drawVariant;
+        if (needInit) initCutSelection(vMeta.shape || 'rect', canvasMode.cutMode || 'keep');
+        else { cutState.mode = canvasMode.cutMode || cutState.mode; if (cutState.shape === 'free' && cutState.phase === 'freeDraw' && drawCursor.visible && window.DrawEngine) { const pad = window.DrawEngine.tipToPad(drawCursor.tipX, drawCursor.tipY, canvasMode.drawHand || 'right'); drawCursor.padX = pad.x; drawCursor.padY = pad.y; } }
+      } else {
+        if (cutState) { disposeCutSnap(); cutState = null; }
+        if (prev !== 'draw' || prevTool === 'cut' || !drawCursor.visible) initDrawCursorPos();
+        else if (drawCursor.visible && window.DrawEngine) { const pad = window.DrawEngine.tipToPad(drawCursor.tipX, drawCursor.tipY, canvasMode.drawHand || 'right'); drawCursor.padX = pad.x; drawCursor.padY = pad.y; }
+      }
+    } else if (prev === 'draw') {
+      if (cutState) { disposeCutSnap(); cutState = null; }
+      drawCursor.visible = false; activeDrawStroke = null; drawCursor.moving = false; clearLiveStrokeCanvas();
+    }
+    syncSideLayerTabs(); requestDraw();
+  }
+
   function setDoubleExpUrl(url) { if (!url) { doubleExpImg = null; return; } const im = new Image(); im.onload = () => { doubleExpImg = im; rebuildFilteredCache(); requestDraw(); notifyChange(true); }; im.src = url; }
   function loadStickerImage(url) { if (!url) return; const im = new Image(); im.onload = () => { stickerImgCache.set(url, im); requestDraw(); notifyChange(true); }; im.src = url; }
 
@@ -1394,173 +1589,63 @@ window.OverlayEditor = (function () {
     if (!baseCanvas) return null; compareOrig = false; pushUndo();
     const isLine = (shapeType === 'line' || shapeType === 'arrow' || shapeType === 'dblArrow' || shapeType === 'tape' || shapeType === 'tapeDot' || shapeType === 'laceStrip');
     const isSq = (shapeType === 'button4' || shapeType === 'button2' || shapeType === 'pin' || shapeType === 'clip');
-    const item = {
-      id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5,
-      w: isLine ? 0.44 : (isSq ? 0.18 : 0.34), h: isLine ? 0.12 : (isSq ? 0.18 : 0.26), rot: 0,
-      tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0,
-      fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: 'swallow', arrowHeadScale: 1.0,
-      color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100,
-      innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3
-    };
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5, w: isLine ? 0.44 : (isSq ? 0.18 : 0.34), h: isLine ? 0.12 : (isSq ? 0.18 : 0.26), rot: 0, tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0, fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: 'swallow', arrowHeadScale: 1.0, color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100, innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3 };
     items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
   }
-
-  function setShapePhoto(id, url) {
-    const it = items.find((x) => x.id === (id || selectedId)); if (!it || !url) return false;
-    compareOrig = false; pushUndo();
-    it.fillImgUrl = url; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0;
-    loadStickerImage(url);
-    notifySelect(); notifyChange(true); requestDraw(); return true;
-  }
-  function clearShapePhoto(id) {
-    const it = items.find((x) => x.id === (id || selectedId)); if (!it || !it.fillImgUrl) return false;
-    compareOrig = false; pushUndo();
-    it.fillImgUrl = ''; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0; it.fillImgNoStroke = false;
-    if (shapePhotoPanId === it.id) shapePhotoPanId = null;
-    notifySelect(); notifyChange(true); requestDraw(); return true;
-  }
-  function setShapePhotoPan(on) {
-    const it = items.find((x) => x.id === selectedId);
-    shapePhotoPanId = (on && it && it.fillImgUrl) ? it.id : null;
-    requestDraw(); return !!shapePhotoPanId;
-  }
-  function getActiveBlobUrls() {
-    const s = new Set();
-    items.forEach((it) => { if (it.imgUrl) s.add(it.imgUrl); if (it.fillImgUrl) s.add(it.fillImgUrl); });
-    if (filterCfg && filterCfg.fx && filterCfg.fx.doubleExpUrl) s.add(filterCfg.fx.doubleExpUrl);
-    return s;
-  }
-
-  function addEmoji(emoji, style) {
-    if (!baseCanvas || !emoji) return null; compareOrig = false; pushUndo();
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'emoji', emoji: String(emoji), x: 0.5, y: 0.5, sizeRatio: 0.22, rot: 0, opacity: Number(style && style.opacity) || 100 };
-    items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
-  }
-
-  function addPhotoSticker(url, clipShape, style) {
-    if (!baseCanvas || !url) return null; compareOrig = false; pushUndo();
-    const allowed = ['circle', 'roundRect', 'rect', 'heart', 'star'];
-    const cs = allowed.includes(clipShape) ? clipShape : 'circle';
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'stickerImg', imgUrl: url, clipShape: cs, x: 0.5, y: 0.5, w: 0.34, h: 0.34, rot: 0, color: (style && style.color) || '#ffffff', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100 };
-    items.push(item); selectedId = item.id; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return item;
-  }
-
-  function preloadRunFonts(runs) {
-    if (!Array.isArray(runs)) return;
-    runs.forEach((r) => { if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(r.fontFamily).then(() => { requestDraw(); notifyChange(true); }).catch(() => {}); });
-  }
-
+  function setShapePhoto(id, url) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || !url) return false; compareOrig = false; pushUndo(); it.fillImgUrl = url; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return true; }
+  function clearShapePhoto(id) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || !it.fillImgUrl) return false; compareOrig = false; pushUndo(); it.fillImgUrl = ''; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0; it.fillImgNoStroke = false; if (shapePhotoPanId === it.id) shapePhotoPanId = null; notifySelect(); notifyChange(true); requestDraw(); return true; }
+  function setShapePhotoPan(on) { const it = items.find((x) => x.id === selectedId); shapePhotoPanId = (on && it && it.fillImgUrl) ? it.id : null; requestDraw(); return !!shapePhotoPanId; }
+  function getActiveBlobUrls() { const s = new Set(); items.forEach((it) => { if (it.imgUrl) s.add(it.imgUrl); if (it.fillImgUrl) s.add(it.fillImgUrl); }); if (filterCfg && filterCfg.fx && filterCfg.fx.doubleExpUrl) s.add(filterCfg.fx.doubleExpUrl); return s; }
+  function addEmoji(emoji, style) { if (!baseCanvas || !emoji) return null; compareOrig = false; pushUndo(); const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'emoji', emoji: String(emoji), x: 0.5, y: 0.5, sizeRatio: 0.22, rot: 0, opacity: Number(style && style.opacity) || 100 }; items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item; }
+  function addPhotoSticker(url, clipShape, style) { if (!baseCanvas || !url) return null; compareOrig = false; pushUndo(); const allowed = ['circle', 'roundRect', 'rect', 'heart', 'star'], cs = allowed.includes(clipShape) ? clipShape : 'circle'; const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'stickerImg', imgUrl: url, clipShape: cs, x: 0.5, y: 0.5, w: 0.34, h: 0.34, rot: 0, color: (style && style.color) || '#ffffff', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100 }; items.push(item); selectedId = item.id; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return item; }
+  function preloadRunFonts(runs) { if (!Array.isArray(runs)) return; runs.forEach((r) => { if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(r.fontFamily).then(() => { requestDraw(); notifyChange(true); }).catch(() => {}); }); }
   function addText(textOrRuns, style) {
     if (!baseCanvas) return null; compareOrig = false;
-    const fam = (style && style.fontFamily) || "'Noto Sans KR', sans-serif";
-    const baseRatio = Math.max(0.025, Math.min(0.25, (Number(style && style.fontSize) || 20) / 200));
+    const fam = (style && style.fontFamily) || "'Noto Sans KR', sans-serif", baseRatio = Math.max(0.025, Math.min(0.25, (Number(style && style.fontSize) || 20) / 200));
     const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : false, sizeRatio: baseRatio }];
     const plain = runs.map((r) => r.text).join(''); if (!plain.trim()) return null;
     pushUndo();
-    const item = {
-      id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs,
-      x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5,
-      fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false,
-      bgStyle: (style && style.bgStyle) || 'stroke', bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85,
-      lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3,
-      align: (style && style.align) || 'center',
-      shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff',
-      rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100,
-      isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp)
-    };
-    if (ctx && imgRect.w > 40 && imgRect.h > 40) {
-      const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h);
-      const maxW = imgRect.w * 0.86, maxH = imgRect.h * 0.80;
-      if (box.w > maxW || box.h > maxH) {
-        const k = Math.max(0.18, Math.min(maxW / Math.max(1, box.w), maxH / Math.max(1, box.h)));
-        item.fontRatio = Math.max(0.014, item.fontRatio * k);
-        item.runs.forEach((r) => { r.sizeRatio = Math.max(0.014, (r.sizeRatio || item.fontRatio) * k); });
-      }
-    }
-    items.push(item); selectedId = item.id;
-    if (item.isAutoNum) syncAutoNumTpl(item);
-    preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false, bgStyle: (style && style.bgStyle) || 'stroke', bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85, lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3, align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100, isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp) };
+    if (ctx && imgRect.w > 40 && imgRect.h > 40) { const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h), maxW = imgRect.w * 0.86, maxH = imgRect.h * 0.80; if (box.w > maxW || box.h > maxH) { const k = Math.max(0.18, Math.min(maxW / Math.max(1, box.w), maxH / Math.max(1, box.h))); item.fontRatio = Math.max(0.014, item.fontRatio * k); item.runs.forEach((r) => { r.sizeRatio = Math.max(0.014, (r.sizeRatio || item.fontRatio) * k); }); } }
+    items.push(item); selectedId = item.id; if (item.isAutoNum) syncAutoNumTpl(item); preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
   }
-
-  function getAutoNumItem() {
-    const it = items.find((x) => x.kind === 'text' && x.isAutoNum);
-    return it ? cloneItems([it])[0] : (lastAutoNumTpl ? cloneItems([lastAutoNumTpl])[0] : null);
-  }
+  function getAutoNumItem() { const it = items.find((x) => x.kind === 'text' && x.isAutoNum); return it ? cloneItems([it])[0] : (lastAutoNumTpl ? cloneItems([lastAutoNumTpl])[0] : null); }
   function upsertAutoNum(text, style) {
     const existing = items.find((x) => x.kind === 'text' && x.isAutoNum);
-    if (existing) {
-      compareOrig = false; pushUndo();
-      existing.text = String(text);
-      existing.runs = [{ text: String(text), fontFamily: existing.fontFamily || "'Noto Sans KR', sans-serif", color: existing.color || '#ffffff', bold: !!existing.bold, sizeRatio: existing.fontRatio || 0.12 }];
-      selectedId = existing.id; syncAutoNumTpl(existing); notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0];
-    }
-    if (lastAutoNumTpl) {
-      const t = lastAutoNumTpl;
-      return addText(String(text), {
-        x: t.x, y: t.y, rot: t.rot || 0, fontSize: Math.max(5, Math.min(50, Math.round((t.fontRatio || 0.12) * 200))),
-        fontFamily: t.fontFamily, color: t.color, bold: !!t.bold, bgStyle: t.bgStyle, bgColor: t.bgColor || '', bgOpacity: t.bgOpacity != null ? t.bgOpacity : 85,
-        shadow: !!t.shadow, opacity: t.opacity != null ? t.opacity : 100, lineHeight: t.lineHeight || 1.3, isAutoNum: true
-      });
-    }
+    if (existing) { compareOrig = false; pushUndo(); existing.text = String(text); existing.runs = [{ text: String(text), fontFamily: existing.fontFamily || "'Noto Sans KR', sans-serif", color: existing.color || '#ffffff', bold: !!existing.bold, sizeRatio: existing.fontRatio || 0.12 }]; selectedId = existing.id; syncAutoNumTpl(existing); notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0]; }
+    if (lastAutoNumTpl) { const t = lastAutoNumTpl; return addText(String(text), { x: t.x, y: t.y, rot: t.rot || 0, fontSize: Math.max(5, Math.min(50, Math.round((t.fontRatio || 0.12) * 200))), fontFamily: t.fontFamily, color: t.color, bold: !!t.bold, bgStyle: t.bgStyle, bgColor: t.bgColor || '', bgOpacity: t.bgOpacity != null ? t.bgOpacity : 85, shadow: !!t.shadow, opacity: t.opacity != null ? t.opacity : 100, lineHeight: t.lineHeight || 1.3, isAutoNum: true }); }
     return addText(String(text), Object.assign({ x: 0.14, y: 0.12, fontSize: 24, bgStyle: 'pill', bold: false, isAutoNum: true }, style || {}));
   }
-
   function hasDateStamp() { return items.some((x) => x.kind === 'text' && x.isDateStamp); }
   function upsertDateStamp(pos, color) {
-    const map = { br: { x: 0.80, y: 0.90, align: 'right' }, bl: { x: 0.20, y: 0.90, align: 'left' }, tr: { x: 0.80, y: 0.10, align: 'right' }, tl: { x: 0.20, y: 0.10, align: 'left' } };
-    const p = map[pos] || map.br, col = color || '#ff7b24';
+    const map = { br: { x: 0.80, y: 0.90, align: 'right' }, bl: { x: 0.20, y: 0.90, align: 'left' }, tr: { x: 0.80, y: 0.10, align: 'right' }, tl: { x: 0.20, y: 0.10, align: 'left' } }, p = map[pos] || map.br, col = color || '#ff7b24';
     const existing = items.find((x) => x.kind === 'text' && x.isDateStamp);
-    if (existing) {
-      compareOrig = false; pushUndo();
-      existing.x = p.x; existing.y = p.y; existing.align = p.align;
-      selectedId = existing.id; notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0];
-    }
+    if (existing) { compareOrig = false; pushUndo(); existing.x = p.x; existing.y = p.y; existing.align = p.align; selectedId = existing.id; notifySelect(); notifyChange(true); requestDraw(); return cloneItems([existing])[0]; }
     const txt = (window.ProEffects && window.ProEffects.formatTodayStamp) ? window.ProEffects.formatTodayStamp() : "'26 12 14";
     return addText(txt, { x: p.x, y: p.y, align: p.align, fontFamily: "'JetBrains Mono', monospace", fontSize: 16, bold: true, bgStyle: 'none', shadow: true, color: col, opacity: 100, isDateStamp: true });
   }
-  function removeDateStamp() {
-    const before = items.length;
-    items = items.filter((x) => !x.isDateStamp);
-    if (items.length !== before) { if (!items.some((x) => x.id === selectedId)) selectedId = null; notifySelect(); notifyChange(true); requestDraw(); }
-  }
-  function updateDateStampColor(col) {
-    const existing = items.find((x) => x.kind === 'text' && x.isDateStamp);
-    if (!existing) return;
-    updateItem(existing.id, { color: col }, true);
-  }
-
+  function removeDateStamp() { const before = items.length; items = items.filter((x) => !x.isDateStamp); if (items.length !== before) { if (!items.some((x) => x.id === selectedId)) selectedId = null; notifySelect(); notifyChange(true); requestDraw(); } }
+  function updateDateStampColor(col) { const existing = items.find((x) => x.kind === 'text' && x.isDateStamp); if (existing) updateItem(existing.id, { color: col }, true); }
   function updateItem(id, patch, recordUndo) {
     const it = items.find((x) => x.id === (id || selectedId)); if (!it || !patch) return false;
     compareOrig = false; if (recordUndo) pushUndo();
-    if (patch.fontSize != null && it.kind === 'text') {
-      const nextR = Math.max(0.025, Math.min(0.25, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.01, it.fontRatio || 0.10);
-      it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * mult)); });
-    }
+    if (patch.fontSize != null && it.kind === 'text') { const nextR = Math.max(0.025, Math.min(0.25, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.01, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * mult)); }); }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
     ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgPad', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
-    if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) {
-      if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; });
-      if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; });
-      if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; });
-      if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; });
-    }
+    if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
-    syncAutoNumTpl(it);
-    requestDraw(); notifyChange(true); return true;
+    syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;
   }
-
   function scaleItem(id, mult) {
     const it = items.find((x) => x.id === (id || selectedId)); if (!it || !(mult > 0)) return null;
     if (it.kind === 'text') { const nextR = Math.max(0.025, Math.min(0.25, (it.fontRatio || 0.10) * mult)), realM = nextR / Math.max(0.01, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * realM)); }); }
-    else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, (it.sizeRatio || 0.22) * mult)); }
+    else if (it.kind === 'emoji') it.sizeRatio = Math.max(0.08, Math.min(0.65, (it.sizeRatio || 0.22) * mult));
     else { it.w = Math.max(0.08, Math.min(0.95, (it.w || 0.3) * mult)); it.h = Math.max(0.08, Math.min(0.95, (it.h || 0.24) * mult)); it.textSizeRatio = Math.max(0.025, Math.min(0.25, (it.textSizeRatio || 0.08) * mult)); if (Array.isArray(it.innerRuns)) it.innerRuns.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || 0.08) * mult)); }); }
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id);
   }
-
   function duplicateSelected() {
-    const it = items.find((x) => x.id === selectedId); if (!it) return null;
-    compareOrig = false; pushUndo();
+    const it = items.find((x) => x.id === selectedId); if (!it) return null; compareOrig = false; pushUndo();
     const copy = cloneItems([it])[0]; copy.id = 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000); copy.isAutoNum = false; copy.isDateStamp = false;
     copy.x = Math.min(0.9, (copy.x || 0.5) + 0.05); copy.y = Math.min(0.9, (copy.y || 0.5) + 0.05);
     items.push(copy); selectedId = copy.id; notifySelect(); notifyChange(true); requestDraw(); return copy;
@@ -1570,17 +1655,11 @@ window.OverlayEditor = (function () {
     const next = Math.max(0, Math.min(items.length - 1, idx + (dir > 0 ? 1 : -1))); if (next === idx) return false;
     pushUndo(); const [moved] = items.splice(idx, 1); items.splice(next, 0, moved); notifyChange(true); requestDraw(); return true;
   }
-
   function setBorder(patch, recordUndo) { if (!patch) return; compareOrig = false; if (recordUndo) pushUndo(); frameBorder = Object.assign(cloneBorder(frameBorder), patch); syncBlinkTimer(); requestDraw(); notifyChange(true); }
   function setFilter(patch, recordUndo) {
     if (!patch) return; compareOrig = false; if (recordUndo) pushUndo();
     const next = cloneFilter(filterCfg);
-    Object.keys(patch).forEach((k) => {
-      if (k === 'adj' && patch.adj) next.adj = Object.assign(next.adj || {}, patch.adj);
-      else if (k === 'geo' && patch.geo) next.geo = Object.assign(next.geo || {}, patch.geo);
-      else if (k === 'fx' && patch.fx) next.fx = Object.assign(next.fx || {}, patch.fx);
-      else next[k] = patch[k];
-    });
+    Object.keys(patch).forEach((k) => { if (k === 'adj' && patch.adj) next.adj = Object.assign(next.adj || {}, patch.adj); else if (k === 'geo' && patch.geo) next.geo = Object.assign(next.geo || {}, patch.geo); else if (k === 'fx' && patch.fx) next.fx = Object.assign(next.fx || {}, patch.fx); else next[k] = patch[k]; });
     filterCfg = next; rebuildFilteredCache(); requestDraw(); notifyChange(true);
   }
   function setCompareOrig(on) { compareOrig = !!on; syncBlinkTimer(); computeImgRect(); syncSideLayerTabs(); requestDraw(); return compareOrig; }
@@ -1588,7 +1667,7 @@ window.OverlayEditor = (function () {
   function clearAll() {
     const hasBd = window.ProEffects ? window.ProEffects.hasBorderActive(frameBorder) : (frameBorder && frameBorder.style !== 'none');
     if (!items.length && !hasBd && !hasAnyFilterOrGeo(filterCfg)) return false;
-    compareOrig = false; pushUndo(); items = []; frameBorder = defBorder(); filterCfg = defFilter();
+    compareOrig = false; pushUndo(); items = []; frameBorder = defBorder(); filterCfg = defFilter(); disposeCutSnap(); cutState = null;
     selectedId = null; editingId = null; rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
   }
   function undo() {
@@ -1596,78 +1675,53 @@ window.OverlayEditor = (function () {
     redoStack.push(snapshotState()); if (redoStack.length > 25) redoStack.shift();
     const prev = undoStack.pop(); items = cloneItems(prev.items); frameBorder = cloneBorder(prev.border); filterCfg = cloneFilter(prev.filter);
     compareOrig = false; if (!items.some((x) => x.id === selectedId)) selectedId = null; editingId = null;
-    rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
+    rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    return true;
   }
   function redo() {
     if (!redoStack.length) return false;
     undoStack.push(snapshotState()); if (undoStack.length > 25) undoStack.shift();
     const next = redoStack.pop(); items = cloneItems(next.items); frameBorder = cloneBorder(next.border); filterCfg = cloneFilter(next.filter);
     compareOrig = false; if (!items.some((x) => x.id === selectedId)) selectedId = null; editingId = null;
-    rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
+    rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    return true;
   }
 
   function compositeToCanvas(targetCanvas, overlayList, borderOpt, filterOpt, isPng) {
     if (!targetCanvas) return targetCanvas;
     const fOpt = cloneFilter(filterOpt), bOpt = Object.assign(cloneBorder(borderOpt), { stampPos: 'none' });
-    const hasGeo = window.ProEffects && window.ProEffects.hasGeoActive(fOpt.geo);
-    const hasFlt = hasAnyFilterOrGeo(fOpt);
+    const hasGeo = window.ProEffects && window.ProEffects.hasGeoActive(fOpt.geo), hasFlt = hasAnyFilterOrGeo(fOpt);
     const hasItems = Array.isArray(overlayList) && overlayList.length > 0;
     const hasBorder = window.ProEffects ? window.ProEffects.hasBorderActive(bOpt) : (bOpt.style && bOpt.style !== 'none');
     if (!hasGeo && !hasFlt && !hasItems && !hasBorder) return targetCanvas;
-
-    if (hasGeo) {
-      const geoC = window.ProEffects.applyGeometry(targetCanvas, fOpt.geo, !isPng);
-      if (geoC && geoC !== targetCanvas) { targetCanvas.width = geoC.width; targetCanvas.height = geoC.height; targetCanvas.getContext('2d').drawImage(geoC, 0, 0); geoC.width = 0; geoC.height = 0; }
-    }
-
+    if (hasGeo) { const geoC = window.ProEffects.applyGeometry(targetCanvas, fOpt.geo, !isPng); if (geoC && geoC !== targetCanvas) { targetCanvas.width = geoC.width; targetCanvas.height = geoC.height; targetCanvas.getContext('2d').drawImage(geoC, 0, 0); geoC.width = 0; geoC.height = 0; } }
     const tctx = targetCanvas.getContext('2d'); if (!tctx) return targetCanvas;
     const w = targetCanvas.width, h = targetCanvas.height;
-
     if (window.ProFilters) window.ProFilters.applyAll(targetCanvas, fOpt);
     if (window.ProEffects) window.ProEffects.applyEffects(targetCanvas, fOpt, !!isPng, doubleExpImg);
-
     let snapForBorder = null, snapForMask = null;
     try {
-      if (hasBorder && window.ProEffects && window.ProEffects.renderPhotoWithBorder) {
-        snapForBorder = document.createElement('canvas'); snapForBorder.width = w; snapForBorder.height = h;
-        snapForBorder.getContext('2d').drawImage(targetCanvas, 0, 0, w, h);
-        tctx.clearRect(0, 0, w, h);
-        window.ProEffects.renderPhotoWithBorder(tctx, snapForBorder, bOpt, 0, 0, w, h, { isPng: !!isPng });
-      }
-      if (hasItems && overlayList.some((it) => isClosedShape(it) && (it.maskAmt || 0) > 0)) {
-        snapForMask = document.createElement('canvas'); snapForMask.width = w; snapForMask.height = h;
-        snapForMask.getContext('2d').drawImage(targetCanvas, 0, 0, w, h);
-      }
-      if (window.DrawEngine && window.DrawEngine.hasLayersActive(fOpt.drawLayers, fOpt.drawOps)) {
-        window.DrawEngine.compositeLayersToTarget(targetCanvas, fOpt.drawLayers, fOpt.drawOps);
-      }
-      if (hasItems) {
-        tctx.save(); tctx.beginPath(); tctx.rect(0, 0, w, h); tctx.clip();
-        for (let i = 0; i < overlayList.length; i++) renderItemToCtx(tctx, overlayList[i], 0, 0, w, h, false, snapForMask);
-        tctx.restore();
-      }
-      if (window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(fOpt)) {
-        window.ProEffects.applyPostDecor(targetCanvas, fOpt, !!isPng);
-      }
+      if (hasBorder && window.ProEffects && window.ProEffects.renderPhotoWithBorder) { snapForBorder = document.createElement('canvas'); snapForBorder.width = w; snapForBorder.height = h; snapForBorder.getContext('2d').drawImage(targetCanvas, 0, 0, w, h); tctx.clearRect(0, 0, w, h); window.ProEffects.renderPhotoWithBorder(tctx, snapForBorder, bOpt, 0, 0, w, h, { isPng: !!isPng }); }
+      if (hasItems && overlayList.some((it) => isClosedShape(it) && (it.maskAmt || 0) > 0)) { snapForMask = document.createElement('canvas'); snapForMask.width = w; snapForMask.height = h; snapForMask.getContext('2d').drawImage(targetCanvas, 0, 0, w, h); }
+      if (window.DrawEngine && window.DrawEngine.hasLayersActive(fOpt.drawLayers, fOpt.drawOps)) window.DrawEngine.compositeLayersToTarget(targetCanvas, fOpt.drawLayers, fOpt.drawOps);
+      if (hasItems) { tctx.save(); tctx.beginPath(); tctx.rect(0, 0, w, h); tctx.clip(); for (let i = 0; i < overlayList.length; i++) renderItemToCtx(tctx, overlayList[i], 0, 0, w, h, false, snapForMask); tctx.restore(); }
+      if (window.ProEffects && window.ProEffects.hasPostDecorActive && window.ProEffects.hasPostDecorActive(fOpt)) window.ProEffects.applyPostDecor(targetCanvas, fOpt, !!isPng);
       const skipOuterRound = bOpt.style === 'shadowCard' || (bOpt.style === 'round' && bOpt.roundShape === 'circle');
       const radVal = skipOuterRound ? 0 : (Number(bOpt.radius) || (bOpt.style === 'round' ? 18 : 0));
-      if (radVal > 0 && window.ProEffects) {
-        const bgCol = (bOpt.style === 'round' && bOpt.roundBgMode === 'color') ? (bOpt.bgColor || '#ffffff') : '';
-        window.ProEffects.applyRoundClipToCanvas(targetCanvas, radVal, !!isPng && !bgCol, bgCol);
-      }
-    } finally {
-      if (snapForBorder) { snapForBorder.width = 0; snapForBorder.height = 0; }
-      if (snapForMask) { snapForMask.width = 0; snapForMask.height = 0; }
-    }
+      if (radVal > 0 && window.ProEffects) { const bgCol = (bOpt.style === 'round' && bOpt.roundBgMode === 'color') ? (bOpt.bgColor || '#ffffff') : ''; window.ProEffects.applyRoundClipToCanvas(targetCanvas, radVal, !!isPng && !bgCol, bgCol); }
+    } finally { if (snapForBorder) { snapForBorder.width = 0; snapForBorder.height = 0; } if (snapForMask) { snapForMask.width = 0; snapForMask.height = 0; } }
     return targetCanvas;
   }
 
   function destroy() {
-    ready = false; stopBlinkTimer(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    ready = false; stopBlinkTimer(); stopViewAnim(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (resizeObs) { try { resizeObs.disconnect(); } catch (_) {} resizeObs = null; }
     if (canvas) {
       canvas.removeEventListener('pointerdown', onPointerDown); canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp); canvas.removeEventListener('click', onCanvasClick); pendingPhotoItem = null;
+      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp); canvas.removeEventListener('click', onCanvasClick);
+      canvas.removeEventListener('wheel', onStageWheel);
       canvas.removeEventListener('touchstart', blockPinchCollision); canvas.removeEventListener('gesturestart', blockPinchCollision); canvas.removeEventListener('gesturechange', blockPinchCollision);
       canvas.width = 0; canvas.height = 0; canvas.remove(); canvas = null;
     }
@@ -1675,11 +1729,10 @@ window.OverlayEditor = (function () {
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (postScratch) { postScratch.width = 0; postScratch.height = 0; postScratch = null; }
     if (arrowScratch) { arrowScratch.width = 0; arrowScratch.height = 0; arrowScratch = null; }
-    disposeDrawLayerCanvases();
+    disposeDrawLayerCanvases(); disposeCutSnap(); cutState = null;
     if (liveStrokeCanvas) { liveStrokeCanvas.width = 0; liveStrokeCanvas.height = 0; liveStrokeCanvas = null; }
     if (sideLayerBar) { sideLayerBar.remove(); sideLayerBar = null; }
-    drawPointers.clear(); drawPinch = null; activeDrawStroke = null;
-    shapePhotoPanId = null;
+    stagePointers.clear(); stagePinch = null; activeDrawStroke = null; shapePhotoPanId = null; pendingPhotoItem = null;
     ctx = null; stageEl = null; baseW = 0; baseH = 0; items = []; frameBorder = defBorder(); filterCfg = defFilter();
     compareOrig = false; selectedId = null; editingId = null; undoStack = []; redoStack = []; snapLines = []; drag = null;
   }
@@ -1695,7 +1748,9 @@ window.OverlayEditor = (function () {
     isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
     addShape, setShapePhoto, clearShapePhoto, setShapePhotoPan, isShapePhotoPan: () => !!shapePhotoPanId, getActiveBlobUrls, addEmoji, addPhotoSticker, addText,
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
-    duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas, setDrawZoom, getDrawZoom: () => drawView.zoom, clearDrawOnly,
-    getDrawLayerState, addDrawLayer, setActiveDrawLayer, toggleDrawLayerVisible, setDrawLayerOpacity, swapDrawLayers, deleteDrawLayer
+    duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas,
+    setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly,
+    getDrawLayerState, addDrawLayer, setActiveDrawLayer, toggleDrawLayerVisible, setDrawLayerOpacity, swapDrawLayers, deleteDrawLayer,
+    getCutState, setCutMode, commitCutout, cancelCutout, resetCutSelection: initCutSelection
   };
 })();

@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.2';
+  window.__PICBOX_VER = '2.6.3';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1732,6 +1732,9 @@
             setDrawLayerOpacity: (id, v, u) => (window.OverlayEditor.setDrawLayerOpacity ? window.OverlayEditor.setDrawLayerOpacity(id, v, u) : false),
             swapDrawLayers: () => (window.OverlayEditor.swapDrawLayers ? window.OverlayEditor.swapDrawLayers() : false),
             deleteDrawLayer: (id) => (window.OverlayEditor.deleteDrawLayer ? window.OverlayEditor.deleteDrawLayer(id) : false),
+            setCutMode: (m) => { if (window.OverlayEditor.setCutMode) window.OverlayEditor.setCutMode(m); },
+            commitCutout: () => (window.OverlayEditor.commitCutout ? window.OverlayEditor.commitCutout() : false),
+            cancelCutout: () => (window.OverlayEditor.cancelCutout ? window.OverlayEditor.cancelCutout() : false),
             applyColor: (col, u) => { state.ovStyle.colorTarget = 'text'; state.ovStyle.color = col; syncTextColorTargetUI(); syncWordBarUI(); window.OverlayEditor.updateSelected({ color: col }, u); }
           });
           syncLegacySubPanels(window.ProStudio.getTool());

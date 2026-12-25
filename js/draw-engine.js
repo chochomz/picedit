@@ -1,8 +1,8 @@
 /* =========================================================================
- * PicBox v2.6.2 · High-DPI Fast Incremental DrawEngine (js/draw-engine.js)
- * - Spray Tool (💨 Normal / 🫧 Bubble / 🌫️ Fine Mist)
- * - 3 Style Variants per Drawing Tool (O(1) Incremental Segment Rendering)
- * - Max 2-Layer Model (L1/L2) + Legacy drawOps 100% Backward Compatibility
+ * PicBox v2.6.3 · High-DPI Fast Incremental DrawEngine (js/draw-engine.js)
+ * - Pencil Left-Tip Flip + 1~100px Brush Size + Spray (💨/🫧/🌫️)
+ * - Cutout Tool (Rect / Polygon / Freehand Scissors ✂️, Keep-BG / White-Cut)
+ * - Max 2-Layer Fixed Stack (L1 Bottom -> L2 Top) + 100% Legacy Compatibility
  * ========================================================================= */
 window.DrawEngine = (function () {
   const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
@@ -10,13 +10,14 @@ window.DrawEngine = (function () {
 
   const TOOLS = Object.freeze([
     { id: 'pen',         name: '펜',      emoji: '🖊️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 10 },
-    { id: 'pencil',      name: '연필',    emoji: '✏️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 11 },
+    { id: 'pencil',      name: '연필',    emoji: '✏️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 11, flipX: true },
     { id: 'calli',       name: '붓',      emoji: '🖌️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 18 },
     { id: 'brush',       name: '브러쉬',  emoji: '🖍️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 22 },
     { id: 'spray',       name: '스프레이', emoji: '💨', kind: 'stroke', tipOx: 0.22, tipOy: -0.10, defSize: 28 },
     { id: 'highlighter', name: '형광펜',  emoji: '🖋️', kind: 'stroke', tipOx: 0.08, tipOy: -0.06, defSize: 26 },
     { id: 'fill',        name: '채우기',  emoji: '🪣', kind: 'fill',   tipOx: 0.16, tipOy: -0.14, defSize: 14 },
     { id: 'eyedropper',  name: '스포이드', emoji: '💧', kind: 'pick',   tipOx: 0.50, tipOy: -0.08, defSize: 14 },
+    { id: 'cut',         name: '오리기',  emoji: '✂️', kind: 'cut',    tipOx: 0.14, tipOy: -0.10, defSize: 16, sepBefore: true },
     { id: 'eraser',      name: '지우개',  emoji: '🧽', kind: 'stroke', tipOx: 0.50, tipOy: -0.12, defSize: 22 }
   ]);
 
@@ -61,6 +62,11 @@ window.DrawEngine = (function () {
       { id: 1, name: '3px 평균', radius: 1, dot: 8 },
       { id: 2, name: '5px 평균', radius: 2, dot: 11 }
     ]),
+    cut: Object.freeze([
+      { id: 0, name: '사각 점선',   shape: 'rect', dot: 5 },
+      { id: 1, name: '다각형 점선', shape: 'poly', dot: 8 },
+      { id: 2, name: '자유형 가위', shape: 'free', emoji: '✂️', dot: 11 }
+    ]),
     eraser: Object.freeze([
       { id: 0, name: '선명 원형', dot: 5 },
       { id: 1, name: '부드런 페더', dot: 8 },
@@ -69,7 +75,7 @@ window.DrawEngine = (function () {
   });
 
   const DEFAULT_VARIANTS = Object.freeze({
-    pen: 0, pencil: 1, calli: 1, brush: 0, spray: 0, highlighter: 0, fill: 1, eyedropper: 0, eraser: 0
+    pen: 0, pencil: 1, calli: 1, brush: 0, spray: 0, highlighter: 0, fill: 1, eyedropper: 0, cut: 0, eraser: 0
   });
 
   const SIZE_DOTS = Object.freeze([
@@ -80,7 +86,7 @@ window.DrawEngine = (function () {
   ]);
 
   const QUICK_COLORS = Object.freeze(['#ef4444', '#f59e0b', '#facc15', '#10b981', '#2563eb', '#111827']);
-  const COMPACT_TOOLS = new Set(['fill', 'eyedropper', 'eraser']);
+  const COMPACT_TOOLS = new Set(['fill', 'eyedropper', 'eraser', 'cut']);
 
   function getToolMeta(id) { return TOOLS.find((t) => t.id === id) || TOOLS[0]; }
   function getVariants(toolId) { return TOOL_VARIANTS[toolId] || TOOL_VARIANTS.pen; }
@@ -113,7 +119,7 @@ window.DrawEngine = (function () {
 
   function createLayer(id, name) {
     const lid = id === 'L2' ? 'L2' : 'L1';
-    return { id: lid, name: name || lid, visible: true, opacity: 100, ops: [] };
+    return { id: lid, name: name || (lid === 'L2' ? '레이어 2' : '레이어 1'), visible: true, opacity: 100, ops: [] };
   }
 
   function cloneLayers(layers, fallbackOps) {
@@ -126,17 +132,18 @@ window.DrawEngine = (function () {
         seen.add(lid);
         out.push({
           id: lid,
-          name: String(ly.name || lid).slice(0, 12),
+          name: lid === 'L2' ? '레이어 2' : '레이어 1',
           visible: ly.visible !== false,
           opacity: clamp(ly.opacity != null ? Number(ly.opacity) : 100, 0, 100),
           ops: cloneOps(ly.ops)
         });
       }
+      out.sort((a, b) => (a.id === 'L1' ? -1 : (b.id === 'L1' ? 1 : 0)));
       if (out.length) return out;
     }
     const fb = cloneOps(fallbackOps);
     if (fb.length > 0) {
-      const l1 = createLayer('L1', 'L1');
+      const l1 = createLayer('L1', '레이어 1');
       l1.ops = fb;
       return [l1];
     }
@@ -153,14 +160,15 @@ window.DrawEngine = (function () {
   }
 
   function sliderToSizeNorm(pxVal) {
-    const v = clamp(Number(pxVal) || 1, 1, 60);
-    return Math.round((0.0014 + ((v - 1) / 59) * 0.114) * 10000) / 10000;
+    const v = clamp(Number(pxVal) || 1, 1, 100);
+    if (v <= 60) return Math.round((0.0014 + ((v - 1) / 59) * 0.114) * 10000) / 10000;
+    return Math.round((0.1154 + ((v - 60) / 40) * 0.082) * 10000) / 10000;
   }
 
   function getCursorEmojiPx(pxVal, toolId) {
-    if (COMPACT_TOOLS.has(toolId)) return toolId === 'eraser' ? 19 : 18;
-    const v = clamp(Number(pxVal) || 1, 1, 60);
-    return Math.round(16 + ((v - 1) / 59) * 10);
+    if (COMPACT_TOOLS.has(toolId)) return toolId === 'cut' ? 20 : (toolId === 'eraser' ? 19 : 18);
+    const v = clamp(Number(pxVal) || 1, 1, 100);
+    return Math.round(16 + (v / 100) * 12);
   }
 
   function getPadOffset(hand, isTouch) {
@@ -319,9 +327,7 @@ window.DrawEngine = (function () {
           ctx.globalAlpha = alpha * (0.42 + hash01(idxSeed * 2.1 + g) * 0.44);
           ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
           if (br >= 2.2) {
-            ctx.save();
-            ctx.fillStyle = '#ffffff';
-            ctx.globalAlpha = alpha * 0.42;
+            ctx.save(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = alpha * 0.42;
             ctx.beginPath(); ctx.arc(bx - br * 0.30, by - br * 0.30, br * 0.28, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           }
@@ -533,6 +539,52 @@ window.DrawEngine = (function () {
     } finally { refC.width = 0; refC.height = 0; maskC.width = 0; maskC.height = 0; }
   }
 
+  function tracePolyPath(ctx, pts, w, h, cx, cy, dx, dy, sc) {
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const px = (cx + (pts[i].x - cx) * sc + dx) * w;
+      const py = (cy + (pts[i].y - cy) * sc + dy) * h;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function renderCutoutOp(layerCanvas, bgCanvas, op) {
+    if (!layerCanvas || !op || !Array.isArray(op.pts) || op.pts.length < 3) return;
+    const w = layerCanvas.width, h = layerCanvas.height;
+    const pts = op.pts;
+    const cx = op.cx != null ? Number(op.cx) : 0.5;
+    const cy = op.cy != null ? Number(op.cy) : 0.5;
+    const dx = Number(op.dx) || 0, dy = Number(op.dy) || 0;
+    const sc = clamp(Number(op.scale != null ? op.scale : 1), 0.15, 4.0);
+
+    const snap = document.createElement('canvas'); snap.width = w; snap.height = h;
+    try {
+      const sctx = snap.getContext('2d');
+      sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
+      if (bgCanvas && bgCanvas.width > 0 && bgCanvas.height > 0) sctx.drawImage(bgCanvas, 0, 0, w, h);
+      sctx.drawImage(layerCanvas, 0, 0, w, h);
+
+      const lctx = layerCanvas.getContext('2d');
+      if (op.mode === 'white') {
+        lctx.save();
+        tracePolyPath(lctx, pts, w, h, cx, cy, 0, 0, 1);
+        lctx.fillStyle = '#ffffff';
+        lctx.fill();
+        lctx.restore();
+      }
+      lctx.save();
+      tracePolyPath(lctx, pts, w, h, cx, cy, dx, dy, sc);
+      lctx.clip();
+      lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
+      lctx.translate((cx + dx) * w, (cy + dy) * h);
+      lctx.scale(sc, sc);
+      lctx.translate(-cx * w, -cy * h);
+      lctx.drawImage(snap, 0, 0, w, h);
+      lctx.restore();
+    } finally { snap.width = 0; snap.height = 0; }
+  }
+
   function renderOpsToLayer(layerCanvas, bgCanvas, ops, opt) {
     if (!layerCanvas) return;
     const w = layerCanvas.width, h = layerCanvas.height, ctx = layerCanvas.getContext('2d');
@@ -541,6 +593,7 @@ window.DrawEngine = (function () {
     for (let i = 0; i < ops.length; i++) {
       const op = ops[i]; if (!op) continue;
       if (op.type === 'fill') renderFillOp(layerCanvas, bgCanvas, op, opt);
+      else if (op.type === 'cutout') renderCutoutOp(layerCanvas, bgCanvas, op);
       else renderStrokeOp(ctx, op, w, h);
     }
   }
@@ -618,7 +671,7 @@ window.DrawEngine = (function () {
     if (!ctx || !opt || !opt.visible) return;
     const meta = getToolMeta(opt.tool);
     const vMeta = getVariantMeta(opt.tool, opt.variant);
-    const curEmoji = (opt.tool === 'spray' && vMeta && vMeta.emoji) ? vMeta.emoji : meta.emoji;
+    const curEmoji = ((opt.tool === 'spray' || opt.tool === 'cut') && vMeta && vMeta.emoji) ? vMeta.emoji : meta.emoji;
     const tipX = opt.tipX, tipY = opt.tipY, padX = opt.padX, padY = opt.padY;
     const emojiPx = getCursorEmojiPx(opt.sizePx, opt.tool);
     const active = !!opt.drawing, moving = !!opt.moving, col = opt.color || '#ef4444';
@@ -650,11 +703,11 @@ window.DrawEngine = (function () {
       ctx.restore();
     }
 
-    const tipRingR = Math.max(2.2, Math.min(18, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
+    const tipRingR = opt.tool === 'cut' ? 3.2 : Math.max(2.2, Math.min(20, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
     ctx.save();
     ctx.beginPath(); ctx.arc(tipX, tipY, tipRingR, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.2; ctx.stroke();
-    ctx.strokeStyle = opt.tool === 'eraser' ? '#f43f5e' : col; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = opt.tool === 'eraser' ? '#f43f5e' : (opt.tool === 'cut' ? '#38bdf8' : col); ctx.lineWidth = 1.2; ctx.stroke();
     ctx.restore();
 
     if (hasOffset && opt.hand === 'direct') {
@@ -667,11 +720,19 @@ window.DrawEngine = (function () {
     }
     ctx.save();
     ctx.translate(tipX, tipY);
-    ctx.scale(1.06, 1.18);
-    ctx.font = emojiPx + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-    ctx.shadowColor = 'rgba(15,23,42,0.45)'; ctx.shadowBlur = 4;
-    ctx.fillText(curEmoji, -emojiPx * meta.tipOx, -emojiPx * meta.tipOy);
+    if (meta.flipX) {
+      ctx.scale(-1.06, 1.18);
+      ctx.font = emojiPx + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.shadowColor = 'rgba(15,23,42,0.45)'; ctx.shadowBlur = 4;
+      ctx.fillText(curEmoji, emojiPx * meta.tipOx, -emojiPx * meta.tipOy);
+    } else {
+      ctx.scale(1.06, 1.18);
+      ctx.font = emojiPx + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.shadowColor = 'rgba(15,23,42,0.45)'; ctx.shadowBlur = 4;
+      ctx.fillText(curEmoji, -emojiPx * meta.tipOx, -emojiPx * meta.tipOy);
+    }
     if (opt.tool === 'highlighter') {
       ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, Math.max(3.5, tipRingR * 0.75), 0, Math.PI * 2);
       ctx.fillStyle = col; ctx.globalAlpha = 0.42; ctx.fill();
@@ -698,8 +759,8 @@ window.DrawEngine = (function () {
     getToolMeta, getVariants, getDefaultVariant, getVariantMeta,
     cloneOps, createLayer, cloneLayers, hasDrawActive, hasLayersActive,
     sliderToSizeNorm, getCursorEmojiPx, getPadOffset, padToTip, tipToPad,
-    isVectorLineMode, getHighlighterAlpha,
-    renderStrokeSegment, renderStrokeOp, renderFillOp, renderOpsToLayer,
+    isVectorLineMode, getHighlighterAlpha, tracePolyPath,
+    renderStrokeSegment, renderStrokeOp, renderFillOp, renderCutoutOp, renderOpsToLayer,
     compositeOpsToTarget, compositeLayersToTarget,
     sampleColorAt, drawCursorOverlay
   };
