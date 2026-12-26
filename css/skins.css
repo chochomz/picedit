@@ -679,9 +679,9 @@ body[data-skin-dark="1"] .ov-wb-grp .ov-wb-btn.active { color: #0f172a; }
 
 .ov-rich-ed.ov-word-ed { width: 100%; border: 0; border-radius: 0; min-height: 76px; max-height: 360px; padding: 8px 10px; line-height: var(--word-lh, 1.35); overflow-y: auto; -webkit-overflow-scrolling: touch; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; user-select: text !important; -webkit-user-select: text !important; -webkit-touch-callout: default !important; touch-action: pan-y pinch-zoom !important; caret-color: var(--tool-acc, #0284c7); }
 .ov-rich-ed.ov-word-ed:focus { box-shadow: none; }
-.ov-rich-ed span[data-ul="solid"] { text-decoration: underline solid; text-underline-offset: 5px; text-decoration-skip-ink: auto; }
-.ov-rich-ed span[data-ul="dashed"] { text-decoration: underline dashed; text-underline-offset: 5px; text-decoration-skip-ink: auto; }
-.ov-rich-ed span[data-ul="double"] { text-decoration: underline double; text-underline-offset: 5px; text-decoration-skip-ink: auto; }
+.ov-rich-ed span[data-ul="solid"] { text-decoration: underline solid; text-underline-offset: 0.18em; text-decoration-thickness: 0.07em; text-decoration-skip-ink: auto; }
+.ov-rich-ed span[data-ul="dashed"] { text-decoration: underline dashed; text-underline-offset: 0.18em; text-decoration-thickness: 0.07em; text-decoration-skip-ink: auto; }
+.ov-rich-ed span[data-ul="double"] { text-decoration: underline double; text-underline-offset: 0.18em; text-decoration-thickness: 0.06em; text-decoration-skip-ink: auto; }
 
 .ps-sec-card { display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 9px; border: 1.5px solid var(--tool-bd, #cbd5e1); background: var(--pb-card, #ffffff); }
 .ps-sec-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 4px; border-bottom: 1px dashed var(--tool-bd, #cbd5e1); }
@@ -1305,3 +1305,28 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn.is-check {
   text-shadow: 0 0 3px rgba(255, 255, 255, 0.94), 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 /* === PICBOX_V266_END === */
+
+/* === PICBOX_V267_START === */
+.ov-wb-marks { margin-left: auto; min-width: 22px; padding: 0 4px; font-size: 11px; font-weight: 900; }
+.ov-wb-col { margin-left: 0 !important; }
+#ovRichEditor.show-marks > div:not(:last-child):not(:has(> br:only-child))::after {
+  content: "↵"; display: inline; margin-left: 1px;
+  font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
+  color: #0284c7; opacity: 0.62; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.show-marks > div:has(> br:only-child)::before {
+  content: "↵"; display: inline;
+  font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
+  color: #0284c7; opacity: 0.50; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.show-marks > div:last-child:not(:empty):not(:has(> br:only-child))::after {
+  content: "¶"; display: inline; margin-left: 2px;
+  font-family: -apple-system, sans-serif; font-size: 0.74em; font-weight: 700;
+  color: #0284c7; opacity: 0.36; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.bg-slate.show-marks > div:not(:last-child):not(:has(> br:only-child))::after,
+#ovRichEditor.bg-slate.show-marks > div:has(> br:only-child)::before,
+#ovRichEditor.bg-slate.show-marks > div:last-child:not(:empty):not(:has(> br:only-child))::after {
+  color: #7dd3fc;
+}
+/* === PICBOX_V267_END === */

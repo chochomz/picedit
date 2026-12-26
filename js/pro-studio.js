@@ -538,13 +538,29 @@ window.ProStudio = (function () {
     if (flowWrap) flowWrap.dataset.activeTool = activeTool;
   }
 
-  function setTool(toolId) {
+  function scrollToPanelStart() {
+    const scroller = document.getElementById('ovToolsScroll');
+    const grp = document.getElementById('psLinkedGroup');
+    if (!scroller || !grp) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try {
+        const sr = scroller.getBoundingClientRect(), gr = grp.getBoundingClientRect();
+        if (gr.bottom > sr.bottom + 2 || gr.top < sr.top - 2 || scroller.scrollTop > 4) {
+          const targetTop = Math.max(0, scroller.scrollTop + (gr.top - sr.top) - 4);
+          scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
+        }
+      } catch (_) {}
+    }));
+  }
+
+  function setTool(toolId, opt) {
     activeTool = TOOL_MENUS.some((t) => t.id === toolId) ? toolId : 'filter';
     if (activeTool !== 'filter') subState.filterBrushOn = false;
     if (activeTool !== 'effect') subState.fxBrushMode = 'none';
     if (hooks && hooks.onToolChange) hooks.onToolChange(activeTool, getCanvasMode());
     renderToolGrid(); renderActivePanel();
     if (!myWorkLoaded) refreshMyWorkSlots();
+    if (!(opt && opt.skipScroll)) scrollToPanelStart();
   }
 
   function getCurDrawVariant(toolId) {
