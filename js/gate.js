@@ -106,7 +106,7 @@
     cleanEntryQueries(); return true;
   }
 
-  function isEditableTarget(el) { return !!(el && el.closest && el.closest('#ovRichEditor, #ovDirectEditor, input, textarea, select, [contenteditable="true"]')); }
+  function isEditableTarget(el) { return !!(el && el.closest && el.closest('#ovRichEditor, input, textarea, select, [contenteditable="true"]')); }
 
   function initSecurityGuard() {
     document.addEventListener('contextmenu', (e) => { if (!isEditableTarget(e.target)) e.preventDefault(); });
@@ -210,7 +210,7 @@
       if (elapsed >= HOLD_MS) { holding = false; tracking = false; bar.classList.add('ready'); txt.textContent = '캐시 완전 삭제·새로고침 중…'; if (navigator.vibrate) { try { navigator.vibrate(30); } catch (_) {} } setTimeout(() => { hardRefreshClearCache(); }, 120); return; }
       txt.textContent = '계속 당기면 새로고침 (' + rem.toFixed(1) + '초)'; rafId = requestAnimationFrame(tick);
     }
-    window.addEventListener('touchstart', (e) => { if (e.touches.length !== 1 || window.scrollY > 2) return; if (document.querySelector('.modal-backdrop:not(.hidden)')) return; const t = e.target; if (t && t.closest && t.closest('.modal-backdrop, .modal-card, .about-body, #cropStage, #ovStage, #ovToolsScroll, #ovRichEditor, #ovDirectEditor, [contenteditable="true"], #photoSlots, #loginCard, .ps-thumb-strip, .ps-draw-strip, .ps-ruler-track, input, textarea, select, button')) return; startY = e.touches[0].clientY; tracking = true; }, { passive: true });
+    window.addEventListener('touchstart', (e) => { if (e.touches.length !== 1 || window.scrollY > 2) return; if (document.querySelector('.modal-backdrop:not(.hidden)')) return; const t = e.target; if (t && t.closest && t.closest('.modal-backdrop, .modal-card, .about-body, #cropStage, #ovStage, #ovToolsScroll, #ovRichEditor, [contenteditable="true"], #photoSlots, #loginCard, .ps-thumb-strip, .ps-draw-strip, .ps-ruler-track, input, textarea, select, button')) return; startY = e.touches[0].clientY; tracking = true; }, { passive: true });
     window.addEventListener('touchmove', (e) => { if (!tracking || e.touches.length !== 1) return; if (document.querySelector('.modal-backdrop:not(.hidden)')) { tracking = false; if (holding) cancelHold(); return; } const dy = e.touches[0].clientY - startY; if (window.scrollY > 2 || dy < PULL_PX) { if (holding) cancelHold(); return; } if (!holding) { holding = true; holdStart = performance.now(); bar.classList.add('active'); rafId = requestAnimationFrame(tick); } }, { passive: true });
     window.addEventListener('touchend', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
     window.addEventListener('touchcancel', () => { tracking = false; if (holding) cancelHold(); }, { passive: true });
@@ -220,7 +220,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.6.4', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.6.5', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
@@ -329,7 +329,7 @@
 
     const btnHelp = document.getElementById('btnHelp'), helpModal = document.getElementById('helpOverlayModal'), helpFrame = document.getElementById('helpFrame');
     const closeHelpOverlay = () => { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); };
-    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.6.4'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
+    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.6.5'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
     window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
     window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행'); setTimeout(() => { hardRefreshClearCache(); }, 120); } });

@@ -913,7 +913,7 @@ window.OverlayEditor = (function () {
       if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
       else if (bgs === 'roundBg') { const rr = Math.min(box.h * 0.44, Math.min(16, box.h * 0.24) * Math.max(0.5, Math.min(1.9, box.bgScale || 1))); drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, rr); c.fillStyle = bgFill; c.fill(); }
       else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
-      if (!isEditingThis) drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha);
+      drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha);
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
       c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
@@ -965,7 +965,7 @@ window.OverlayEditor = (function () {
           }
         }
       }
-      if (!isEditingThis && isTextableShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
+      if (isTextableShape(it) && ((it.innerRuns && it.innerRuns.length) || (it.innerText && it.innerText.trim()))) {
         const isFilledLook = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh) || !!(fillImg && fillImg.naturalWidth > 0);
         const defCol = it.textColor || (isFilledLook ? (isLightColor(col) ? '#111827' : '#ffffff') : col);
         const inRuns = normalizeRuns(it.innerRuns, it.innerText || '', { fontFamily: it.textFontFamily || "'Noto Sans KR', sans-serif", color: defCol, bold: it.textBold !== undefined ? !!it.textBold : false, fontRatio: it.textSizeRatio || 0.08 });
@@ -1027,7 +1027,7 @@ window.OverlayEditor = (function () {
     ctx.beginPath(); ctx.moveTo(p.topMid.x, p.topMid.y); ctx.lineTo(p.rotate.x, p.rotate.y); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, HANDLE_R - 1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
-    if (p.editText) { ctx.beginPath(); ctx.arc(p.editText.x, p.editText.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 11px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('T', p.editText.x, p.editText.y + 0.5); }
+    if (p.editText) { const isEd = (editingId === it.id); ctx.beginPath(); ctx.arc(p.editText.x, p.editText.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = isEd ? '#059669' : '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 11px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(isEd ? '✓' : 'T', p.editText.x, p.editText.y + 0.5); }
     if (p.arrowStyle) { const isTri = it.arrowHeadStyle === 'tri'; ctx.beginPath(); ctx.arc(p.arrowStyle.x, p.arrowStyle.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#7c3aed'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); if (isTri) { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 4, p.arrowStyle.y + 4.5); } else { ctx.moveTo(p.arrowStyle.x + 5, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y - 4.5); ctx.lineTo(p.arrowStyle.x - 2, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - 4.5, p.arrowStyle.y + 4.5); } ctx.closePath(); ctx.fill(); }
     if (p.arrowSize) { const sc = Number(it.arrowHeadScale) || 1; ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 8.5px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.9 ? 'S' : (sc < 1.2 ? 'M' : (sc < 1.6 ? 'L' : 'XL')), p.arrowSize.x, p.arrowSize.y + 0.5); }
     if (p.flipDir) { ctx.beginPath(); ctx.arc(p.flipDir.x, p.flipDir.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.save(); ctx.translate(p.flipDir.x, p.flipDir.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore(); }
@@ -1118,7 +1118,7 @@ window.OverlayEditor = (function () {
         ctx.fillText('원본 비교', imgRect.x + 37, imgRect.y + 16.5); ctx.restore();
       } else if (canvasMode.mode !== 'crop' && canvasMode.mode !== 'filterBrush' && canvasMode.mode !== 'fxBrush' && canvasMode.mode !== 'draw') {
         const sel = items.find((x) => x.id === selectedId);
-        if (sel && editingId !== sel.id) drawSelectionUI(sel);
+        if (sel) drawSelectionUI(sel);
       }
       if (zoomed) ctx.restore();
 
@@ -1136,7 +1136,6 @@ window.OverlayEditor = (function () {
       }
     }
     ctx.restore();
-    if (editingId && onViewChangeCb) onViewChangeCb();
   }
 
   function toItemLocal(pt, it) { const vx = pt.x - (imgRect.x + it.x * imgRect.w), vy = pt.y - (imgRect.y + it.y * imgRect.h), rad = (-(it.rot || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad); return { lx: vx * c - vy * s, ly: vx * s + vy * c }; }
@@ -1177,6 +1176,15 @@ window.OverlayEditor = (function () {
 
   function onCanvasClick() { if (!pendingPhotoItem) return; const target = pendingPhotoItem; pendingPhotoItem = null; if (onShapePhotoCb) onShapePhotoCb(target); }
 
+  function releasePtr(pid) {
+    stagePointers.delete(pid);
+    if (canvas && pid != null) { try { canvas.releasePointerCapture(pid); } catch (_) {} }
+  }
+  function clearAllPointers() {
+    if (canvas && stagePointers.size) { stagePointers.forEach((_, pid) => { try { canvas.releasePointerCapture(pid); } catch (__) {} }); }
+    stagePointers.clear(); stagePinch = null; drag = null;
+    if (drawCursor) { drawCursor.drawing = false; drawCursor.moving = false; }
+  }
   function beginUniversalPinch() {
     stopViewAnim();
     if (activeDrawStroke) {
@@ -1282,10 +1290,11 @@ window.OverlayEditor = (function () {
       const selPre = items.find((x) => x.id === selectedId);
       if (selPre && hitTestHandles(vpt, selPre) === 'fillPhoto') { pendingPhotoItem = cloneItems([selPre])[0]; return; }
     }
+    if (e.pointerType === 'mouse' && stagePointers.size > 0) clearAllPointers();
     e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     stagePointers.set(e.pointerId, pt);
     if (stagePointers.size === 2) { beginUniversalPinch(); return; }
-    if (stagePointers.size > 2) return;
+    if (stagePointers.size > 2) { releasePtr(e.pointerId); return; }
 
     if (canvasMode.mode === 'draw' && window.DrawEngine) {
       const tool = canvasMode.drawTool || 'pen';
@@ -1356,12 +1365,12 @@ window.OverlayEditor = (function () {
     const curSel = items.find((x) => x.id === selectedId);
     if (curSel) {
       const h = hitTestHandles(vpt, curSel);
-      if (h === 'editText') { if (onInlineEditCb) onInlineEditCb(cloneItems([curSel])[0], getItemScreenBox(curSel.id)); return; }
-      if (h === 'arrowStyle') { pushUndo(); curSel.arrowHeadStyle = (curSel.arrowHeadStyle === 'tri') ? 'swallow' : 'tri'; notifySelect(); notifyChange(true); requestDraw(); return; }
-      if (h === 'arrowSize') { pushUndo(); const steps = [0.75, 1.0, 1.4, 1.8]; const cur = Number(curSel.arrowHeadScale) || 1.0; const idx = steps.findIndex((v) => Math.abs(v - cur) < 0.12); curSel.arrowHeadScale = steps[(idx + 1) % steps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
-      if (h === 'fillPhoto') { if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
-      if (h === 'flipDir') { flipSelectedAsym(); return; }
-      if (h === 'delete') { deleteSelected(); return; }
+      if (h === 'editText') { releasePtr(e.pointerId); if (onInlineEditCb) onInlineEditCb(cloneItems([curSel])[0], getItemScreenBox(curSel.id)); return; }
+      if (h === 'arrowStyle') { releasePtr(e.pointerId); pushUndo(); curSel.arrowHeadStyle = (curSel.arrowHeadStyle === 'tri') ? 'swallow' : 'tri'; notifySelect(); notifyChange(true); requestDraw(); return; }
+      if (h === 'arrowSize') { releasePtr(e.pointerId); pushUndo(); const steps = [0.75, 1.0, 1.4, 1.8]; const cur = Number(curSel.arrowHeadScale) || 1.0; const idx = steps.findIndex((v) => Math.abs(v - cur) < 0.12); curSel.arrowHeadScale = steps[(idx + 1) % steps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
+      if (h === 'fillPhoto') { releasePtr(e.pointerId); if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
+      if (h === 'flipDir') { releasePtr(e.pointerId); flipSelectedAsym(); return; }
+      if (h === 'delete') { releasePtr(e.pointerId); deleteSelected(); return; }
       if (h === 'wrapW') { pushUndo(); drag = { kind: 'wrapW', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startDist: Math.max(12, Math.hypot(vpt.x - cx, vpt.y - cy)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
@@ -1370,7 +1379,7 @@ window.OverlayEditor = (function () {
     const hit = hitTestItem(vpt);
     if (hit) {
       const now = Date.now();
-      if (hit.kind === 'text' && lastTap.id === hit.id && (now - lastTap.time) < 340) { lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
+      if (hit.kind === 'text' && lastTap.id === hit.id && (now - lastTap.time) < 340) { releasePtr(e.pointerId); lastTap = { time: 0, id: null }; selectedId = hit.id; notifySelect(); requestDraw(); if (onInlineEditCb) onInlineEditCb(cloneItems([hit])[0], getItemScreenBox(hit.id)); return; }
       lastTap = { time: now, id: hit.id }; selectedId = hit.id;
       const idx = items.indexOf(hit); if (idx >= 0 && idx < items.length - 1) { items.splice(idx, 1); items.push(hit); }
       if (shapePhotoPanId && shapePhotoPanId !== hit.id) shapePhotoPanId = null;
@@ -1389,6 +1398,7 @@ window.OverlayEditor = (function () {
   function onPointerMove(e) {
     const pt = getLocalPt(e);
     if (stagePointers.has(e.pointerId)) stagePointers.set(e.pointerId, pt);
+    if (stagePinch && stagePointers.size < 2) stagePinch = null;
     if (stagePinch && stagePointers.size >= 2) {
       e.preventDefault();
       const arr = Array.from(stagePointers.values());
@@ -1604,7 +1614,8 @@ window.OverlayEditor = (function () {
     sideLayerBar = document.createElement('div'); sideLayerBar.className = 'ov-side-layers hidden'; sideLayerBar.setAttribute('aria-label', '그리기 레이어 빠른 전환');
     stageEl.appendChild(sideLayerBar);
     canvas.addEventListener('pointerdown', onPointerDown, { passive: false }); canvas.addEventListener('pointermove', onPointerMove, { passive: false });
-    canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp); canvas.addEventListener('click', onCanvasClick);
+    canvas.addEventListener('pointerup', onPointerUp); canvas.addEventListener('pointercancel', onPointerUp); canvas.addEventListener('lostpointercapture', onPointerUp); canvas.addEventListener('click', onCanvasClick);
+    window.addEventListener('blur', clearAllPointers);
     canvas.addEventListener('wheel', onStageWheel, { passive: false });
     canvas.addEventListener('touchstart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturestart', blockPinchCollision, { passive: false }); canvas.addEventListener('gesturechange', blockPinchCollision, { passive: false });
     if (typeof ResizeObserver !== 'undefined') { resizeObs = new ResizeObserver(() => resizeStage()); resizeObs.observe(stageEl); }
@@ -1612,7 +1623,7 @@ window.OverlayEditor = (function () {
   }
 
   function setBaseCanvas(srcCanvas) {
-    stopViewAnim(); drawView = { zoom: 1, panX: 0, panY: 0 };
+    stopViewAnim(); clearAllPointers(); drawView = { zoom: 1, panX: 0, panY: 0 };
     if (baseCanvas) { baseCanvas.width = 0; baseCanvas.height = 0; baseCanvas = null; }
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); syncSideLayerTabs(); requestDraw(); return; }
@@ -1624,7 +1635,7 @@ window.OverlayEditor = (function () {
   }
 
   function loadState(list, border, filter) {
-    stopViewAnim(); drawView = { zoom: 1, panX: 0, panY: 0 }; disposeCutSnap(); cutState = null;
+    stopViewAnim(); clearAllPointers(); drawView = { zoom: 1, panX: 0, panY: 0 }; disposeCutSnap(); cutState = null;
     items = cloneItems(list); frameBorder = cloneBorder(border); filterCfg = cloneFilter(filter);
     compareOrig = false; selectedId = null; editingId = null; undoStack = []; redoStack = [];
     items.forEach((it) => {
@@ -1797,7 +1808,8 @@ window.OverlayEditor = (function () {
     if (resizeObs) { try { resizeObs.disconnect(); } catch (_) {} resizeObs = null; }
     if (canvas) {
       canvas.removeEventListener('pointerdown', onPointerDown); canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp); canvas.removeEventListener('click', onCanvasClick);
+      canvas.removeEventListener('pointerup', onPointerUp); canvas.removeEventListener('pointercancel', onPointerUp); canvas.removeEventListener('lostpointercapture', onPointerUp); canvas.removeEventListener('click', onCanvasClick);
+      window.removeEventListener('blur', clearAllPointers);
       canvas.removeEventListener('wheel', onStageWheel);
       canvas.removeEventListener('touchstart', blockPinchCollision); canvas.removeEventListener('gesturestart', blockPinchCollision); canvas.removeEventListener('gesturechange', blockPinchCollision);
       canvas.width = 0; canvas.height = 0; canvas.remove(); canvas = null;
