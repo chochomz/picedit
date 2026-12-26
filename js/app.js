@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.7';
+  window.__PICBOX_VER = '2.6.8';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -30,7 +30,7 @@
   let previewTimer = null, previewSeq = 0, pvBatchSeq = 0, editorLoadSeq = 0;
   let isInitCropCallback = false, suppressNextCropMark = false, isRestoringSpec = false;
   let customLockRatio = 413 / 531, syncingCustom = false, syncingOvUI = false, openDd = null, isComposing = false, savedRichRange = null;
-  let editOrigSnap = null;
+  let editOrigSnap = null, pendingTypingStyle = null, wordEmojiCat = 0;
 
   const getPresets = () => (Array.isArray(window.AppPresets) && window.AppPresets.length ? window.AppPresets : [{ id: 'daily', name: '일상 고화질', cm: '1080px', w: 1080, h: 0, mmW: 0, mmH: 0, isId: false, mode: 'all' }]);
   const getPreset = () => { const list = getPresets(); return list.find((p) => p.id === state.presetId) || list[0]; };
@@ -305,6 +305,17 @@
         if (ag) ag.querySelectorAll('.ov-wb-al').forEach((b) => b.classList.toggle('active', b.dataset.align === al));
       }
     }
+    if (!pendingTypingStyle) {
+      const sp = getCaretSpan(ed);
+      if (sp && sp.dataset) {
+        if (sp.dataset.font) state.ovStyle.fontFamily = sp.dataset.font;
+        if (sp.dataset.color) state.ovStyle.color = sp.dataset.color;
+        if (sp.dataset.bold !== undefined) state.ovStyle.bold = (sp.dataset.bold === '1');
+        if (sp.dataset.ul) state.ovStyle.underline = sp.dataset.ul;
+        if (sp.dataset.sr) state.ovStyle.fontSize = Math.max(2, Math.min(60, Math.round(parseFloat(sp.dataset.sr) * 200)));
+        syncWordBarUI(); syncTextColorTargetUI();
+      }
+    }
   }
 
   function getActiveRichTarget() { return $('ovRichEditor'); }
@@ -347,6 +358,52 @@
   }
 
   function captureRichRange(ed) { if (!ed) return; const sel = window.getSelection(); if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange(); }
+  function getCaretSpan(ed) {
+    if (!ed) return null; const sel = window.getSelection();
+    let n = (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).startContainer : (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) ? savedRichRange.startContainer : null);
+    while (n && n !== ed) { if (n.nodeType === 1 && n.tagName === 'SPAN' && n.dataset) return n; n = n.parentNode; }
+    return null;
+  }
+  function getCurTypingBase(ed) {
+    if (pendingTypingStyle) return Object.assign({}, pendingTypingStyle);
+    const sp = getCaretSpan(ed);
+    if (sp && sp.dataset) return { fontFamily: sp.dataset.font || state.ovStyle.fontFamily, color: sp.dataset.color || state.ovStyle.color, bold: sp.dataset.bold === '1', underline: sp.dataset.ul || 'none', sizeRatio: parseFloat(sp.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200) };
+    return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
+  }
+  function ensureParagraphWrappers(ed) {
+    if (!ed || isComposing) return;
+    const rawTxt = (ed.textContent || '').replace(/\u200B/g, '');
+    if (!rawTxt.length && ed.querySelectorAll('br').length <= 1 && ed.children.length <= 1 && !ed.textContent.trim()) { if (ed.childNodes.length) { ed.textContent = ''; savedRichRange = null; } return; }
+    const hasBare = Array.from(ed.childNodes).some((n) => !(n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')));
+    if (!hasBare) return;
+    const sel = window.getSelection(), hadSel = sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer);
+    let markNode = null, markOff = 0;
+    if (hadSel) { markNode = sel.getRangeAt(0).startContainer; markOff = sel.getRangeAt(0).startOffset; }
+    const nodes = Array.from(ed.childNodes); let wrap = null;
+    nodes.forEach((n) => {
+      if (n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')) { n.classList.add('ov-p'); wrap = null; return; }
+      if (!wrap) { wrap = document.createElement('div'); wrap.className = 'ov-p'; wrap.dataset.align = state.ovStyle.align || 'center'; wrap.style.textAlign = wrap.dataset.align; ed.insertBefore(wrap, n); }
+      wrap.appendChild(n);
+    });
+    if (hadSel && markNode && ed.contains(markNode)) { try { const nr = document.createRange(); nr.setStart(markNode, Math.min(markOff, markNode.nodeType === 3 ? markNode.length : markNode.childNodes.length)); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); } catch (_) {} }
+  }
+  function wrapTextBeforeCaret(ed, text, st) {
+    if (!ed || !text || !st) return false;
+    const sel = window.getSelection(); if (!sel || sel.rangeCount === 0) return false;
+    const rng = sel.getRangeAt(0); if (!rng.collapsed || !ed.contains(rng.startContainer)) return false;
+    const n = rng.startContainer, off = rng.startOffset;
+    if (n.nodeType === 3 && off >= text.length) {
+      const val = n.nodeValue || '', start = off - text.length;
+      if (val.slice(start, off) === text) {
+        const sp = createStyledSpan(text, st, false);
+        const parent = n.parentNode;
+        if (parent && parent.tagName === 'SPAN' && parent.dataset && parent.dataset.color === sp.dataset.color && parent.dataset.font === sp.dataset.font && parent.dataset.bold === sp.dataset.bold && (parent.dataset.ul || 'none') === (sp.dataset.ul || 'none') && Math.abs((parseFloat(parent.dataset.sr) || 0) - (parseFloat(sp.dataset.sr) || 0)) < 0.001) { return true; }
+        const rWrap = document.createRange(); rWrap.setStart(n, start); rWrap.setEnd(n, off); rWrap.deleteContents(); rWrap.insertNode(sp);
+        const nr = document.createRange(); nr.setStart(sp.firstChild, text.length); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); return true;
+      }
+    }
+    return false;
+  }
 
   function getCursorParagraphNodes(ed) {
     if (!ed) return [];
@@ -393,28 +450,32 @@
   }
 
   function applyRichOrWhole(patch) {
-    const ed = $('ovRichEditor'); if (!ed || !state.inlineEditId) return false;
+    const ed = $('ovRichEditor'); if (!ed) return false;
     const sel = window.getSelection();
-    const hasRange = savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) && !savedRichRange.collapsed;
-    if (hasRange && sel) { sel.removeAllRanges(); sel.addRange(savedRichRange.cloneRange()); applyStyleToRichSelection(ed, patch, false); }
-    else {
-      const applyNode = (n) => {
-        if (!n) return;
-        if (n.nodeType === 3 && n.nodeValue) {
-          const sp = createStyledSpan(n.nodeValue, { fontFamily: patch.fontFamily || state.ovStyle.fontFamily, color: patch.color || state.ovStyle.color, bold: patch.bold !== undefined ? !!patch.bold : state.ovStyle.bold, underline: patch.underline !== undefined ? patch.underline : (state.ovStyle.underline || 'none'), sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : (state.ovStyle.fontSize / 200) }, false);
-          if (n.parentNode) n.parentNode.replaceChild(sp, n);
-        } else if (n.nodeType === 1 && n.tagName === 'SPAN') {
-          if (patch.fontFamily !== undefined) { n.dataset.font = patch.fontFamily; n.style.fontFamily = patch.fontFamily; }
-          if (patch.color !== undefined) { n.dataset.color = patch.color; n.style.color = patch.color; }
-          if (patch.bold !== undefined) { n.dataset.bold = patch.bold ? '1' : '0'; n.style.fontWeight = patch.bold ? '700' : '400'; }
-          if (patch.underline !== undefined) { n.dataset.ul = patch.underline; }
-          if (patch.fontSize !== undefined) { const sr = patch.fontSize / 200; n.dataset.sr = String(sr); n.style.fontSize = srToEditorPx(sr, false) + 'px'; }
-        } else if (n.nodeType === 1 && n.tagName !== 'BR') Array.from(n.childNodes).forEach(applyNode);
-      };
-      Array.from(ed.childNodes).forEach(applyNode);
+    const activeRng = (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0) : (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) ? savedRichRange : null);
+    if (activeRng && !activeRng.collapsed) {
+      if (sel) { sel.removeAllRanges(); sel.addRange(activeRng.cloneRange()); }
+      applyStyleToRichSelection(ed, patch, false);
+      pendingTypingStyle = null;
+      syncEditorAutoContrast(patch.color || state.ovStyle.color);
+      if (state.inlineEditId) commitInlineEditToItem();
+      return true;
     }
+    if (ed.textContent.trim().length > 0 && activeRng && activeRng.collapsed) {
+      const base = getCurTypingBase(ed);
+      pendingTypingStyle = {
+        fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : base.fontFamily,
+        color: patch.color !== undefined ? patch.color : base.color,
+        bold: patch.bold !== undefined ? !!patch.bold : base.bold,
+        underline: patch.underline !== undefined ? patch.underline : base.underline,
+        sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : base.sizeRatio
+      };
+      syncEditorAutoContrast(pendingTypingStyle.color);
+      return true;
+    }
+    pendingTypingStyle = null;
     syncEditorAutoContrast(patch.color || state.ovStyle.color);
-    commitInlineEditToItem(); return true;
+    return false;
   }
 
   let logosTimer = null, logosList = [], logosIdx = 0;
@@ -513,7 +574,10 @@
     const richEd = $('ovRichEditor');
     if (richEd) {
       const wBox = richEd.closest('.ov-word-box'); if (wBox) wBox.classList.remove('is-editing-item');
-      if (wasEditing) { richEd.textContent = ''; richEd.blur(); syncEditorAutoContrast('#111827'); }
+      pendingTypingStyle = null;
+    if ($('ovWordEmojiTray')) $('ovWordEmojiTray').classList.add('hidden');
+    if ($('btnWordEmoji')) $('btnWordEmoji').setAttribute('aria-expanded', 'false');
+    if (wasEditing) { richEd.textContent = ''; richEd.blur(); syncEditorAutoContrast('#111827'); }
     }
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = '+ 추가'; $('btnOvAddText').classList.remove('is-check'); }
     if ($('btnOvWordCancel')) $('btnOvWordCancel').classList.add('hidden');
@@ -1652,6 +1716,29 @@
             duplicateSelected: () => { if (window.OverlayEditor.duplicateSelected()) toast('개체 복제 완료'); },
             reorderSelected: (d) => { window.OverlayEditor.reorderSelected(d); },
             getCurrentTextInput: () => ($('ovRichEditor') ? $('ovRichEditor').textContent : ''),
+            getRichPhrasePayload: () => {
+              const ed = $('ovRichEditor');
+              if (ed && ed.textContent.trim()) {
+                const runs = extractRunsFromRichEl(ed);
+                return { text: runs.map((r) => r.text).join('').trim(), runs, fontFamily: state.ovStyle.fontFamily, fontSize: state.ovStyle.fontSize, color: state.ovStyle.color, bgColor: state.ovStyle.bgColor || '', bgOpacity: state.ovStyle.bgOpacity != null ? state.ovStyle.bgOpacity : 85, bgStyle: state.ovStyle.bgStyle || 'stroke', bgPad: state.ovStyle.bgPad != null ? state.ovStyle.bgPad : 100, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', align: state.ovStyle.align || 'center', lineHeight: state.ovStyle.lineHeight || 1.3, shadow: !!state.ovStyle.shadow, opacity: state.ovStyle.opacity != null ? state.ovStyle.opacity : 100 };
+              }
+              const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
+              if (sel && sel.kind === 'text' && (sel.text || '').trim()) {
+                return { text: sel.text, runs: Array.isArray(sel.runs) ? sel.runs.map((r) => Object.assign({}, r)) : null, fontFamily: sel.fontFamily, fontSize: Math.max(2, Math.min(60, Math.round((sel.fontRatio || 0.1) * 200))), color: sel.color, bgColor: sel.bgColor || '', bgOpacity: sel.bgOpacity != null ? sel.bgOpacity : 85, bgStyle: sel.bgStyle || 'stroke', bgPad: sel.bgPad != null ? sel.bgPad : 100, bold: !!sel.bold, underline: (sel.runs && sel.runs[0] && sel.runs[0].underline) || 'none', align: sel.align || 'center', lineHeight: sel.lineHeight || 1.3, shadow: !!sel.shadow, opacity: sel.opacity != null ? sel.opacity : 100 };
+              }
+              return null;
+            },
+            applyRichPhrase: (ph) => {
+              if (!ph || !window.OverlayEditor) return;
+              closeInlineEdit(true);
+              const jobs = [window.ProStudio.loadFontLazy(ph.fontFamily || "'Noto Sans KR', sans-serif")];
+              if (Array.isArray(ph.runs)) ph.runs.forEach((r) => { if (r && r.fontFamily) jobs.push(window.ProStudio.loadFontLazy(r.fontFamily)); });
+              Promise.allSettled(jobs).then(() => {
+                const st = { fontFamily: ph.fontFamily || state.ovStyle.fontFamily, fontSize: ph.fontSize || 22, color: ph.color || '#ffffff', bgColor: ph.bgColor || '', bgOpacity: ph.bgOpacity != null ? ph.bgOpacity : 85, bgStyle: ph.bgStyle || 'stroke', bgPad: ph.bgPad != null ? ph.bgPad : 100, bold: !!ph.bold, align: ph.align || 'center', lineHeight: ph.lineHeight || 1.3, shadow: !!ph.shadow, opacity: ph.opacity != null ? ph.opacity : 100 };
+                const it = window.OverlayEditor.addText(Array.isArray(ph.runs) && ph.runs.length ? ph.runs : ph.text, st);
+                if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); toast('저장된 문구·서식 그대로 불러옴'); }
+              });
+            },
             getReferencedBlobUrls: () => {
               const s = window.OverlayEditor && window.OverlayEditor.getActiveBlobUrls ? window.OverlayEditor.getActiveBlobUrls() : new Set();
               state.photos.forEach((p) => {
@@ -1902,12 +1989,33 @@
     };
     const richEd = $('ovRichEditor');
     if (richEd) {
+      richEd.addEventListener('beforeinput', (ev) => {
+        if (isComposing || !pendingTypingStyle || ev.inputType !== 'insertText' || !ev.data) return;
+        ev.preventDefault();
+        const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+        const rng = sel.getRangeAt(0); if (!richEd.contains(rng.commonAncestorContainer)) return;
+        rng.deleteContents();
+        const sp = createStyledSpan(ev.data, pendingTypingStyle, false);
+        rng.insertNode(sp);
+        const nr = document.createRange(); nr.setStart(sp.firstChild, ev.data.length); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange();
+        ensureParagraphWrappers(richEd);
+        if (state.inlineEditId) commitInlineEditToItem();
+      });
       richEd.addEventListener('compositionstart', () => { isComposing = true; });
-      richEd.addEventListener('compositionend', () => { isComposing = false; if (state.inlineEditId) commitInlineEditToItem(); });
-      richEd.addEventListener('input', () => { if (syncingOvUI || isComposing || !window.OverlayEditor) return; if (state.inlineEditId) commitInlineEditToItem(); });
-      richEd.addEventListener('keyup', () => { captureRichRange(richEd); syncWordBarFromCursor(richEd); });
-      richEd.addEventListener('click', () => { captureRichRange(richEd); syncWordBarFromCursor(richEd); });
-      bindPlainPaste(richEd, () => { if (state.inlineEditId) commitInlineEditToItem(); });
+      richEd.addEventListener('compositionend', (ev) => {
+        isComposing = false;
+        if (pendingTypingStyle && ev && ev.data) wrapTextBeforeCaret(richEd, ev.data, pendingTypingStyle);
+        ensureParagraphWrappers(richEd);
+        if (state.inlineEditId) commitInlineEditToItem();
+      });
+      richEd.addEventListener('input', () => {
+        if (syncingOvUI || isComposing || !window.OverlayEditor) return;
+        ensureParagraphWrappers(richEd);
+        if (state.inlineEditId) commitInlineEditToItem();
+      });
+      richEd.addEventListener('keyup', (ev) => { if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key)) pendingTypingStyle = null; captureRichRange(richEd); syncWordBarFromCursor(richEd); });
+      richEd.addEventListener('click', () => { pendingTypingStyle = null; captureRichRange(richEd); syncWordBarFromCursor(richEd); });
+      bindPlainPaste(richEd, () => { ensureParagraphWrappers(richEd); if (state.inlineEditId) commitInlineEditToItem(); });
     }
     on('btnOvWordCancel', 'click', () => { if (state.inlineEditId) cancelInlineEdit(); else exitWordEditMode(true); });
     on('btnOvAddText', 'click', () => {
@@ -1926,23 +2034,13 @@
       const btn = e.target.closest('.font-opt-btn'); if (!btn || !isUnlocked()) return;
       const fam = btn.dataset.fam; state.ovStyle.fontFamily = fam; if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(fam); closeFontModal();
       if (window.ProStudio && window.ProStudio.loadFontLazy) window.ProStudio.loadFontLazy(fam);
-      if (state.inlineEditId) { applyRichOrWhole({ fontFamily: fam }); return; }
-      const targetEl = getActiveRichTarget();
-      if (targetEl && savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)) { const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(savedRichRange); } applyStyleToRichSelection(targetEl, { fontFamily: fam }, false); if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, true); } }
-      else if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontFamily: fam }, true);
+      if (applyRichOrWhole({ fontFamily: fam })) return;
+      if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fontFamily: fam }, true);
     });
 
     const wbEl = $('ovWordBar');
     if (wbEl) wbEl.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest('button')) e.preventDefault(); });
-    const applyWordInlineFmt = (patch) => {
-      if (state.inlineEditId) { return applyRichOrWhole(patch); }
-      const targetEl = getActiveRichTarget();
-      if (targetEl && (document.activeElement === targetEl || (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)))) {
-        applyStyleToRichSelection(targetEl, patch, false);
-        return true;
-      }
-      return false;
-    };
+    const applyWordInlineFmt = (patch) => applyRichOrWhole(patch);
     on('btnWordBold', 'click', () => { if (!isUnlocked()) return; state.ovStyle.bold = !state.ovStyle.bold; syncWordBarUI(); if (!applyWordInlineFmt({ bold: state.ovStyle.bold }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ bold: state.ovStyle.bold }, true); });
     on('btnWordUnderline', 'click', () => { if (!isUnlocked()) return; const seq = ['none', 'solid', 'dashed', 'double']; const next = seq[(seq.indexOf(state.ovStyle.underline || 'none') + 1) % seq.length]; state.ovStyle.underline = next; syncWordBarUI(); if (!applyWordInlineFmt({ underline: next }) && window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text' && Array.isArray(sel.runs)) window.OverlayEditor.updateSelected({ runs: sel.runs.map((r) => Object.assign({}, r, { underline: next })) }, true); } });
     const stepWordSize = (d) => { if (!isUnlocked()) return; const cur = Number(state.ovStyle.fontSize) || 20; const amt = d < 0 ? (cur <= 10 ? 1 : 2) : (cur < 10 ? 1 : 2); const next = Math.max(2, Math.min(60, cur + (d < 0 ? -amt : amt))); state.ovStyle.fontSize = next; syncWordBarUI(); syncTextSizeSliderUI(); if (!applyWordInlineFmt({ fontSize: next }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: next }, true); };
@@ -1953,7 +2051,29 @@
     const syncMarksUI = (onM) => { if ($('ovRichEditor')) $('ovRichEditor').classList.toggle('show-marks', !!onM); if ($('btnWordMarks')) { $('btnWordMarks').classList.toggle('active', !!onM); $('btnWordMarks').setAttribute('aria-pressed', onM ? 'true' : 'false'); } };
     let marksOn = true; try { marksOn = (localStorage.getItem('picbox_word_marks') !== '0'); } catch (_) {}
     syncMarksUI(marksOn);
-    on('btnWordMarks', 'click', () => { if (!isUnlocked()) return; marksOn = !marksOn; syncMarksUI(marksOn); try { localStorage.setItem('picbox_word_marks', marksOn ? '1' : '0'); } catch (_) {} toast(marksOn ? '문단부호(↵/¶) 표시 ON (저장 미포함)' : '문단부호 표시 OFF'); });
+    on('btnWordMarks', 'click', () => { if (!isUnlocked()) return; marksOn = !marksOn; syncMarksUI(marksOn); try { localStorage.setItem('picbox_word_marks', marksOn ? '1' : '0'); } catch (_) {} toast(marksOn ? '엔터(↵) 표시 ON (저장 미포함)' : '엔터(↵) 표시 OFF'); });
+    const renderWordEmojiTray = () => {
+      const tray = $('ovWordEmojiTray'), grps = (window.ProStudio && window.ProStudio.EMOJI_GROUPS) ? window.ProStudio.EMOJI_GROUPS : [];
+      if (!tray || !grps.length) return; tray.textContent = '';
+      const tabs = document.createElement('div'); tabs.className = 'ov-we-tabs';
+      grps.forEach((g, idx) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ov-we-tab' + (wordEmojiCat === idx ? ' active' : ''); b.textContent = g.label; b.onclick = () => { wordEmojiCat = idx; renderWordEmojiTray(); }; tabs.appendChild(b); });
+      const grid = document.createElement('div'); grid.className = 'ov-we-grid';
+      ((grps[wordEmojiCat] && grps[wordEmojiCat].list) || []).forEach((em) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ov-we-btn'; b.textContent = em;
+        b.onclick = () => {
+          const ed = $('ovRichEditor'); if (!ed || !isUnlocked()) return;
+          const sel = window.getSelection(); let rng = (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0) : (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) ? savedRichRange.cloneRange() : null);
+          const sp = createStyledSpan(em, getCurTypingBase(ed), false);
+          if (rng) { rng.deleteContents(); rng.insertNode(sp); } else { ed.appendChild(sp); }
+          if (sel) { const nr = document.createRange(); nr.setStart(sp.firstChild, em.length); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); }
+          ensureParagraphWrappers(ed); if (state.inlineEditId) commitInlineEditToItem(); ed.focus();
+        };
+        grid.appendChild(b);
+      });
+      tray.append(tabs, grid);
+    };
+    if ($('ovWordEmojiTray')) $('ovWordEmojiTray').addEventListener('pointerdown', (e) => { if (e.target && e.target.closest('button')) e.preventDefault(); });
+    on('btnWordEmoji', 'click', () => { if (!isUnlocked()) return; const tray = $('ovWordEmojiTray'), btn = $('btnWordEmoji'); if (!tray || !btn) return; const open = tray.classList.toggle('hidden') === false; btn.classList.toggle('active', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) renderWordEmojiTray(); });
     on('btnWordColor', 'click', () => { if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; captureRichRange(getActiveRichTarget()); window.ProStudio.openColorPicker(state.ovStyle.color || '#ef4444', (hx) => { state.ovStyle.colorTarget = 'text'; applyColorChange(hx, true); syncWordBarUI(); }); });
     on('ovTextShadow', 'click', () => { if (!isUnlocked()) return; state.ovStyle.shadow = !state.ovStyle.shadow; syncOvShadowBtnUI(state.ovStyle.shadow); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true); });
     on('ovTextBgGroup', 'click', (e) => { const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return; state.ovStyle.bgStyle = b.dataset.bg || 'stroke'; syncOvBgBtnUI(state.ovStyle.bgStyle); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgStyle: state.ovStyle.bgStyle }, true); });
@@ -1988,8 +2108,7 @@
       state.ovStyle.color = col;
       syncTextColorTargetUI(); syncEditorAutoContrast(col);
       const targetEl = getActiveRichTarget();
-      if (state.inlineEditId && targetEl) { applyRichOrWhole({ color: col }); return; }
-      if (targetEl && document.activeElement === targetEl) { applyStyleToRichSelection(targetEl, { color: col }, false); if (window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text') window.OverlayEditor.updateSelected({ runs: extractRunsFromRichEl(targetEl) }, recordUndo); } return; }
+      if (applyRichOrWhole({ color: col })) return;
       if (window.OverlayEditor) window.OverlayEditor.updateSelected({ color: col }, recordUndo);
     };
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });

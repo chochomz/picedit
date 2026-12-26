@@ -385,15 +385,30 @@ window.OverlayEditor = (function () {
     const list = getDrawLayers(false);
     const activeId = filterCfg.activeDrawLayer || '';
     const maxLy = window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2;
-    const isLandscape = imgRect.w > imgRect.h * 1.04;
-    sideLayerBar.dataset.dir = isLandscape ? 'bottom' : 'right';
-    if (isLandscape) {
-      sideLayerBar.style.left = Math.round(imgRect.x + imgRect.w * 0.5) + 'px';
-      sideLayerBar.style.top = Math.min(stageH - 22, Math.round(imgRect.y + imgRect.h)) + 'px';
+    const vr = getViewImgRect();
+    const clL = Math.max(0, vr.x), clR = Math.min(stageW, vr.x + vr.w);
+    const clT = Math.max(0, vr.y), clB = Math.min(stageH, vr.y + vr.h);
+    const spaces = [
+      { dir: 'right',  val: stageW - (vr.x + vr.w) },
+      { dir: 'bottom', val: stageH - (vr.y + vr.h) },
+      { dir: 'left',   val: vr.x },
+      { dir: 'top',    val: vr.y }
+    ];
+    spaces.sort((a, b) => b.val - a.val);
+    const pick = spaces[0].dir;
+    sideLayerBar.dataset.dir = pick;
+    if (pick === 'right') {
+      sideLayerBar.style.left = Math.max(15, Math.min(stageW - 15, Math.round(vr.x + vr.w))) + 'px';
+      sideLayerBar.style.top = Math.round((clT + clB) * 0.5) + 'px';
+    } else if (pick === 'left') {
+      sideLayerBar.style.left = Math.max(15, Math.min(stageW - 15, Math.round(vr.x))) + 'px';
+      sideLayerBar.style.top = Math.round((clT + clB) * 0.5) + 'px';
+    } else if (pick === 'bottom') {
+      sideLayerBar.style.left = Math.round((clL + clR) * 0.5) + 'px';
+      sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y + vr.h))) + 'px';
     } else {
-      const edgeX = Math.min(stageW - 24, Math.round(imgRect.x + imgRect.w));
-      sideLayerBar.style.left = edgeX + 'px';
-      sideLayerBar.style.top = Math.round(imgRect.y + imgRect.h * 0.5) + 'px';
+      sideLayerBar.style.left = Math.round((clL + clR) * 0.5) + 'px';
+      sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y))) + 'px';
     }
     sideLayerBar.textContent = '';
     list.forEach((ly) => {
@@ -636,7 +651,7 @@ window.OverlayEditor = (function () {
     else { work = document.createElement('canvas'); work.width = baseW; work.height = baseH; work.getContext('2d').drawImage(baseCanvas, 0, 0, baseW, baseH); }
     if (window.ProFilters) window.ProFilters.applyAll(work, filterCfg);
     if (window.ProEffects) window.ProEffects.applyEffects(work, filterCfg, false, doubleExpImg);
-    filteredCanvas = work; fitStageToImage(); computeImgRect();
+    filteredCanvas = work; fitStageToImage(); computeImgRect(); syncSideLayerTabs();
   }
 
   function normalizeRuns(runs, fallbackText, fb) {
@@ -657,7 +672,7 @@ window.OverlayEditor = (function () {
       const out = []; let lw = 0;
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i], fpx = fpxList[i];
-        c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}`;
+        c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
         const w = c.measureText(s.text).width; c.restore();
         out.push(Object.assign({}, s, { fpx, w })); lw += w;
       }
@@ -679,7 +694,7 @@ window.OverlayEditor = (function () {
     };
     for (let si = 0; si < segs.length; si++) {
       const s = segs[si], fpx = fpxList[si];
-      c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}`;
+      c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
       const toks = String(s.text || '').match(/(\s+|[A-Za-z0-9_.,!?:;'"()\-]+|[\s\S])/g) || [];
       for (let ti = 0; ti < toks.length; ti++) {
         const tk = toks[ti], tw = c.measureText(tk).width;
@@ -742,14 +757,22 @@ window.OverlayEditor = (function () {
       let curX = lnAl === 'left' ? -m.maxW * 0.5 : (lnAl === 'right' ? (m.maxW * 0.5 - ln.lineW) : -ln.lineW * 0.5);
       for (let si = 0; si < ln.segs.length; si++) {
         const seg = ln.segs[si], col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
-        c.save(); c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}`;
+        c.save(); c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
         if (shadowOn || bgStyle === 'none') { c.shadowColor = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.68)'; c.shadowBlur = Math.max(2, seg.fpx * (shadowOn ? 0.18 : 0.11)); c.shadowOffsetY = Math.max(1, seg.fpx * (shadowOn ? 0.08 : 0.04)); }
+        const emRe = /(?:[\u2600-\u27BF\u2B50\u2B55\u231A-\u23FA\u25AA-\u25FE\u2934-\u2935\u3030\u303D\u3297\u3299]|[\uD83C-\uDBFF][\uDC00-\uDFFF])(?:\uFE0F|\u200D(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])\uFE0F?)*/g;
         if (bgStyle === 'stroke') {
           let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
           if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${customBgAlpha != null ? customBgAlpha : 0.9})`; }
-          c.strokeStyle = stCol; c.lineWidth = Math.max(1.4, seg.fpx * 0.14); c.strokeText(seg.text, curX, ly);
-        }
-        c.fillStyle = col; c.fillText(seg.text, curX, ly);
+          c.strokeStyle = stCol; c.lineWidth = Math.max(1.4, seg.fpx * 0.14);
+          if (emRe.test(seg.text)) {
+            emRe.lastIndex = 0; let tx = curX, pos = 0, mm;
+            while ((mm = emRe.exec(seg.text)) !== null) {
+              if (mm.index > pos) { const pt = seg.text.slice(pos, mm.index); c.strokeText(pt, tx, ly); c.fillStyle = col; c.fillText(pt, tx, ly); tx += c.measureText(pt).width; }
+              c.fillStyle = col; c.fillText(mm[0], tx, ly); tx += c.measureText(mm[0]).width; pos = mm.index + mm[0].length;
+            }
+            if (pos < seg.text.length) { const rest = seg.text.slice(pos); c.strokeText(rest, tx, ly); c.fillStyle = col; c.fillText(rest, tx, ly); }
+          } else { c.strokeText(seg.text, curX, ly); c.fillStyle = col; c.fillText(seg.text, curX, ly); }
+        } else { c.fillStyle = col; c.fillText(seg.text, curX, ly); }
         if (seg.underline && seg.underline !== 'none' && seg.w > 1) {
           const ulW = Math.max(1.0, seg.fpx * 0.064);
           const safeMaxY = ly + Math.min(ln.lineH * 0.44, seg.fpx * 0.53);

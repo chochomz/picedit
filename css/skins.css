@@ -1306,11 +1306,32 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn.is-check {
 }
 /* === PICBOX_V266_END === */
 
-/* === PICBOX_V267_START === */
-.ov-wb-marks { margin-left: auto; min-width: 22px; padding: 0 4px; font-size: 11px; font-weight: 900; }
+/* === PICBOX_V268_START === */
+/* 1) L1/L2/+ 테두리 없는 50% 반투명 둥근원 (경계선 1/2 걸침 · 4방향) */
+.ov-side-layers { gap: 6px !important; }
+.ov-side-layers[data-dir="right"], .ov-side-layers[data-dir="left"] { flex-direction: column !important; transform: translate(-50%, -50%) !important; }
+.ov-side-layers[data-dir="bottom"], .ov-side-layers[data-dir="top"] { flex-direction: row !important; transform: translate(-50%, -50%) !important; }
+.ov-side-layers .ov-slay-btn,
+.ov-side-layers[data-dir="right"] .ov-slay-btn,
+.ov-side-layers[data-dir="left"] .ov-slay-btn,
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn,
+.ov-side-layers[data-dir="top"] .ov-slay-btn {
+  width: 28px !important; min-width: 28px !important; height: 28px !important; padding: 0 !important;
+  border-radius: 50% !important; border: 0 !important; box-shadow: none !important;
+  background: rgba(15, 23, 42, 0.50) !important; color: rgba(255, 255, 255, 0.94) !important;
+  font-size: 10px !important; font-weight: 900 !important; transform: none !important;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.ov-side-layers .ov-slay-btn::before, .ov-side-layers .ov-slay-btn::after { display: none !important; content: none !important; }
+.ov-side-layers .ov-slay-btn.active { background: rgba(2, 132, 199, 0.62) !important; color: #ffffff !important; }
+.ov-side-layers .ov-slay-btn.is-add { background: rgba(15, 23, 42, 0.46) !important; font-size: 15px !important; line-height: 1; }
+.ov-side-layers .ov-slay-btn.muted { opacity: 0.42 !important; text-decoration: line-through; }
+
+/* 2·3) 첫 줄부터 모든 줄 ↵ 엔터 표시 (뒷쪽 ¶ 없음) */
+.ov-wb-marks { margin-left: auto; min-width: 22px; padding: 0 4px; font-size: 12px; font-weight: 900; }
 .ov-wb-col { margin-left: 0 !important; }
-#ovRichEditor.show-marks > div:not(:last-child):not(:has(> br:only-child))::after {
-  content: "↵"; display: inline; margin-left: 1px;
+#ovRichEditor.show-marks > div:not(:has(> br:only-child))::after {
+  content: "↵"; display: inline; margin-left: 2px;
   font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
   color: #0284c7; opacity: 0.62; pointer-events: none; user-select: none; -webkit-user-select: none;
 }
@@ -1319,14 +1340,32 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn.is-check {
   font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
   color: #0284c7; opacity: 0.50; pointer-events: none; user-select: none; -webkit-user-select: none;
 }
-#ovRichEditor.show-marks > div:last-child:not(:empty):not(:has(> br:only-child))::after {
-  content: "¶"; display: inline; margin-left: 2px;
-  font-family: -apple-system, sans-serif; font-size: 0.74em; font-weight: 700;
-  color: #0284c7; opacity: 0.36; pointer-events: none; user-select: none; -webkit-user-select: none;
-}
-#ovRichEditor.bg-slate.show-marks > div:not(:last-child):not(:has(> br:only-child))::after,
-#ovRichEditor.bg-slate.show-marks > div:has(> br:only-child)::before,
-#ovRichEditor.bg-slate.show-marks > div:last-child:not(:empty):not(:has(> br:only-child))::after {
-  color: #7dd3fc;
-}
-/* === PICBOX_V267_END === */
+#ovRichEditor.bg-slate.show-marks > div:not(:has(> br:only-child))::after,
+#ovRichEditor.bg-slate.show-marks > div:has(> br:only-child)::before { color: #7dd3fc; }
+
+/* 5) 문자용 인라인 이모지 버튼·서랍 + 하단 그림자 이동 */
+.ov-wb-emoji { min-width: 28px; padding: 0 5px; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size: 13.5px; }
+.ov-word-emoji-tray { display: flex; flex-direction: column; gap: 3px; padding: 5px 6px; border-bottom: 1.5px solid var(--tool-bd, #93c5fd); background: var(--tool-soft, rgba(2,132,199,.07)); }
+.ov-we-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.ov-we-tab { height: 22px; padding: 0; border: 1px solid var(--pb-bd, #cbd5e1); border-radius: 6px; background: var(--pb-ctrl-bg, #fff); color: var(--pb-sub, #64748b); font-size: 10px; font-weight: 800; cursor: pointer; }
+.ov-we-tab.active { background: var(--tool-soft); border-color: var(--tool-acc); color: var(--tool-txt); }
+.ov-we-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.ov-we-btn { height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size: 16px; cursor: pointer; }
+.ov-we-btn:active { background: var(--tool-soft); transform: scale(.92); }
+.ov-bg-wrap { grid-template-columns: 1.56fr 0.72fr 2.72fr !important; gap: 3px !important; align-items: stretch; }
+.ov-sh-pill { border: 1px solid var(--tool-bd, var(--line)) !important; border-radius: 6px; padding: 0 2px !important; font-size: 9.8px !important; letter-spacing: -0.5px; }
+.ov-sh-pill.on { background: var(--tool-soft) !important; color: var(--tool-txt) !important; box-shadow: inset 0 0 0 1.3px var(--tool-acc); }
+
+/* 6) 입력창 안내 문구 2줄 중앙 정렬 */
+#ovRichEditor.ov-rich-ed:empty::before { white-space: pre-line !important; text-align: center !important; display: block !important; line-height: 1.55 !important; padding-top: 8px; }
+
+/* 7) 기능창 테두리 미세 두껍게 (border-box 정렬 100% 유지) */
+body[data-skin] .card[data-step] { border-width: 2.8px !important; }
+.ps-linked-group { border-width: 2px !important; border-left-width: 4px !important; }
+.ps-linked-group .ps-sec-card { border-width: 1.8px !important; border-left-width: 3.5px !important; }
+.ps-tool-btn, .ov-word-box, .ps-draw-box, .ps-my-phrases-box { border-width: 2px !important; }
+
+/* 8) 내 저장 문구 리치 색상 dot */
+.ps-mp-use { display: inline-flex; align-items: center; gap: 4px; }
+.ps-mp-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; border: 1px solid rgba(15,23,42,.3); display: inline-block; }
+/* === PICBOX_V268_END === */

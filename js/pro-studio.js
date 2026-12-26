@@ -227,9 +227,24 @@ window.ProStudio = (function () {
     tex: [{ key: 'vignette', label: '비네트', min: 0, max: 100, topKey: true }, { key: 'grain', label: '그레인', min: 0, max: 100, topKey: true }, { key: 'softFocus', label: '소프트포커스', min: 0, max: 100 }]
   });
 
-  function listPhrases() { try { const a = JSON.parse(localStorage.getItem(PHRASE_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.trim()).slice(0, 20) : []; } catch (_) { return []; } }
-  function savePhrase(text) { const c = String(text || '').trim().slice(0, 60); if (!c) return listPhrases(); const l = listPhrases().filter((x) => x !== c); l.unshift(c); if (l.length > 20) l.length = 20; try { localStorage.setItem(PHRASE_KEY, JSON.stringify(l)); } catch (_) {} return l; }
-  function deletePhrase(text) { const l = listPhrases().filter((x) => x !== text); try { localStorage.setItem(PHRASE_KEY, JSON.stringify(l)); } catch (_) {} return l; }
+  function normPhraseEntry(x, idx) {
+    if (typeof x === 'string' && x.trim()) return { id: 'legacy_' + idx + '_' + x.trim().slice(0, 8), text: x.trim().slice(0, 80), legacy: true, color: '#ffffff', fontFamily: "'Noto Sans KR', sans-serif", fontSize: 22, bgStyle: 'stroke', shadow: true, bold: false };
+    if (x && typeof x === 'object' && String(x.text || '').trim()) {
+      const txt = String(x.text).trim().slice(0, 200);
+      return Object.assign({ id: 'ph_' + Date.now() + '_' + idx, color: '#ffffff', fontFamily: "'Noto Sans KR', sans-serif", fontSize: 22, bgStyle: 'stroke', shadow: false, bold: false }, x, { text: txt });
+    }
+    return null;
+  }
+  function listPhrases() { try { const a = JSON.parse(localStorage.getItem(PHRASE_KEY) || '[]'); return Array.isArray(a) ? a.map(normPhraseEntry).filter(Boolean).slice(0, 20) : []; } catch (_) { return []; } }
+  function savePhrase(entryOrText) {
+    let obj = (entryOrText && typeof entryOrText === 'object') ? normPhraseEntry(Object.assign({ id: 'ph_' + Date.now() + '_' + Math.floor(Math.random() * 999) }, entryOrText), 0) : normPhraseEntry(entryOrText, 0);
+    if (!obj) return listPhrases();
+    const l = listPhrases().filter((x) => !(x.id === obj.id || (x.legacy && obj.legacy && x.text === obj.text)));
+    l.unshift(obj); if (l.length > 20) l.length = 20;
+    try { localStorage.setItem(PHRASE_KEY, JSON.stringify(l)); } catch (_) {}
+    return l;
+  }
+  function deletePhrase(idOrText) { const l = listPhrases().filter((x) => x.id !== idOrText && x.text !== idOrText); try { localStorage.setItem(PHRASE_KEY, JSON.stringify(l)); } catch (_) {} return l; }
 
   function normalizeHex(hex) { const s = String(hex || '').trim().replace(/^#/, ''); if (/^[0-9a-f]{6}$/i.test(s)) return '#' + s.toLowerCase(); if (/^[0-9a-f]{3}$/i.test(s)) return '#' + (s[0] + s[0] + s[1] + s[1] + s[2] + s[2]).toLowerCase(); return '#ef4444'; }
   function hexToRgbArr(hex) { const h = normalizeHex(hex).slice(1); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
@@ -1356,19 +1371,28 @@ window.ProStudio = (function () {
     mpHead.appendChild(el('span', 'ps-mp-title', '🔖 내 저장 문구 (' + phrases.length + ')'));
     const bSaveP = el('button', 'ps-mp-add', '+ 문구 저장'); bSaveP.type = 'button';
     bSaveP.addEventListener('click', async () => {
-      const txt = hooks && hooks.getCurrentTextInput ? hooks.getCurrentTextInput() : '';
-      const val = (txt && txt.trim()) ? txt.trim() : ((await askWebInput('내 문구 저장', '자주 쓰는 문구를 입력하세요', '')) || '').trim();
+      const rich = (hooks && hooks.getRichPhrasePayload) ? hooks.getRichPhrasePayload() : null;
+      if (rich && String(rich.text || '').trim()) { savePhrase(rich); toast('문구+서식(색·글꼴·크기·배경) 저장 완료'); renderActivePanel(); return; }
+      const val = ((await askWebInput('내 문구 저장', '자주 쓰는 문구를 입력하세요', '')) || '').trim();
       if (!val) return; savePhrase(val); toast('내 문구 저장 완료'); renderActivePanel();
     });
     mpHead.appendChild(bSaveP); mpBox.appendChild(mpHead);
     const mpTags = el('div', 'ps-mp-tags');
-    if (!phrases.length) mpTags.appendChild(el('span', 'ps-mp-empty', '자주 쓰는 문구를 저장해 두고 한 번에 꺼내 쓰세요.'));
+    if (!phrases.length) mpTags.appendChild(el('span', 'ps-mp-empty', '색상·글꼴·크기를 꾸민 문구를 저장해 두고 그대로 꺼내 쓰세요.'));
     else phrases.forEach((ph) => {
-      const tag = el('span', 'ps-mp-chip'), bUse = el('button', 'ps-mp-use', ph.length > 14 ? ph.slice(0, 14) + '…' : ph);
-      bUse.type = 'button'; bUse.title = ph;
-      bUse.addEventListener('click', () => { if (ensureReady()) applyOneTouchTitle({ text: ph, fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 22 }); });
-      const bDel = el('button', 'ps-mp-del', '×'); bDel.type = 'button'; bDel.setAttribute('aria-label', ph + ' 삭제');
-      bDel.addEventListener('click', (e) => { e.stopPropagation(); deletePhrase(ph); toast('저장 문구 삭제됨'); renderActivePanel(); });
+      const firstLine = String(ph.text || '').replace(/\n+/g, ' ').trim();
+      const tag = el('span', 'ps-mp-chip');
+      const bUse = el('button', 'ps-mp-use'); bUse.type = 'button'; bUse.title = ph.text;
+      if (ph.fontFamily) bUse.style.fontFamily = ph.fontFamily;
+      const cDot = el('span', 'ps-mp-dot'); cDot.style.backgroundColor = ph.color || '#ffffff';
+      bUse.append(cDot, document.createTextNode(firstLine.length > 12 ? firstLine.slice(0, 12) + '…' : firstLine));
+      bUse.addEventListener('click', () => {
+        if (!ensureReady()) return;
+        if (hooks && hooks.applyRichPhrase && !ph.legacy) { hooks.applyRichPhrase(ph); return; }
+        applyOneTouchTitle({ text: ph.text, fam: ph.fontFamily || "'Noto Sans KR', sans-serif", bold: !!ph.bold, bgStyle: ph.bgStyle || 'stroke', shadow: !!ph.shadow, size: ph.fontSize || 22 });
+      });
+      const bDel = el('button', 'ps-mp-del', '×'); bDel.type = 'button'; bDel.setAttribute('aria-label', firstLine + ' 삭제');
+      bDel.addEventListener('click', (e) => { e.stopPropagation(); deletePhrase(ph.id); toast('저장 문구 삭제됨'); renderActivePanel(); });
       tag.append(bUse, bDel); mpTags.appendChild(tag);
     });
     mpBox.appendChild(mpTags); wrap.appendChild(mpBox);

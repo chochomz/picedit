@@ -497,7 +497,7 @@
                             <button type="button" id="btnOvFontPopup" class="ov-font-btn ov-wb-font"><span id="ovFontCurLabel">본고딕</span><span aria-hidden="true">▾</span></button>
                             <button type="button" id="btnWordBold" class="ov-wb-btn" title="굵게" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6 4h5a3 3 0 0 1 0 6H6zm0 6h5.5a3 3 0 0 1 0 6H6z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
                             <button type="button" id="btnWordUnderline" class="ov-wb-btn ov-wb-ul" title="밑줄 (없음·실선·점선·이중)" data-ul="none"><svg viewBox="0 0 20 20"><path d="M6 3.5v6.2a4 4 0 0 0 8 0V3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><line x1="4.5" y1="16.2" x2="15.5" y2="16.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="ovWordUlLbl">없음</span></button>
-                            <button type="button" id="ovTextShadow" class="ov-wb-btn ov-wb-txt" title="그림자">그림자</button>
+                            <button type="button" id="btnWordEmoji" class="ov-wb-btn ov-wb-emoji" title="문자용 이모지 넣기 (문자와 함께 적용)" aria-expanded="false">😊</button>
                           </div>
                           <div class="ov-wb-row">
                             <span class="ov-wb-grp" aria-label="선택 글자 크기">
@@ -511,17 +511,19 @@
                               <button type="button" class="ov-wb-btn ov-wb-al active" data-align="center" title="중정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M5.5 9.5h9M4 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
                               <button type="button" class="ov-wb-btn ov-wb-al" data-align="right" title="우정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M8 9.5h9M5 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
                             </span>
-                            <button type="button" id="btnWordMarks" class="ov-wb-btn ov-wb-marks active" title="문단부호(↵/¶) 표시 전환 (저장 미포함)" aria-pressed="true">¶</button>
+                            <button type="button" id="btnWordMarks" class="ov-wb-btn ov-wb-marks active" title="엔터(↵) 위치 표시 전환 (저장 미포함)" aria-pressed="true">↵</button>
                             <button type="button" id="btnWordColor" class="ov-wb-btn ov-wb-col" title="글자 색상 선택"><span id="ovWordColDot" class="ov-wb-cdot"></span></button>
                           </div>
                         </div>
-                        <div id="ovRichEditor" class="ov-rich-ed ov-word-ed show-marks" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 입력 후 [+ 추가] (04 배경 폭에 맞춰 자동 줄바꿈)"></div>
+                        <div id="ovWordEmojiTray" class="ov-word-emoji-tray hidden" aria-label="문자용 이모지 선택"></div>
+                        <div id="ovRichEditor" class="ov-rich-ed ov-word-ed show-marks" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 입력 후 [+ 추가]&#10;(04 배경 폭에 맞춰 자동 줄바꿈)"></div>
                       </div>
-                      <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종">
+                      <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종 및 그림자">
                         <div class="ov-seg-pair ov-bg-seg2">
                           <button type="button" class="ov-seg-btn" data-bg="none">기본</button>
                           <button type="button" class="ov-seg-btn active" data-bg="stroke">글테두리</button>
                         </div>
+                        <button type="button" id="ovTextShadow" class="ov-seg-btn ov-sh-pill" title="그림자">그림자</button>
                         <div class="ov-seg-trio ov-bg-seg3">
                           <button type="button" class="ov-seg-btn" data-bg="rectBg">사각배경</button>
                           <button type="button" class="ov-seg-btn" data-bg="roundBg">둥근</button>
