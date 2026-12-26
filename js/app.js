@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.5';
+  window.__PICBOX_VER = '2.6.6';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -185,16 +185,46 @@
 
   function rgbToHex(col) { if (!col) return ''; const s = String(col).trim(); if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase(); const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i); if (!m) return ''; return '#' + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0')).join(''); }
   function getFontLabelByFam(fam) { const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : []; for (let g = 0; g < grps.length; g++) { const f = grps[g].items.find((x) => x.fam === fam); if (f) return f.name; } return '본고딕'; }
-  function srToEditorPx(sr) { const sz = Math.max(5, Math.min(50, Math.round((sr || 0.10) * 200))); return Math.max(12, Math.min(18, Math.round(10 + sz * 0.2))); }
+  function srToEditorPx(sr) { const sz = Math.max(2, Math.min(50, Math.round((sr || 0.10) * 200))); return Math.max(11, Math.min(28, Math.round(9 + sz * 0.42))); }
 
   function isLightHexColor(hex) {
     const m = String(hex || '').replace('#', '').trim();
     if (m.length !== 6) return false;
     return (parseInt(m.slice(0, 2), 16) * 0.299 + parseInt(m.slice(2, 4), 16) * 0.587 + parseInt(m.slice(4, 6), 16) * 0.114) > 152;
   }
+  function wcagLum(col) {
+    const hx = rgbToHex(col); if (!hx) return 0.2;
+    const m = hx.slice(1);
+    const ch = [0, 2, 4].map((i) => { const v = parseInt(m.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  function wcagContrast(a, b) { const l1 = wcagLum(a), l2 = wcagLum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
   function syncEditorAutoContrast(hexColor) {
-    const light = isLightHexColor(hexColor || state.ovStyle.color || '#111827');
-    if ($('ovRichEditor')) $('ovRichEditor').classList.toggle('dark-bg', light);
+    const ed = $('ovRichEditor'); if (!ed) return;
+    ed.classList.remove('dark-bg', 'bg-slate', 'bg-mixed');
+    const spans = Array.from(ed.querySelectorAll('span[data-color]'));
+    spans.forEach((sp) => sp.removeAttribute('data-halo'));
+    const activeSpans = spans.filter((sp) => (sp.textContent || '').replace(/\u200B/g, '').trim().length > 0);
+    if (!activeSpans.length) {
+      const c = rgbToHex(hexColor || state.ovStyle.color || '#111827') || '#111827';
+      if (wcagContrast('#ffffff', c) < 3.0) ed.classList.add('bg-slate');
+      return;
+    }
+    let lowW = 0, lowS = 0;
+    activeSpans.forEach((sp) => {
+      const c = rgbToHex(sp.dataset.color) || '#111827';
+      if (wcagContrast('#ffffff', c) < 3.0) lowW++;
+      if (wcagContrast('#1e293b', c) < 3.0) lowS++;
+    });
+    if (lowW > 0 && lowS > 0) {
+      ed.classList.add('bg-mixed');
+      activeSpans.forEach((sp) => {
+        const c = rgbToHex(sp.dataset.color) || '#111827';
+        if (wcagContrast('#e2e8f0', c) < 2.6) sp.dataset.halo = wcagLum(c) > 0.35 ? 'dark' : 'light';
+      });
+    } else if (lowW > 0) {
+      ed.classList.add('bg-slate');
+    }
   }
   function extractRunsFromRichEl(rootEl, fallbackStyle) {
     const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', align: state.ovStyle.align || 'center', sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
@@ -205,7 +235,7 @@
       if (node.nodeType !== 1) return; if (node.tagName === 'BR') { pushSeg('\n', curSt); return; }
       if ((node.tagName === 'DIV' || node.tagName === 'P') && !isFirst && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) pushSeg('\n', curSt);
       const nextSt = Object.assign({}, curSt);
-      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.025, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
+      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.01, Math.min(0.25, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
       if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily; if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); if (node.style.textAlign && !node.dataset.align) nextSt.align = node.style.textAlign; }
       for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], nextSt, i === 0);
     };
@@ -337,7 +367,7 @@
 
   function getCurrentParagraphSize(ed) {
     const nodes = getCursorParagraphNodes(ed);
-    for (let i = 0; i < nodes.length; i++) { const n = nodes[i]; if (n.nodeType === 1) { if (n.dataset && n.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(n.dataset.sr) * 200))); const sp = n.querySelector && n.querySelector('span[data-sr]'); if (sp && sp.dataset.sr) return Math.max(5, Math.min(50, Math.round(parseFloat(sp.dataset.sr) * 200))); } }
+    for (let i = 0; i < nodes.length; i++) { const n = nodes[i]; if (n.nodeType === 1) { if (n.dataset && n.dataset.sr) return Math.max(2, Math.min(50, Math.round(parseFloat(n.dataset.sr) * 200))); const sp = n.querySelector && n.querySelector('span[data-sr]'); if (sp && sp.dataset.sr) return Math.max(2, Math.min(50, Math.round(parseFloat(sp.dataset.sr) * 200))); } }
     return state.ovStyle.fontSize || 20;
   }
 
@@ -383,6 +413,7 @@
       };
       Array.from(ed.childNodes).forEach(applyNode);
     }
+    syncEditorAutoContrast(patch.color || state.ovStyle.color);
     commitInlineEditToItem(); return true;
   }
 
@@ -433,9 +464,10 @@
     state.inlineEditId = item.id;
     if (window.ProStudio && window.ProStudio.getTool() !== 'text') window.ProStudio.setTool('text');
     window.OverlayEditor.setEditingId(item.id);
-    const baseSr = item.kind === 'text' ? (item.fontRatio || 0.10) : (item.textSizeRatio || 0.08);
+    const firstRun = item.kind === 'text' ? (Array.isArray(item.runs) && item.runs[0]) : (Array.isArray(item.innerRuns) && item.innerRuns[0]);
+    const baseSr = (firstRun && Number(firstRun.sizeRatio) > 0) ? Number(firstRun.sizeRatio) : (item.kind === 'text' ? (item.fontRatio || 0.10) : (item.textSizeRatio || 0.08));
     state.ovStyle.lineHeight = Number(item.lineHeight || 1.3);
-    state.ovStyle.fontSize = Math.max(5, Math.min(50, Math.round(baseSr * 200)));
+    state.ovStyle.fontSize = Math.max(2, Math.min(50, Math.round(baseSr * 200)));
     if (item.kind === 'text') {
       state.ovStyle.fontFamily = item.fontFamily || state.ovStyle.fontFamily;
       state.ovStyle.bold = !!item.bold; state.ovStyle.align = item.align || 'center';
@@ -454,6 +486,7 @@
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = '✓ 확인'; $('btnOvAddText').classList.add('is-check'); }
     if ($('btnOvWordCancel')) $('btnOvWordCancel').classList.remove('hidden');
     syncWordBarUI(); syncOvBgBtnUI(state.ovStyle.bgStyle); syncOvShadowBtnUI(state.ovStyle.shadow); syncTextColorTargetUI();
+    if (window.OverlayEditor.sampleItemBgHex) { const bgHx = window.OverlayEditor.sampleItemBgHex(item.id); if (bgHx && wcagContrast(bgHx, state.ovStyle.color || '#ffffff') < 2.0 && (!item.bgStyle || item.bgStyle === 'none')) toast('04 배경과 문자색이 비슷합니다 · 색상을 조정해 보세요'); }
     scrollToRichEditor();
     setTimeout(() => { if (state.inlineEditId !== item.id) return; try { richEd.focus({ preventScroll: true }); } catch (_) { richEd.focus(); } const r = document.createRange(); r.selectNodeContents(richEd); r.collapse(false); const s = window.getSelection(); if (s) { s.removeAllRanges(); s.addRange(r); } captureRichRange(richEd); syncWordBarFromCursor(richEd); }, 60);
   }
@@ -480,7 +513,7 @@
     const richEd = $('ovRichEditor');
     if (richEd) {
       const wBox = richEd.closest('.ov-word-box'); if (wBox) wBox.classList.remove('is-editing-item');
-      if (wasEditing) { richEd.textContent = ''; richEd.blur(); }
+      if (wasEditing) { richEd.textContent = ''; richEd.blur(); syncEditorAutoContrast('#111827'); }
     }
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = '+ 추가'; $('btnOvAddText').classList.remove('is-check'); }
     if ($('btnOvWordCancel')) $('btnOvWordCancel').classList.add('hidden');
@@ -501,8 +534,8 @@
       const pad = Math.max(30, Math.min(200, Number(state.ovStyle.bgPad) || 100));
       sl.min = '30'; sl.max = '200'; sl.step = '5'; sl.value = String(pad); vl.textContent = pad + '%';
     } else {
-      const sz = Math.max(5, Math.min(50, Number(state.ovStyle.fontSize) || 20));
-      sl.min = '5'; sl.max = '50'; sl.step = '1'; sl.value = String(sz); vl.textContent = String(sz);
+      const sz = Math.max(2, Math.min(50, Number(state.ovStyle.fontSize) || 20));
+      sl.min = '2'; sl.max = '50'; sl.step = '1'; sl.value = String(sz); vl.textContent = String(sz);
     }
   }
   function syncWordBarUI() {
@@ -588,7 +621,7 @@
       syncTextColorTargetUI();
     } else if (sel.kind === 'text') {
       if (window.ProStudio && window.ProStudio.getTool() !== 'text') window.ProStudio.setTool('text');
-      state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif"; state.ovStyle.fontSize = Math.max(5, Math.min(50, Math.round((sel.fontRatio || 0.1) * 200)));
+      const fRun = Array.isArray(sel.runs) && sel.runs[0]; state.ovStyle.fontFamily = sel.fontFamily || "'Noto Sans KR', sans-serif"; state.ovStyle.fontSize = Math.max(2, Math.min(50, Math.round(((fRun && Number(fRun.sizeRatio) > 0) ? Number(fRun.sizeRatio) : (sel.fontRatio || 0.1)) * 200)));
       state.ovStyle.bold = !!sel.bold; state.ovStyle.bgStyle = sel.bgStyle || 'stroke'; state.ovStyle.bgPad = sel.bgPad != null ? Number(sel.bgPad) : 100; state.ovStyle.shadow = !!sel.shadow;
       state.ovStyle.bgColor = sel.bgColor || ''; state.ovStyle.bgOpacity = sel.bgOpacity != null ? sel.bgOpacity : 85;
       state.ovStyle.lineHeight = sel.lineHeight || 1.3; state.ovStyle.align = sel.align || 'center';
@@ -1912,7 +1945,7 @@
     };
     on('btnWordBold', 'click', () => { if (!isUnlocked()) return; state.ovStyle.bold = !state.ovStyle.bold; syncWordBarUI(); if (!applyWordInlineFmt({ bold: state.ovStyle.bold }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ bold: state.ovStyle.bold }, true); });
     on('btnWordUnderline', 'click', () => { if (!isUnlocked()) return; const seq = ['none', 'solid', 'dashed', 'double']; const next = seq[(seq.indexOf(state.ovStyle.underline || 'none') + 1) % seq.length]; state.ovStyle.underline = next; syncWordBarUI(); if (!applyWordInlineFmt({ underline: next }) && window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text' && Array.isArray(sel.runs)) window.OverlayEditor.updateSelected({ runs: sel.runs.map((r) => Object.assign({}, r, { underline: next })) }, true); } });
-    const stepWordSize = (d) => { if (!isUnlocked()) return; const next = Math.max(5, Math.min(50, (Number(state.ovStyle.fontSize) || 20) + d)); state.ovStyle.fontSize = next; syncWordBarUI(); syncTextSizeSliderUI(); if (!applyWordInlineFmt({ fontSize: next }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: next }, true); };
+    const stepWordSize = (d) => { if (!isUnlocked()) return; const cur = Number(state.ovStyle.fontSize) || 20; const amt = d < 0 ? (cur <= 10 ? 1 : 2) : (cur < 10 ? 1 : 2); const next = Math.max(2, Math.min(50, cur + (d < 0 ? -amt : amt))); state.ovStyle.fontSize = next; syncWordBarUI(); syncTextSizeSliderUI(); if (!applyWordInlineFmt({ fontSize: next }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: next }, true); };
     on('btnWordSizeDec', 'click', () => stepWordSize(-2));
     on('btnWordSizeInc', 'click', () => stepWordSize(2));
     on('btnWordLH', 'click', () => { if (!isUnlocked()) return; const steps = [1.1, 1.3, 1.5, 1.8, 2.1]; const cur = Number(state.ovStyle.lineHeight || 1.3); const idx = steps.findIndex((x) => Math.abs(x - cur) < 0.08); state.ovStyle.lineHeight = steps[(idx + 1) % steps.length]; syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ lineHeight: state.ovStyle.lineHeight }, true); });
@@ -1929,7 +1962,7 @@
         if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgPad: pad }, false);
         return;
       }
-      const v = Math.max(5, Math.min(50, Number(e.target.value) || 20)); state.ovStyle.fontSize = v;
+      const v = Math.max(2, Math.min(50, Number(e.target.value) || 20)); state.ovStyle.fontSize = v;
       if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(v); syncWordBarUI();
       if (!applyWordInlineFmt({ fontSize: v }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: v }, false);
     });

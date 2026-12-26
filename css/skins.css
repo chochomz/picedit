@@ -1279,3 +1279,29 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn.is-check {
   color: #a7f3d0 !important;
 }
 /* === PICBOX_V265_END === */
+
+/* === PICBOX_V266_START === */
+#ovRichEditor.ov-rich-ed.ov-word-ed {
+  background: #ffffff !important;
+  color: #111827 !important;
+  caret-color: #0284c7;
+  transition: background-color .18s ease, color .18s ease;
+}
+#ovRichEditor.ov-rich-ed.ov-word-ed.dark-bg,
+#ovRichEditor.ov-rich-ed.ov-word-ed.bg-slate {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  caret-color: #38bdf8;
+}
+#ovRichEditor.ov-rich-ed.ov-word-ed.bg-mixed {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  caret-color: #0284c7;
+}
+#ovRichEditor.ov-rich-ed span[data-halo="dark"] {
+  text-shadow: 0 0 3px rgba(15, 23, 42, 0.90), 0 1px 2px rgba(15, 23, 42, 0.65);
+}
+#ovRichEditor.ov-rich-ed span[data-halo="light"] {
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.94), 0 1px 2px rgba(255, 255, 255, 0.72);
+}
+/* === PICBOX_V266_END === */
