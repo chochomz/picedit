@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.6.3" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.6.4" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.6.3" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.6.4" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.6.3" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.6.3" />
+  <link rel="stylesheet" href="./css/app.css?v=2.6.4" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.6.4" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -440,25 +440,12 @@
                   <div id="ovStage" class="ov-stage">
                     <div id="ovEmpty" class="crop-empty">02번 사진선택/불러오기 또는
 배경·테두리 기능에서 불러와서 작업하세요.</div>
-                    <div id="ovInlineWrap" class="ov-inline-wrap hidden">
-                      <div id="ovInlineTools" class="ov-inline-tools">
-                        <button type="button" id="btnInlineFont" class="ov-in-btn" title="현재 문단 글꼴 변경">글꼴▾</button>
-                        <label class="adj-switch ov-in-sw" for="ovInlineModeChk" aria-label="크기 또는 줄간격 선택">
-                          <input type="checkbox" id="ovInlineModeChk" class="ratio-chk" />
-                          <span class="ratio-lbl lbl-lock">크기</span>
-                          <span class="ratio-track"><span class="ratio-thumb"></span></span>
-                          <span class="ratio-lbl lbl-free">줄간격</span>
-                        </label>
-                        <span class="ov-in-sz-grp" aria-label="글자 크기 또는 줄간격 조절">
-                          <button type="button" id="btnInlineDec" class="ov-in-btn sz-btn" title="감소">-</button>
-                          <span id="ovInlineSizeVal" class="ov-in-sz-val">20</span>
-                          <button type="button" id="btnInlineInc" class="ov-in-btn sz-btn" title="증가">+</button>
-                        </span>
-                        <button type="button" id="btnInlineToWord" class="ov-in-btn word-btn" title="20줄 워드창에서 넓게 편집">편집</button>
-                        <button type="button" id="btnInlineDone" class="ov-in-btn done">완료</button>
-                      </div>
-                      <div id="ovInlineEditor" class="ov-inline-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 문자 편집"></div>
-                      <div id="ovInlineResize" class="ov-inline-resize" title="드래그 확대·축소" aria-hidden="true">↘</div>
+                    <div id="ovDirectEdit" class="ov-direct-edit hidden" aria-label="점선 테두리 직접 편집창">
+                      <button type="button" id="btnDirectDone" class="ov-de-btn ov-de-done" title="편집 완료" aria-label="편집 완료">✓</button>
+                      <button type="button" id="btnDirectMove" class="ov-de-btn ov-de-move" title="끌어서 이동" aria-label="끌어서 이동">✥ 이동</button>
+                      <div id="ovDirectEditor" class="ov-direct-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="이미지 위 직접 문자 편집"></div>
+                      <div id="ovDirectWrapW" class="ov-de-wrapw" title="드래그 가로폭·줄바꿈 조절" aria-hidden="true"></div>
+                      <div id="ovDirectResize" class="ov-de-resize" title="드래그 확대·축소" aria-hidden="true">↘</div>
                     </div>
                   </div>
                   <div class="edge-scroll-rail right" aria-hidden="true"><span class="edge-rail-arr">▲</span><span class="edge-rail-bar"></span><span class="edge-rail-arr">▼</span></div>
@@ -534,7 +521,7 @@
                             <button type="button" id="btnWordColor" class="ov-wb-btn ov-wb-col" title="글자 색상 선택"><span id="ovWordColDot" class="ov-wb-cdot"></span></button>
                           </div>
                         </div>
-                        <div id="ovRichEditor" class="ov-rich-ed ov-word-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 자유롭게 입력 (최대 20줄 확장 · 길게 눌러 복사/이동 가능)"></div>
+                        <div id="ovRichEditor" class="ov-rich-ed ov-word-ed" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 입력 후 [+ 추가] (04 배경 폭에 맞춰 자동 줄바꿈)"></div>
                       </div>
                       <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종">
                         <div class="ov-seg-pair ov-bg-seg2">
@@ -694,19 +681,19 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.6.3"></script>
-  <script src="./js/skin.js?v=2.6.3"></script>
-  <script src="./js/presets.js?v=2.6.3"></script>
-  <script src="./js/gif-encoder.js?v=2.6.3"></script>
-  <script src="./js/crop-snap.js?v=2.6.3"></script>
-  <script src="./js/filter-engine.js?v=2.6.3"></script>
-  <script src="./js/pro-filters.js?v=2.6.3"></script>
-  <script src="./js/pro-effects.js?v=2.6.3"></script>
-  <script src="./js/preset-db.js?v=2.6.3"></script>
-  <script src="./js/pro-studio.js?v=2.6.3"></script>
-  <script src="./js/draw-engine.js?v=2.6.3"></script>
-  <script src="./js/overlay-editor.js?v=2.6.3"></script>
-  <script src="./js/converter.js?v=2.6.3"></script>
-  <script src="./js/app.js?v=2.6.3"></script>
+  <script src="./js/gate.js?v=2.6.4"></script>
+  <script src="./js/skin.js?v=2.6.4"></script>
+  <script src="./js/presets.js?v=2.6.4"></script>
+  <script src="./js/gif-encoder.js?v=2.6.4"></script>
+  <script src="./js/crop-snap.js?v=2.6.4"></script>
+  <script src="./js/filter-engine.js?v=2.6.4"></script>
+  <script src="./js/pro-filters.js?v=2.6.4"></script>
+  <script src="./js/pro-effects.js?v=2.6.4"></script>
+  <script src="./js/preset-db.js?v=2.6.4"></script>
+  <script src="./js/pro-studio.js?v=2.6.4"></script>
+  <script src="./js/draw-engine.js?v=2.6.4"></script>
+  <script src="./js/overlay-editor.js?v=2.6.4"></script>
+  <script src="./js/converter.js?v=2.6.4"></script>
+  <script src="./js/app.js?v=2.6.4"></script>
 </body>
 </html>

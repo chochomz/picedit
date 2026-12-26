@@ -12,7 +12,7 @@ window.OverlayEditor = (function () {
   let drawLayerCanvases = new Map(), liveStrokeCanvas = null, drawView = { zoom: 1, panX: 0, panY: 0 };
   let drawCursor = { visible: false, tipX: 0, tipY: 0, padX: 0, padY: 0, drawing: false, moving: false, pickColor: '' };
   let stagePointers = new Map(), stagePinch = null, activeDrawStroke = null, viewAnimRaf = 0;
-  let onDrawColorPickCb = null, onDrawLayerChangeCb = null, sideLayerBar = null;
+  let onDrawColorPickCb = null, onDrawLayerChangeCb = null, onViewChangeCb = null, sideLayerBar = null;
   let cutState = null;
 
   let shapePhotoPanId = null;
@@ -652,23 +652,85 @@ window.OverlayEditor = (function () {
     }
     return lines;
   }
-  function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult) {
+  function wrapRichParagraph(c, segs, fpxList, maxTextW, paraAlign) {
+    if (!(maxTextW > 0)) {
+      const out = []; let lw = 0;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i], fpx = fpxList[i];
+        c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}`;
+        const w = c.measureText(s.text).width; c.restore();
+        out.push(Object.assign({}, s, { fpx, w })); lw += w;
+      }
+      return [{ segs: out, lineW: lw, align: paraAlign }];
+    }
+    const lines = []; let curSegs = [], curW = 0;
+    const sameStyle = (a, b) => a && b && a.fontFamily === b.fontFamily && a.color === b.color && !!a.bold === !!b.bold && (a.underline || 'none') === (b.underline || 'none') && Math.abs((a.fpx || 0) - (b.fpx || 0)) < 0.05;
+    const pushTok = (s, fpx, text, tw) => {
+      if (!text) return;
+      const last = curSegs[curSegs.length - 1];
+      if (last && sameStyle(last, Object.assign({}, s, { fpx }))) { last.text += text; last.w += tw; }
+      else curSegs.push(Object.assign({}, s, { text, fpx, w: tw }));
+      curW += tw;
+    };
+    const flush = () => {
+      while (curSegs.length && /^\s+$/.test(curSegs[curSegs.length - 1].text)) { curW -= curSegs.pop().w; }
+      lines.push({ segs: curSegs, lineW: Math.max(0, curW), align: paraAlign });
+      curSegs = []; curW = 0;
+    };
+    for (let si = 0; si < segs.length; si++) {
+      const s = segs[si], fpx = fpxList[si];
+      c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}`;
+      const toks = String(s.text || '').match(/(\s+|[A-Za-z0-9_.,!?:;'"()\-]+|[\s\S])/g) || [];
+      for (let ti = 0; ti < toks.length; ti++) {
+        const tk = toks[ti], tw = c.measureText(tk).width;
+        if (/^\s+$/.test(tk)) {
+          if (curSegs.length === 0) continue;
+          if (curW + tw > maxTextW) { flush(); continue; }
+          pushTok(s, fpx, tk, tw);
+          continue;
+        }
+        if (curW + tw <= maxTextW || (curSegs.length === 0 && tw <= maxTextW)) {
+          pushTok(s, fpx, tk, tw);
+        } else if (tw <= maxTextW) {
+          flush();
+          pushTok(s, fpx, tk, tw);
+        } else {
+          for (let ci = 0; ci < tk.length; ci++) {
+            const ch = tk.charAt(ci), cw = c.measureText(ch).width;
+            if (curW + cw > maxTextW && curSegs.length > 0) flush();
+            pushTok(s, fpx, ch, cw);
+          }
+        }
+      }
+      c.restore();
+    }
+    if (curSegs.length || !lines.length) flush();
+    return lines;
+  }
+  function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult, maxTextW) {
     const mult = scaleMult || 1, lh = Math.max(0.85, Math.min(2.5, Number(lineHeightMult) || 1.3));
     const rawLines = splitRunsToLines(runs), measured = [];
     let maxW = 0, totalH = 0, maxFontPx = 6;
+    const defFpx = Math.max(5, (runs[0] ? runs[0].sizeRatio : 0.10) * refMin * mult);
     for (let li = 0; li < rawLines.length; li++) {
-      const segs = rawLines[li], outSegs = [];
-      let lineW = 0, lineMaxF = Math.max(5, (runs[0] ? runs[0].sizeRatio : 0.10) * refMin * mult);
-      for (let si = 0; si < segs.length; si++) {
-        const s = segs[si], fpx = Math.max(5, (s.sizeRatio || 0.10) * refMin * mult);
-        if (fpx > lineMaxF) lineMaxF = fpx; if (fpx > maxFontPx) maxFontPx = fpx;
-        c.save(); c.font = `${s.bold ? '700' : '400'} ${fpx}px ${s.fontFamily || "'Noto Sans KR', sans-serif"}`;
-        const w = c.measureText(s.text).width; c.restore();
-        outSegs.push(Object.assign({}, s, { fpx, w })); lineW += w;
+      const segs = rawLines[li];
+      const fpxList = segs.map((s) => Math.max(5, (s.sizeRatio || 0.10) * refMin * mult));
+      const paraAl = ((segs.find((s) => s.align) || {}).align) || '';
+      const wrapped = segs.length ? wrapRichParagraph(c, segs, fpxList, maxTextW || 0, paraAl) : [{ segs: [], lineW: 0, align: paraAl }];
+      for (let wi = 0; wi < wrapped.length; wi++) {
+        const wl = wrapped[wi];
+        let lineMaxF = defFpx;
+        for (let si = 0; si < wl.segs.length; si++) {
+          const f = wl.segs[si].fpx || defFpx;
+          if (f > lineMaxF) lineMaxF = f;
+          if (f > maxFontPx) maxFontPx = f;
+        }
+        if (wl.segs.length && lineMaxF > maxFontPx) maxFontPx = lineMaxF;
+        const lineH = lineMaxF * lh;
+        if (wl.lineW > maxW) maxW = wl.lineW;
+        totalH += lineH;
+        measured.push({ segs: wl.segs, lineW: wl.lineW, lineH, lineMaxF, align: wl.align });
       }
-      const lineH = lineMaxF * lh; if (lineW > maxW) maxW = lineW; totalH += lineH;
-      const lineAl = (outSegs.find((s) => s.align) || {}).align || '';
-      measured.push({ segs: outSegs, lineW, lineH, lineMaxF, align: lineAl });
     }
     return { lines: measured, maxW, totalH, maxFontPx };
   }
@@ -689,11 +751,11 @@ window.OverlayEditor = (function () {
         }
         c.fillStyle = col; c.fillText(seg.text, curX, ly);
         if (seg.underline && seg.underline !== 'none' && seg.w > 1) {
-          const ulY = ly + seg.fpx * 0.46, ulW = Math.max(1.1, seg.fpx * 0.068);
+          const ulY = ly + seg.fpx * 0.56, ulW = Math.max(1.1, seg.fpx * 0.068);
           c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = col; c.lineWidth = ulW; c.lineCap = 'butt';
           if (seg.underline === 'dashed') c.setLineDash([Math.max(3, seg.fpx * 0.24), Math.max(2, seg.fpx * 0.16)]); else c.setLineDash([]);
           c.beginPath(); c.moveTo(curX, ulY); c.lineTo(curX + seg.w, ulY); c.stroke();
-          if (seg.underline === 'double') { const gap = Math.max(2, ulW * 2.1); c.beginPath(); c.moveTo(curX, ulY + gap); c.lineTo(curX + seg.w, ulY + gap); c.stroke(); }
+          if (seg.underline === 'double') { const gap = Math.max(2.2, ulW * 2.2); c.beginPath(); c.moveTo(curX, ulY + gap); c.lineTo(curX + seg.w, ulY + gap); c.stroke(); }
           c.setLineDash([]);
         }
         c.restore(); curX += seg.w;
@@ -704,12 +766,19 @@ window.OverlayEditor = (function () {
   function measureItemBoxPx(c, it, refW, refH) {
     const refMin = Math.min(refW, refH);
     if (it.kind === 'text') {
-      const m = measureRichLines(c, normalizeRuns(it.runs, it.text || '텍스트', it), refMin, 1, it.lineHeight || 1.3);
+      const runs = normalizeRuns(it.runs, it.text || '텍스트', it);
       const isBoxBg = (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill');
       const bgScale = isBoxBg ? Math.max(0.3, Math.min(2.4, (Number(it.bgPad) || 100) / 100)) : 1;
+      const wrapRatio = (it.maxWidthRatio != null && Number(it.maxWidthRatio) > 0) ? Math.max(0.22, Math.min(0.94, Number(it.maxWidthRatio))) : 0.88;
+      const estF = Math.max(5, (it.fontRatio || 0.10) * refMin);
+      const estPadX = ((it.bgStyle === 'pill') ? estF * 1.18 : (isBoxBg ? estF * 0.96 : estF * 0.84)) * bgScale;
+      const maxTextW = Math.max(24, refW * wrapRatio - estPadX);
+      const m = measureRichLines(c, runs, refMin, 1, it.lineHeight || 1.3, maxTextW);
+      const hasUl = runs.some((r) => r && r.underline && r.underline !== 'none');
       const padX = ((it.bgStyle === 'pill') ? m.maxFontPx * 1.18 : (isBoxBg ? m.maxFontPx * 0.96 : m.maxFontPx * 0.84)) * bgScale;
-      const padY = (isBoxBg ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56) * bgScale;
-      return { w: Math.max(24, m.maxW + padX), h: Math.max(16, m.totalH + padY), rich: m, bgScale };
+      const padY = ((isBoxBg ? m.maxFontPx * 0.64 : m.maxFontPx * 0.56) + (hasUl ? m.maxFontPx * 0.24 : 0)) * bgScale;
+      const isEd = (editingId === it.id);
+      return { w: Math.max(isEd ? 64 : 24, m.maxW + padX), h: Math.max(isEd ? 34 : 16, m.totalH + padY), rich: m, bgScale, padX, padY, maxTextW, wrapRatio };
     }
     if (it.kind === 'emoji') { const sz = Math.max(22, (it.sizeRatio || 0.22) * refMin); return { w: sz, h: sz }; }
     return { w: Math.max(20, (it.w || 0.28) * refW), h: Math.max(18, (it.h || 0.22) * refH) };
@@ -837,16 +906,14 @@ window.OverlayEditor = (function () {
     const isEditingThis = skipTextIfEditing && editingId === it.id;
     c.save(); c.globalAlpha = Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100)); c.translate(cx, cy); if (rotRad) c.rotate(rotRad);
     if (it.kind === 'text') {
-      if (!isEditingThis) {
-        const col = it.color || '#ffffff', light = isLightColor(col), bgs = it.bgStyle || 'stroke';
-        const bgAlpha = Math.max(0, Math.min(1, (it.bgOpacity != null ? Number(it.bgOpacity) : 85) / 100));
-        let bgFill = light ? `rgba(15,23,42,${bgAlpha})` : `rgba(255,255,255,${bgAlpha})`;
-        if (it.bgColor) { const rgb = hexToRgbSimple(it.bgColor); if (rgb) bgFill = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha})`; }
-        if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
-        else if (bgs === 'roundBg') { const rr = Math.min(box.h * 0.44, Math.min(16, box.h * 0.24) * Math.max(0.5, Math.min(1.9, box.bgScale || 1))); drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, rr); c.fillStyle = bgFill; c.fill(); }
-        else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
-        drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha);
-      }
+      const col = it.color || '#ffffff', light = isLightColor(col), bgs = it.bgStyle || 'stroke';
+      const bgAlpha = Math.max(0, Math.min(1, (it.bgOpacity != null ? Number(it.bgOpacity) : 85) / 100));
+      let bgFill = light ? `rgba(15,23,42,${bgAlpha})` : `rgba(255,255,255,${bgAlpha})`;
+      if (it.bgColor) { const rgb = hexToRgbSimple(it.bgColor); if (rgb) bgFill = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha})`; }
+      if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
+      else if (bgs === 'roundBg') { const rr = Math.min(box.h * 0.44, Math.min(16, box.h * 0.24) * Math.max(0.5, Math.min(1.9, box.bgScale || 1))); drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, rr); c.fillStyle = bgFill; c.fill(); }
+      else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
+      if (!isEditingThis) drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha);
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
       c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
@@ -944,6 +1011,7 @@ window.OverlayEditor = (function () {
     const toS = (lx, ly) => clampHandlePt(itemLocalToStage(lx, ly, cx, cy, rotRad));
     const pts = { cx, cy, box, hw, hh, rotRad, topMid: itemLocalToStage(0, -hh, cx, cy, rotRad), rotate: toS(0, -hh - ROT_OFFSET), delete: toS(hw, -hh), resize: toS(hw, hh) };
     if (it.kind === 'text' || isTextableShape(it)) pts.editText = toS(-hw, -hh);
+    if (it.kind === 'text') pts.wrapW = toS(hw, 0);
     if (isStyleableArrow(it)) { pts.arrowStyle = toS(-hw, -hh); pts.arrowSize = toS(0, hh); }
     if (isAsymShape(it)) pts.flipDir = toS(-hw, hh);
     if (isClosedShape(it)) pts.fillPhoto = toS(0, hh);
@@ -964,6 +1032,7 @@ window.OverlayEditor = (function () {
     if (p.arrowSize) { const sc = Number(it.arrowHeadScale) || 1; ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 8.5px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.9 ? 'S' : (sc < 1.2 ? 'M' : (sc < 1.6 ? 'L' : 'XL')), p.arrowSize.x, p.arrowSize.y + 0.5); }
     if (p.flipDir) { ctx.beginPath(); ctx.arc(p.flipDir.x, p.flipDir.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.save(); ctx.translate(p.flipDir.x, p.flipDir.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 4.3, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(2.4, -4.6); ctx.lineTo(4.6, -2.1); ctx.lineTo(1.5, -1.6); ctx.stroke(); ctx.restore(); }
     if (p.fillPhoto) { ctx.beginPath(); ctx.arc(p.fillPhoto.x, p.fillPhoto.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = panOn ? '#059669' : '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.save(); ctx.translate(p.fillPhoto.x, p.fillPhoto.y); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.strokeRect(-4.6, -3.6, 9.2, 7.2); ctx.beginPath(); ctx.arc(-1.8, -1.2, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-4, 2.8); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.6); ctx.lineTo(2.8, -0.4); ctx.lineTo(4.2, 2.8); ctx.stroke(); ctx.restore(); }
+    if (p.wrapW) { ctx.save(); ctx.translate(p.wrapW.x, p.wrapW.y); if (p.rotRad) ctx.rotate(p.rotRad); drawRoundRectPath(ctx, -4.5, -11, 9, 22, 4.5); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-1.2, -5); ctx.lineTo(-1.2, 5); ctx.moveTo(1.2, -5); ctx.lineTo(1.2, 5); ctx.stroke(); ctx.restore(); }
     ctx.beginPath(); ctx.arc(p.resize.x, p.resize.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p.resize.x - 3.5, p.resize.y - 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 3.5); ctx.moveTo(p.resize.x + 0.5, p.resize.y + 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 3.5); ctx.lineTo(p.resize.x + 3.5, p.resize.y + 0.5); ctx.stroke();
     ctx.beginPath(); ctx.arc(p.delete.x, p.delete.y, HANDLE_R, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
@@ -1067,6 +1136,7 @@ window.OverlayEditor = (function () {
       }
     }
     ctx.restore();
+    if (editingId && onViewChangeCb) onViewChangeCb();
   }
 
   function toItemLocal(pt, it) { const vx = pt.x - (imgRect.x + it.x * imgRect.w), vy = pt.y - (imgRect.y + it.y * imgRect.h), rad = (-(it.rot || 0) * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad); return { lx: vx * c - vy * s, ly: vx * s + vy * c }; }
@@ -1074,7 +1144,7 @@ window.OverlayEditor = (function () {
     const p = getHandlePtsStage(it), hitR = HANDLE_HIT / Math.max(1, drawView.zoom * 0.75);
     const check = (k) => p[k] && Math.hypot(pt.x - p[k].x, pt.y - p[k].y) <= hitR;
     if (check('bend')) return 'bend'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize';
-    if (check('fillPhoto')) return 'fillPhoto'; if (check('flipDir')) return 'flipDir'; if (check('delete')) return 'delete'; if (check('resize')) return 'resize'; if (check('rotate')) return 'rotate';
+    if (check('fillPhoto')) return 'fillPhoto'; if (check('flipDir')) return 'flipDir'; if (check('delete')) return 'delete'; if (check('wrapW')) return 'wrapW'; if (check('resize')) return 'resize'; if (check('rotate')) return 'rotate';
     return null;
   }
   function hitTestItem(pt) {
@@ -1088,7 +1158,8 @@ window.OverlayEditor = (function () {
   function getItemScreenBox(id) {
     const it = items.find((x) => x.id === (id || selectedId)); if (!it || !ctx) return null;
     const vr = getViewImgRect(), box = measureItemBoxPx(ctx, it, vr.w, vr.h);
-    return { cx: vr.x + it.x * vr.w, cy: vr.y + it.y * vr.h, w: box.w, h: box.h, rot: it.rot || 0, imgRect: Object.assign({}, vr), stageW, stageH };
+    const refMin = Math.min(vr.w, vr.h);
+    return { cx: vr.x + it.x * vr.w, cy: vr.y + it.y * vr.h, w: box.w, h: box.h, padX: box.padX || 0, padY: box.padY || 0, maxTextW: box.maxTextW || (vr.w * 0.84), refMin, zoom: drawView.zoom || 1, rot: it.rot || 0, imgRect: Object.assign({}, vr), stageW, stageH };
   }
   const getLocalPt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const toNormPt = (pt) => ({ x: Math.max(0, Math.min(1, (pt.x - imgRect.x) / Math.max(1, imgRect.w))), y: Math.max(0, Math.min(1, (pt.y - imgRect.y) / Math.max(1, imgRect.h))) });
@@ -1291,6 +1362,7 @@ window.OverlayEditor = (function () {
       if (h === 'fillPhoto') { if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
       if (h === 'flipDir') { flipSelectedAsym(); return; }
       if (h === 'delete') { deleteSelected(); return; }
+      if (h === 'wrapW') { pushUndo(); drag = { kind: 'wrapW', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startDist: Math.max(12, Math.hypot(vpt.x - cx, vpt.y - cy)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
@@ -1420,6 +1492,11 @@ window.OverlayEditor = (function () {
       const sl = []; if (Math.abs(nx - 0.5) <= SNAP_PX / Math.max(1, imgRect.w)) { nx = 0.5; sl.push('v'); } if (Math.abs(ny - 0.5) <= SNAP_PX / Math.max(1, imgRect.h)) { ny = 0.5; sl.push('h'); }
       snapLines = sl; const key = sl.join('|'); if (key && key !== lastSnapKey && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} } lastSnapKey = key;
       it.x = nx; it.y = ny; requestDraw();
+    } else if (drag.kind === 'wrapW') {
+      drag.moved = true; const loc = toItemLocal(vpt, it);
+      const nextRatio = Math.max(0.22, Math.min(0.94, (Math.max(44, Math.abs(loc.lx) * 2)) / Math.max(1, imgRect.w)));
+      it.maxWidthRatio = Math.round(nextRatio * 1000) / 1000;
+      notifySelect(); requestDraw();
     } else if (drag.kind === 'resize') {
       drag.moved = true; const mult = Math.max(10, Math.hypot(vpt.x - drag.cx, vpt.y - drag.cy)) / drag.startDist;
       if (it.kind === 'text') { const clamped = Math.max(0.025, Math.min(0.25, drag.startFontRatio * mult)), ratio = clamped / Math.max(0.01, drag.startFontRatio); it.fontRatio = clamped; if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.025, Math.min(0.25, (r.sizeRatio || drag.startFontRatio) * ratio)) })); }
@@ -1521,7 +1598,7 @@ window.OverlayEditor = (function () {
   function init(stageNode, opts) {
     destroy(); if (!stageNode) return; stageEl = stageNode;
     onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect;
-    onInlineEditCb = opts && opts.onInlineEdit; onShapePhotoCb = opts && opts.onShapePhoto; onDrawColorPickCb = opts && opts.onDrawColorPick; onDrawLayerChangeCb = opts && opts.onDrawLayerChange;
+    onInlineEditCb = opts && opts.onInlineEdit; onShapePhotoCb = opts && opts.onShapePhoto; onDrawColorPickCb = opts && opts.onDrawColorPick; onDrawLayerChangeCb = opts && opts.onDrawLayerChange; onViewChangeCb = opts && opts.onViewChange;
     canvas = document.createElement('canvas'); canvas.className = 'ov-canvas'; ctx = canvas.getContext('2d');
     stageEl.insertBefore(canvas, stageEl.firstChild);
     sideLayerBar = document.createElement('div'); sideLayerBar.className = 'ov-side-layers hidden'; sideLayerBar.setAttribute('aria-label', '그리기 레이어 빠른 전환');
@@ -1605,8 +1682,8 @@ window.OverlayEditor = (function () {
     const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : false, sizeRatio: baseRatio }];
     const plain = runs.map((r) => r.text).join(''); if (!plain.trim()) return null;
     pushUndo();
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false, bgStyle: (style && style.bgStyle) || 'stroke', bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85, lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3, align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100, isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp) };
-    if (ctx && imgRect.w > 40 && imgRect.h > 40) { const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h), maxW = imgRect.w * 0.86, maxH = imgRect.h * 0.80; if (box.w > maxW || box.h > maxH) { const k = Math.max(0.18, Math.min(maxW / Math.max(1, box.w), maxH / Math.max(1, box.h))); item.fontRatio = Math.max(0.014, item.fontRatio * k); item.runs.forEach((r) => { r.sizeRatio = Math.max(0.014, (r.sizeRatio || item.fontRatio) * k); }); } }
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5, maxWidthRatio: (style && style.maxWidthRatio != null) ? Math.max(0.22, Math.min(0.94, Number(style.maxWidthRatio))) : 0.86, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false, bgStyle: (style && style.bgStyle) || 'stroke', bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85, lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3, align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100, isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp) };
+    if (ctx && imgRect.w > 40 && imgRect.h > 40) { const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h), maxH = imgRect.h * 0.84; if (box.h > maxH) { const k = Math.max(0.28, maxH / Math.max(1, box.h)); item.fontRatio = Math.max(0.02, item.fontRatio * k); item.runs.forEach((r) => { r.sizeRatio = Math.max(0.02, (r.sizeRatio || item.fontRatio) * k); }); } }
     items.push(item); selectedId = item.id; if (item.isAutoNum) syncAutoNumTpl(item); preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
   }
   function getAutoNumItem() { const it = items.find((x) => x.kind === 'text' && x.isAutoNum); return it ? cloneItems([it])[0] : (lastAutoNumTpl ? cloneItems([lastAutoNumTpl])[0] : null); }
@@ -1632,7 +1709,7 @@ window.OverlayEditor = (function () {
     if (patch.fontSize != null && it.kind === 'text') { const nextR = Math.max(0.025, Math.min(0.25, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.01, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.025, Math.min(0.25, (r.sizeRatio || nextR) * mult)); }); }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgPad', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgPad', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;
@@ -1747,6 +1824,8 @@ window.OverlayEditor = (function () {
     getItemScreenBox, setEditingId(id) { editingId = id || null; requestDraw(); },
     isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
     addShape, setShapePhoto, clearShapePhoto, setShapePhotoPan, isShapePhotoPan: () => !!shapePhotoPanId, getActiveBlobUrls, addEmoji, addPhotoSticker, addText,
+    moveItemByScreenDelta(id, dx, dy) { const it = items.find((x) => x.id === (id || selectedId)); if (!it) return null; const vr = getViewImgRect(); it.x = Math.max(0.03, Math.min(0.97, it.x + dx / Math.max(1, vr.w))); it.y = Math.max(0.03, Math.min(0.97, it.y + dy / Math.max(1, vr.h))); syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id); },
+    setMaxWidthRatio(id, ratio) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || it.kind !== 'text') return null; it.maxWidthRatio = Math.max(0.22, Math.min(0.94, Math.round(Number(ratio) * 1000) / 1000)); syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id); },
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas,
     setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly,
