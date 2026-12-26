@@ -1369,3 +1369,52 @@ body[data-skin] .card[data-step] { border-width: 2.8px !important; }
 .ps-mp-use { display: inline-flex; align-items: center; gap: 4px; }
 .ps-mp-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; border: 1px solid rgba(15,23,42,.3); display: inline-block; }
 /* === PICBOX_V268_END === */
+
+/* === PICBOX_V269_START === */
+/* 3) [기본|글테두리|그림자] · [사각배경|둥근|반구] 대칭 2그룹 구분 테두리 */
+.ov-bg-wrap { grid-template-columns: 1fr 1fr !important; gap: 4px !important; }
+.ov-bg-segL { width: 100%; grid-template-columns: 0.85fr 1.15fr 1fr; }
+.ov-sh-pill { border: 0 !important; border-left: 1px solid var(--tool-bd, var(--line)) !important; border-radius: 0 !important; padding: 0 2px !important; font-size: 10px !important; }
+.ov-sh-pill.on { background: var(--tool-soft) !important; color: var(--tool-txt) !important; box-shadow: inset 0 0 0 1.2px var(--tool-acc); }
+
+/* 4) 내 저장 문구 빈 안내 1줄 유지 */
+.ps-mp-empty { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 5) + 추가 버튼 색상을 번호넣기(앰버) 색상과 동일하게 */
+.ov-flow-wrap .ov-add-btn:not(.is-check) {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border: 1.5px solid #f59e0b !important;
+  color: #b45309 !important;
+}
+body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-color: #f59e0b !important;
+  color: #fde047 !important;
+}
+
+/* 6) L1/L2/+ 원 1/3 축소(28->20px) + -5px 오버랩 + 선택 레이어 상단 강조 */
+.ov-side-layers { gap: 0 !important; }
+.ov-side-layers .ov-slay-btn,
+.ov-side-layers[data-dir="right"] .ov-slay-btn,
+.ov-side-layers[data-dir="left"] .ov-slay-btn,
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn,
+.ov-side-layers[data-dir="top"] .ov-slay-btn {
+  width: 20px !important; min-width: 20px !important; height: 20px !important;
+  font-size: 8px !important; letter-spacing: -0.35px !important;
+  position: relative; z-index: 1;
+  background: rgba(15, 23, 42, 0.44) !important;
+  color: rgba(255, 255, 255, 0.80) !important;
+  transition: transform .15s ease, background .15s ease;
+}
+.ov-side-layers[data-dir="right"] .ov-slay-btn + .ov-slay-btn,
+.ov-side-layers[data-dir="left"] .ov-slay-btn + .ov-slay-btn { margin-top: -5px !important; }
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn + .ov-slay-btn,
+.ov-side-layers[data-dir="top"] .ov-slay-btn + .ov-slay-btn { margin-left: -5px !important; }
+.ov-side-layers .ov-slay-btn.active {
+  z-index: 4 !important;
+  background: rgba(2, 132, 199, 0.78) !important;
+  color: #ffffff !important;
+  transform: scale(1.14) !important;
+}
+.ov-side-layers .ov-slay-btn.is-add { font-size: 12px !important; }
+/* === PICBOX_V269_END === */

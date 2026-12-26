@@ -1378,7 +1378,7 @@ window.ProStudio = (function () {
     });
     mpHead.appendChild(bSaveP); mpBox.appendChild(mpHead);
     const mpTags = el('div', 'ps-mp-tags');
-    if (!phrases.length) mpTags.appendChild(el('span', 'ps-mp-empty', '색상·글꼴·크기를 꾸민 문구를 저장해 두고 그대로 꺼내 쓰세요.'));
+    if (!phrases.length) mpTags.appendChild(el('span', 'ps-mp-empty', '서식 포함 문구를 저장해 꺼내 쓰세요.'));
     else phrases.forEach((ph) => {
       const firstLine = String(ph.text || '').replace(/\n+/g, ' ').trim();
       const tag = el('span', 'ps-mp-chip');
