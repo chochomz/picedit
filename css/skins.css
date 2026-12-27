@@ -1433,3 +1433,53 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
 .ps-fcard { height: 29px !important; font-size: 11.5px !important; }
 .ps-fcard.is-en { font-size: 11.8px !important; border-style: dashed !important; }
 /* === PICBOX_V270_END === */
+
+/* === PICBOX_V271_START === */
+/* 0·1) 투명배경 프리셋 및 색도표 투명 체크무늬 */
+.ps-bg-thumb-sw[data-pre="transparent"],
+.cp-cmp-new.is-trans,
+.ps-col-dot.is-trans {
+  background: repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px !important;
+}
+.cp-trans-btn {
+  flex: 0 0 auto; height: 32px; padding: 0 9px; border-radius: 7px;
+  border: 1.5px solid var(--pb-bd, #94a3b8);
+  background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px;
+  color: #0f172a; font-size: 11px; font-weight: 900; cursor: pointer;
+  text-shadow: 0 0 3px rgba(255,255,255,0.95);
+}
+
+/* 2) 6개 카테고리 글꼴 카드: 한글·영문 모두 연한 점선 + 상하 여백 최소화 */
+.ps-font-pair-grid { gap: 2.5px !important; }
+.ps-fcard, .ps-fcard.is-ko, .ps-fcard.is-en {
+  height: 23px !important; padding: 0 2px !important;
+  border: 1px dashed var(--tool-bd, #94a3b8) !important;
+  font-size: 11px !important; line-height: 1 !important;
+}
+.ps-fcard.is-en { font-size: 11.2px !important; }
+
+/* 3) #ovWordBar 2줄 간격 정돈 -> 우측 ↵ 버튼 겹침 0% + 엔터 표시 커서 인라인 고정 */
+.ov-wb-row { gap: 2px !important; overflow: hidden; }
+.ov-wb-grp .ov-wb-btn { min-width: 20px !important; padding: 0 2.5px !important; }
+.ov-wb-val { min-width: 19px !important; font-size: 10px !important; }
+.ov-wb-pill { padding: 0 4px !important; }
+.ov-wb-marks {
+  flex: 0 0 21px !important; width: 21px !important; min-width: 21px !important;
+  margin-left: auto !important; padding: 0 !important; font-size: 11px !important;
+}
+.ov-wb-col { flex: 0 0 23px !important; width: 23px !important; min-width: 23px !important; margin-left: 1px !important; }
+#ovRichEditor.show-marks > div {
+  position: relative;
+}
+#ovRichEditor.show-marks > div:not(:has(> br:only-child))::after {
+  display: inline !important; vertical-align: baseline !important;
+}
+#ovRichEditor.show-marks > div:has(> br:only-child)::before {
+  display: inline !important; vertical-align: baseline !important; margin-right: 0 !important;
+}
+
+/* 5) 내 저장 문구 리치 칩 삭제(×) 버튼 가독성 확보 */
+.ps-mp-chip.ps-mp-styled { border-color: rgba(100,116,139,0.38); box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+.ps-mp-chip.ps-mp-styled .ps-mp-use { padding: 0 6px 0 8px !important; }
+.ps-mp-chip.ps-mp-styled .ps-mp-del { background: rgba(148,163,184,0.22); color: #64748b; border-left: 1px solid rgba(148,163,184,0.35); }
+/* === PICBOX_V271_END === */

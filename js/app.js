@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.7.0';
+  window.__PICBOX_VER = '2.7.1';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -437,6 +437,9 @@
     if (!ed || isComposing) return;
     const rawTxt = (ed.textContent || '').replace(/\u200B/g, '');
     if (!rawTxt.length && ed.querySelectorAll('br').length <= 1 && ed.children.length <= 1 && !ed.textContent.trim()) { if (ed.childNodes.length) { ed.textContent = ''; savedRichRange = null; } return; }
+    Array.from(ed.children).forEach((ch) => {
+      if (ch.tagName === 'DIV' && ch.textContent && ch.textContent.replace(/\u200B/g, '').length > 0 && ch.lastChild && ch.lastChild.nodeType === 1 && ch.lastChild.tagName === 'BR') ch.removeChild(ch.lastChild);
+    });
     const hasBare = Array.from(ed.childNodes).some((n) => !(n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')));
     if (!hasBare) return;
     const sel = window.getSelection(), hadSel = sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer);
@@ -1725,10 +1728,11 @@
             syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); updateCardSummaries();
             toast(removedBg ? '04 배경과 창을 깨끗하게 비웠습니다' : '04 편집창을 비웠습니다');
           };
-          const applyBackgroundSheet = ({ blob, w, h, name }) => {
+          const applyBackgroundSheet = ({ blob, w, h, name, isTransparent }) => {
             if (!isUnlocked() || !blob) return;
-            const url = URL.createObjectURL(blob), fname = (name || '배경지') + '.jpg';
-            const fObj = new File([blob], fname, { type: 'image/jpeg' });
+            const ext = isTransparent ? 'png' : 'jpg', mime = isTransparent ? 'image/png' : 'image/jpeg';
+            const url = URL.createObjectURL(blob), fname = (name || '배경지') + '.' + ext;
+            const fObj = new File([blob], fname, { type: mime });
             const curPh = getEditPhoto();
             if (curPh && curPh.isBgSheet) {
               saveCurrentCropData();
@@ -1743,14 +1747,14 @@
             const initOpts = snapshotOpts();
             const ph = {
               id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true,
-              safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: 'jpg', width: w, height: h, origWidth: w, origHeight: h,
+              safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: ext, width: w, height: h, origWidth: w, origHeight: h,
               presetSpec: { mode: state.mode, presetId: 'portrait_orig', w, h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
               cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
               _analyzing: false, checked: false, applied: true, batchReady: false, batchSelected: false, batchSpec: null,
               edited03: false, edited04: true, selected: true, userSelOverride: false, pvUrl: '', pvBytes: 0, pvW: 0, pvH: 0, opts: Object.assign({}, initOpts)
             };
             state.photos.push(ph); const idx = state.photos.length - 1;
-            renderSlots(); loadToEditors(idx, { only04: true }); toast(name + ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요');
+            renderSlots(); loadToEditors(idx, { only04: true }); toast(isTransparent ? (name + ' 열림 · 투명도 유지 저장은 01 포맷 [PNG]를 선택하세요') : (name + ' 04 전용 배경 열림 · 문자·스티커로 꾸며 저장하세요'));
           };
           const syncLegacySubPanels = (tool) => {
             const stCat = window.ProStudio.getStickerCat ? window.ProStudio.getStickerCat() : 'shape';
@@ -2192,6 +2196,7 @@
 
     const applyColorChange = (col, recordUndo) => {
       if (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'bg') {
+        if (col === 'transparent') { state.ovStyle.bgColor = ''; state.ovStyle.bgOpacity = 0; const s = window.OverlayEditor ? window.OverlayEditor.getSelected() : null; if (s && s.kind === 'text') window.OverlayEditor.updateSelected({ bgColor: '', bgOpacity: 0 }, recordUndo); syncTextColorTargetUI(); return; }
         state.ovStyle.bgColor = col;
         const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
         if (sel && sel.kind === 'text') {
