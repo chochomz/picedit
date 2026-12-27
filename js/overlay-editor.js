@@ -723,7 +723,7 @@ window.OverlayEditor = (function () {
     return lines;
   }
   function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult, maxTextW) {
-    const mult = scaleMult || 1, lh = Math.max(0.85, Math.min(2.5, Number(lineHeightMult) || 1.3));
+    const mult = scaleMult || 1, lh = Math.max(0.55, Math.min(2.4, Number(lineHeightMult) || 1.3));
     const rawLines = splitRunsToLines(runs), measured = [];
     let maxW = 0, totalH = 0, maxFontPx = 3;
     const defFpx = Math.max(3, (runs[0] ? runs[0].sizeRatio : 0.10) * refMin * mult);
@@ -810,7 +810,9 @@ window.OverlayEditor = (function () {
       const hasUl = runs.some((r) => r && r.underline && r.underline !== 'none');
       const padX = ((it.bgStyle === 'pill') ? m.maxFontPx * 1.12 : (isBoxBg ? m.maxFontPx * 0.88 : m.maxFontPx * 0.36)) * bgScale;
       const padY = ((isBoxBg ? m.maxFontPx * 0.54 : m.maxFontPx * 0.28) + (hasUl ? m.maxFontPx * 0.18 : 0)) * bgScale;
-      return { w: Math.max(12, m.maxW + padX), h: Math.max(10, m.totalH + padY), rich: m, bgScale, padX, padY, maxTextW, wrapRatio };
+      const curLh = Math.max(0.55, Math.min(2.4, Number(it.lineHeight) || 1.3));
+      const extraTightY = curLh < 1.0 ? m.maxFontPx * (1.0 - curLh) : 0;
+      return { w: Math.max(12, m.maxW + padX), h: Math.max(10, m.totalH + padY + extraTightY), rich: m, bgScale, padX, padY, maxTextW, wrapRatio };
     }
     if (it.kind === 'emoji') { const sz = Math.max(22, (it.sizeRatio || 0.22) * refMin); return { w: sz, h: sz }; }
     return { w: Math.max(20, (it.w || 0.28) * refW), h: Math.max(18, (it.h || 0.22) * refH) };

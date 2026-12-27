@@ -284,12 +284,12 @@ window.ProStudio = (function () {
     }
     return null;
   }
-  function listPhrases() { try { const a = JSON.parse(localStorage.getItem(PHRASE_KEY) || '[]'); return Array.isArray(a) ? a.map(normPhraseEntry).filter(Boolean).slice(0, 20) : []; } catch (_) { return []; } }
+  function listPhrases() { try { const a = JSON.parse(localStorage.getItem(PHRASE_KEY) || '[]'); return Array.isArray(a) ? a.map(normPhraseEntry).filter(Boolean).slice(0, 10) : []; } catch (_) { return []; } }
   function savePhrase(entryOrText) {
     let obj = (entryOrText && typeof entryOrText === 'object') ? normPhraseEntry(Object.assign({ id: 'ph_' + Date.now() + '_' + Math.floor(Math.random() * 999) }, entryOrText), 0) : normPhraseEntry(entryOrText, 0);
     if (!obj) return listPhrases();
     const l = listPhrases().filter((x) => !(x.id === obj.id || (x.legacy && obj.legacy && x.text === obj.text)));
-    l.unshift(obj); if (l.length > 20) l.length = 20;
+    l.unshift(obj); if (l.length > 10) l.length = 10;
     try { localStorage.setItem(PHRASE_KEY, JSON.stringify(l)); } catch (_) {}
     return l;
   }
@@ -318,6 +318,7 @@ window.ProStudio = (function () {
 
   let cpBackdrop = null;
   function openColorPicker(initHex, onApply, baseCanvasOpt, opt) {
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const ws = window.getSelection && window.getSelection(); if (ws && ws.rangeCount) ws.removeAllRanges(); } catch (_) {}
     const allowTrans = !!(opt && opt.allowTransparent);
     const initIsTrans = allowTrans && initHex === 'transparent';
     const startHex = normalizeHex(initIsTrans ? '#ffffff' : initHex), [r0, g0, b0] = hexToRgbArr(startHex);
@@ -1396,13 +1397,14 @@ window.ProStudio = (function () {
 
     const phrases = listPhrases();
     const mpBox = el('div', 'ps-my-phrases-box'), mpHead = el('div', 'ps-mp-head');
-    mpHead.appendChild(el('span', 'ps-mp-title', '🔖 내 저장 문구 (' + phrases.length + ')'));
+    mpHead.appendChild(el('span', 'ps-mp-title', '🔖 내 저장 문구 (' + phrases.length + '/10)'));
     const bSaveP = el('button', 'ps-mp-add', '+ 문구 저장'); bSaveP.type = 'button';
     bSaveP.addEventListener('click', async () => {
+      const wasFull = listPhrases().length >= 10;
       const rich = (hooks && hooks.getRichPhrasePayload) ? hooks.getRichPhrasePayload() : null;
-      if (rich && String(rich.text || '').trim()) { savePhrase(rich); toast('문구+서식(색·글꼴·크기·배경) 저장 완료'); renderActivePanel(); return; }
+      if (rich && String(rich.text || '').trim()) { savePhrase(rich); toast(wasFull ? '문구+서식 저장 (최대 10개 · 오래된 항목 교체)' : '문구+서식(색·글꼴·크기·배경) 저장 완료'); renderActivePanel(); return; }
       const val = ((await askWebInput('내 문구 저장', '자주 쓰는 문구를 입력하세요', '')) || '').trim();
-      if (!val) return; savePhrase(val); toast('내 문구 저장 완료'); renderActivePanel();
+      if (!val) return; savePhrase(val); toast(wasFull ? '내 문구 저장 (최대 10개 · 오래된 항목 교체)' : '내 문구 저장 완료'); renderActivePanel();
     });
     mpHead.appendChild(bSaveP); mpBox.appendChild(mpHead);
     const mpTags = el('div', 'ps-mp-tags');
@@ -1424,7 +1426,7 @@ window.ProStudio = (function () {
       if (ph.shadow) bUse.style.textShadow = isBrightTxt ? '0 1px 2px rgba(0,0,0,0.75)' : '0 1px 2px rgba(15,23,42,0.32)';
       else if (ph.bgStyle === 'stroke') bUse.style.textShadow = isBrightTxt ? '0 0 2px rgba(15,23,42,0.85)' : '0 0 2px rgba(255,255,255,0.9)';
       if (Array.isArray(ph.runs) && ph.runs.length) {
-        let rem = 14, cut = false;
+        let rem = 10, cut = false;
         for (let ri = 0; ri < ph.runs.length && rem > 0; ri++) {
           const r = ph.runs[ri]; if (!r || !r.text) continue;
           let seg = String(r.text).replace(/\n+/g, ' ');
@@ -1442,7 +1444,7 @@ window.ProStudio = (function () {
         if (cut) bUse.appendChild(document.createTextNode('…'));
       } else {
         if (ul && ul !== 'none') { bUse.style.textDecoration = 'underline ' + ul; bUse.style.textUnderlineOffset = '0.16em'; }
-        bUse.textContent = firstLine.length > 14 ? firstLine.slice(0, 14) + '…' : firstLine;
+        bUse.textContent = firstLine.length > 10 ? firstLine.slice(0, 10) + '…' : firstLine;
       }
       bUse.addEventListener('click', () => {
         if (!ensureReady()) return;

@@ -487,6 +487,7 @@
                       <div class="ov-flow-hd ov-flow-hd-split">
                         <span class="ov-flow-hd-l"><span class="ov-flow-dot">2</span><span>문자 입력 · 글꼴 · 배경 모양</span></span>
                         <span class="ov-hd-btns">
+                          <button type="button" id="btnOvKbToggle" class="mini-pill ov-kb-btn" title="키보드 접고 색상·투명도·서식 편하게 조절 (선택 범위 유지)">⌨️접기</button>
                           <button type="button" id="btnOvWordCancel" class="mini-pill hidden">취소</button>
                           <button type="button" id="btnOvAddText" class="ov-add-btn ov-add-btn-sm">+ 추가</button>
                         </span>
@@ -505,7 +506,7 @@
                               <span id="ovWordSizeVal" class="ov-wb-val">20</span>
                               <button type="button" id="btnWordSizeInc" class="ov-wb-btn ov-wb-mini" title="글자 크게">A+</button>
                             </span>
-                            <button type="button" id="btnWordLH" class="ov-wb-btn ov-wb-pill" title="줄간격 순환"><svg viewBox="0 0 20 20"><path d="M5 4v12M3 6l2-2 2 2M3 14l2 2 2-2M10 6h7M10 10h7M10 14h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ovWordLHLbl">1.3</span></button>
+                            <button type="button" id="btnWordLH" class="ov-wb-btn ov-wb-pill" title="줄간격 슬라이더 전환 (-8 ~ +2)"><svg viewBox="0 0 20 20"><path d="M5 4v12M3 6l2-2 2 2M3 14l2 2 2-2M10 6h7M10 10h7M10 14h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="ovWordLHLbl">0</span></button>
                             <span id="ovWordAlignGroup" class="ov-wb-grp" role="group" aria-label="문단 정렬">
                               <button type="button" class="ov-wb-btn ov-wb-al" data-align="left" title="좌정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 9.5h9M3 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
                               <button type="button" class="ov-wb-btn ov-wb-al active" data-align="center" title="중정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M5.5 9.5h9M4 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
@@ -515,6 +516,10 @@
                           </div>
                         </div>
                         <div id="ovWordEmojiTray" class="ov-word-emoji-tray hidden" aria-label="문자용 이모지 선택"></div>
+                        <div id="ovSelPinBar" class="ov-sel-pin hidden" aria-live="polite">
+                          <span id="ovSelPinTxt" class="ov-sel-pin-txt">선택됨</span>
+                          <button type="button" id="btnOvSelClear" class="ov-sel-pin-x" title="선택 범위 해제">해제</button>
+                        </div>
                         <div id="ovRichEditor" class="ov-rich-ed ov-word-ed show-marks" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-placeholder="여기에 입력 후 [+ 추가]&#10;(04 배경 폭에 맞춰 자동 줄바꿈)"></div>
                       </div>
                       <div id="ovTextBgGroup" class="ov-bg-wrap" role="group" aria-label="문자 배경 모양 5종 및 그림자">

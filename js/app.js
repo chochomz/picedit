@@ -434,7 +434,27 @@
     body.appendChild(grid);
   }
 
-  function captureRichRange(ed) { if (!ed) return; const sel = window.getSelection(); if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange(); }
+  function syncSelPinUI() {
+    const bar = $('ovSelPinBar'), txtEl = $('ovSelPinTxt'), ed = $('ovRichEditor');
+    if (!bar || !txtEl) return;
+    const hasRng = !!(savedRichRange && !savedRichRange.collapsed && ed && ed.contains(savedRichRange.commonAncestorContainer));
+    const selStr = hasRng ? String(savedRichRange.toString() || '').replace(/\s+/g, ' ').trim() : '';
+    if (!selStr) { bar.classList.add('hidden'); return; }
+    txtEl.textContent = '📌 선택범위: "' + (selStr.length > 14 ? selStr.slice(0, 14) + '…' : selStr) + '"';
+    bar.classList.remove('hidden');
+  }
+  function dismissOvKeyboard(keepSelection) {
+    const ed = $('ovRichEditor');
+    if (keepSelection && ed) captureRichRange(ed);
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+      const ws = window.getSelection && window.getSelection();
+      if (ws && ws.rangeCount) ws.removeAllRanges();
+    } catch (_) {}
+    if (!keepSelection) savedRichRange = null;
+    syncSelPinUI();
+  }
+  function captureRichRange(ed) { if (!ed) return; const sel = window.getSelection(); if (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) { savedRichRange = sel.getRangeAt(0).cloneRange(); syncSelPinUI(); } }
   function getCaretSpan(ed) {
     if (!ed) return null; const sel = window.getSelection();
     let n = (sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).startContainer : (savedRichRange && ed.contains(savedRichRange.commonAncestorContainer) ? savedRichRange.startContainer : null);
@@ -517,16 +537,18 @@
   }
 
   function scrollToRichEditor() {
-    const scroller = $('ovToolsScroll'), panel = $('ovPanelText');
-    if (scroller && panel) {
-      requestAnimationFrame(() => {
-        try {
-          const sr = scroller.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-          const nextTop = Math.max(0, scroller.scrollTop + (pr.top - sr.top) - 6);
-          scroller.scrollTo({ top: nextTop, behavior: 'smooth' });
-        } catch (_) {}
-      });
-    }
+    const scroller = $('ovToolsScroll'), panel = $('ovPanelText'), card4 = document.querySelector('.card[data-step="4"]');
+    const doScroll = (smooth) => {
+      if (!scroller || !panel) return;
+      try {
+        const sr = scroller.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+        const nextTop = Math.max(0, scroller.scrollTop + (pr.top - sr.top) - 4);
+        scroller.scrollTo({ top: nextTop, behavior: smooth ? 'smooth' : 'auto' });
+      } catch (_) {}
+    };
+    if (card4) { try { card4.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} }
+    requestAnimationFrame(() => requestAnimationFrame(() => doScroll(true)));
+    setTimeout(() => doScroll(true), 290);
   }
 
   function applyRichOrWhole(patch) {
@@ -590,7 +612,7 @@
     }
   }
 
-  function openFontModal() { if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection(); savedRichRange = (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0).cloneRange() : null; renderFontModal(); const m = $('fontModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); } }
+  function openFontModal() { if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection(); if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange(); dismissOvKeyboard(true); renderFontModal(); const m = $('fontModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); } }
   function closeFontModal() { const m = $('fontModal'); if (m) { m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); } }
 
   function openInlineEdit(item) {
@@ -657,7 +679,7 @@
       pendingTypingStyle = null;
     if ($('ovWordEmojiTray')) $('ovWordEmojiTray').classList.add('hidden');
     if ($('btnWordEmoji')) $('btnWordEmoji').setAttribute('aria-expanded', 'false');
-    if (wasEditing) { richEd.textContent = ''; richEd.blur(); syncEditorAutoContrast('#111827'); }
+    if (wasEditing) { richEd.textContent = ''; richEd.blur(); savedRichRange = null; syncSelPinUI(); syncEditorAutoContrast('#111827'); }
     }
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = '+ 추가'; $('btnOvAddText').classList.remove('is-check'); }
     if ($('btnOvWordCancel')) $('btnOvWordCancel').classList.add('hidden');
@@ -669,8 +691,19 @@
     const pal = $('ovColorPalette'); if (pal) pal.querySelectorAll('.ov-swatch').forEach((b) => b.classList.toggle('active', (b.dataset.color || '').toLowerCase() === col));
   }
   const UL_NAMES = { none: '없음', solid: '실선', dashed: '점선', double: '이중' };
+  function lhStepToMult(step) {
+    const s = Math.max(-8, Math.min(2, Math.round(Number(step) || 0)));
+    return s <= 0 ? Math.round((1.3 + s * 0.08) * 100) / 100 : Math.round((1.3 + s * 0.35) * 100) / 100;
+  }
+  function lhMultToStep(mult) {
+    const m = Number(mult) || 1.3;
+    const s = m <= 1.3 ? Math.round((m - 1.3) / 0.08) : Math.round((m - 1.3) / 0.35);
+    return Math.max(-8, Math.min(2, s));
+  }
+  const fmtLhStep = (s) => (s > 0 ? ('+' + s) : String(s));
   function getActiveTextSliderMode() {
     const bgs = state.ovStyle.bgStyle || 'stroke';
+    if (state.ovStyle.sizeSliderMode === 'lh') return 'lh';
     if (state.ovStyle.sizeSliderMode === 'shadow' && state.ovStyle.shadow) return 'shadow';
     if (bgs === 'rectBg' || bgs === 'roundBg' || bgs === 'pill') return 'bg';
     if (bgs === 'stroke') return 'stroke';
@@ -679,9 +712,12 @@
   function syncTextSizeSliderUI() {
     const bgs = state.ovStyle.bgStyle || 'stroke', mode = getActiveTextSliderMode();
     const sl = $('ovFontSizeSlider'), vl = $('ovFontSizeVal'), lb = $('ovSizeLbl');
-    if (lb) lb.textContent = mode === 'shadow' ? '그림자' : (mode === 'stroke' ? '테두리' : (mode === 'bg' ? (bgs === 'rectBg' ? '사각크기' : (bgs === 'roundBg' ? '둥근크기' : '반구크기')) : '글크기'));
+    if (lb) lb.textContent = mode === 'lh' ? '줄간격' : (mode === 'shadow' ? '그림자' : (mode === 'stroke' ? '테두리' : (mode === 'bg' ? (bgs === 'rectBg' ? '사각크기' : (bgs === 'roundBg' ? '둥근크기' : '반구크기')) : '글크기')));
     if (!sl || !vl) return;
-    if (mode === 'bg') {
+    if (mode === 'lh') {
+      const stStep = lhMultToStep(state.ovStyle.lineHeight || 1.3);
+      sl.min = '-8'; sl.max = '2'; sl.step = '1'; sl.value = String(stStep); vl.textContent = fmtLhStep(stStep);
+    } else if (mode === 'bg') {
       const pad = Math.max(30, Math.min(200, Number(state.ovStyle.bgPad) || 100));
       sl.min = '30'; sl.max = '200'; sl.step = '5'; sl.value = String(pad); vl.textContent = pad + '%';
     } else if (mode === 'stroke') {
@@ -697,18 +733,19 @@
   }
   function syncWordBarUI() {
     const st = state.ovStyle;
+    const lhClamped = Math.max(0.55, Math.min(2.4, Number(st.lineHeight) || 1.3));
     if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(st.fontFamily);
     if ($('btnWordBold')) { $('btnWordBold').classList.toggle('active', !!st.bold); $('btnWordBold').setAttribute('aria-pressed', st.bold ? 'true' : 'false'); }
     const ul = st.underline || 'none';
     if ($('btnWordUnderline')) { $('btnWordUnderline').dataset.ul = ul; $('btnWordUnderline').classList.toggle('active', ul !== 'none'); }
     if ($('ovWordUlLbl')) $('ovWordUlLbl').textContent = UL_NAMES[ul] || '없음';
     if ($('ovWordSizeVal')) $('ovWordSizeVal').textContent = String(st.fontSize || 20);
-    if ($('ovWordLHLbl')) $('ovWordLHLbl').textContent = Number(st.lineHeight || 1.3).toFixed(1);
-    if ($('ovWordColDot')) $('ovWordColDot').style.backgroundColor = st.color || '#ef4444';
+    if ($('ovWordLHLbl')) $('ovWordLHLbl').textContent = fmtLhStep(lhMultToStep(lhClamped));
+    if ($('btnWordLH')) $('btnWordLH').classList.toggle('active', state.ovStyle.sizeSliderMode === 'lh');
     const ag = $('ovWordAlignGroup');
     if (ag) ag.querySelectorAll('.ov-wb-al').forEach((b) => b.classList.toggle('active', b.dataset.align === (st.align || 'center')));
     const ed = $('ovRichEditor');
-    if (ed) { ed.style.textAlign = st.align || 'center'; ed.style.setProperty('--word-lh', String(st.lineHeight || 1.3)); }
+    if (ed) { ed.style.textAlign = st.align || 'center'; ed.style.setProperty('--word-lh', String(lhClamped)); }
     syncEditorAutoContrast(st.color || '#ef4444');
   }
   function exitWordEditMode(clearEditor) {
@@ -2133,6 +2170,7 @@
       });
       richEd.addEventListener('keyup', (ev) => { if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key)) pendingTypingStyle = null; captureRichRange(richEd); syncWordBarFromCursor(richEd); });
       richEd.addEventListener('click', () => { pendingTypingStyle = null; captureRichRange(richEd); syncWordBarFromCursor(richEd); });
+      richEd.addEventListener('contextmenu', (ev) => { if (/android/i.test(navigator.userAgent || '')) ev.preventDefault(); });
       bindPlainPaste(richEd, () => { ensureParagraphWrappers(richEd); if (state.inlineEditId) commitInlineEditToItem(); });
     }
     on('btnOvWordCancel', 'click', () => { if (state.inlineEditId) cancelInlineEdit(); else exitWordEditMode(true); });
@@ -2164,7 +2202,24 @@
     const stepWordSize = (d) => { if (!isUnlocked()) return; const cur = Number(state.ovStyle.fontSize) || 20; const amt = d < 0 ? (cur <= 10 ? 1 : 2) : (cur < 10 ? 1 : 2); const next = Math.max(2, Math.min(60, cur + (d < 0 ? -amt : amt))); state.ovStyle.fontSize = next; syncWordBarUI(); syncTextSizeSliderUI(); if (!applyWordInlineFmt({ fontSize: next }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: next }, true); };
     on('btnWordSizeDec', 'click', () => stepWordSize(-2));
     on('btnWordSizeInc', 'click', () => stepWordSize(2));
-    on('btnWordLH', 'click', () => { if (!isUnlocked()) return; const steps = [1.1, 1.3, 1.5, 1.8, 2.1]; const cur = Number(state.ovStyle.lineHeight || 1.3); const idx = steps.findIndex((x) => Math.abs(x - cur) < 0.08); state.ovStyle.lineHeight = steps[(idx + 1) % steps.length]; syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ lineHeight: state.ovStyle.lineHeight }, true); });
+    on('btnWordLH', 'click', () => { if (!isUnlocked()) return; const entering = state.ovStyle.sizeSliderMode !== 'lh'; state.ovStyle.sizeSliderMode = entering ? 'lh' : ''; if (entering) dismissOvKeyboard(true); syncWordBarUI(); syncTextSizeSliderUI(); if (entering) toast('아래 슬라이더로 줄간격(-8 ~ +2)을 조절하세요'); });
+    on('btnOvSelClear', 'click', () => { savedRichRange = null; syncSelPinUI(); try { const ws = window.getSelection && window.getSelection(); if (ws && ws.rangeCount) ws.removeAllRanges(); } catch (_) {} });
+    on('btnOvKbToggle', 'click', () => { if (!isUnlocked()) return; const ed = $('ovRichEditor'); const kbActive = document.body.classList.contains('ov-kb-open') || (ed && document.activeElement === ed); if (kbActive) { dismissOvKeyboard(true); toast('키보드 접음 · 선택 유지된 채 색상·투명도 조절 가능'); } else if (ed) { try { ed.focus({ preventScroll: true }); } catch (_) { ed.focus(); } scrollToRichEditor(); } });
+    const syncOvKbCompact = () => {
+      const ae = document.activeElement;
+      const inStep4In = !!(ae && ae.closest && ae.closest('.card[data-step="4"] input, .card[data-step="4"] [contenteditable="true"]'));
+      const vvH = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 700;
+      const winH = window.innerHeight || vvH;
+      const kbOpen = inStep4In && ((winH - vvH > 110) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+      document.body.classList.toggle('ov-kb-open', kbOpen);
+      if ($('btnOvKbToggle')) { $('btnOvKbToggle').textContent = kbOpen ? '⌨️접기' : '⌨️입력'; $('btnOvKbToggle').classList.toggle('kb-on', kbOpen); }
+      if (kbOpen) { document.documentElement.style.setProperty('--ov-kb-tools-h', Math.max(150, Math.min(340, Math.round(vvH - 185))) + 'px'); }
+      else { document.documentElement.style.removeProperty('--ov-kb-tools-h'); }
+      if (state.openAcc === '4' && window.OverlayEditor && window.OverlayEditor.forceResize) setTimeout(() => { if (state.openAcc === '4') window.OverlayEditor.forceResize(); }, 180);
+    };
+    document.addEventListener('focusin', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('.card[data-step="4"]')) setTimeout(syncOvKbCompact, 60); });
+    document.addEventListener('focusout', () => setTimeout(syncOvKbCompact, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', syncOvKbCompact);
     on('ovWordAlignGroup', 'click', (e) => { const b = e.target.closest('.ov-wb-al'); if (!b || !isUnlocked()) return; const nextAl = b.dataset.align || 'center'; state.ovStyle.align = nextAl; const ag = $('ovWordAlignGroup'); if (ag) ag.querySelectorAll('.ov-wb-al').forEach((x) => x.classList.toggle('active', x.dataset.align === nextAl)); const targetEl = getActiveRichTarget(); if (targetEl && targetEl.textContent.trim() && (state.inlineEditId || document.activeElement === targetEl || (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)))) { if (applyAlignToCursorParagraph(targetEl, nextAl)) { if (state.inlineEditId) commitInlineEditToItem(); return; } } syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: nextAl }, true); });
     const syncMarksUI = (onM) => { if ($('ovRichEditor')) $('ovRichEditor').classList.toggle('show-marks', !!onM); if ($('btnWordMarks')) { $('btnWordMarks').classList.toggle('active', !!onM); $('btnWordMarks').setAttribute('aria-pressed', onM ? 'true' : 'false'); } };
     let marksOn = true; try { marksOn = (localStorage.getItem('picbox_word_marks') !== '0'); } catch (_) {}
@@ -2194,9 +2249,19 @@
     on('btnWordEmoji', 'click', () => { if (!isUnlocked()) return; const tray = $('ovWordEmojiTray'), btn = $('btnWordEmoji'); if (!tray || !btn) return; const open = tray.classList.toggle('hidden') === false; btn.classList.toggle('active', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) renderWordEmojiTray(); });
     on('ovTextShadow', 'click', () => { if (!isUnlocked()) return; state.ovStyle.shadow = !state.ovStyle.shadow; state.ovStyle.sizeSliderMode = state.ovStyle.shadow ? 'shadow' : ''; syncOvShadowBtnUI(state.ovStyle.shadow); syncTextSizeSliderUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true); });
     on('ovTextBgGroup', 'click', (e) => { const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return; state.ovStyle.bgStyle = b.dataset.bg || 'stroke'; state.ovStyle.sizeSliderMode = ''; syncOvBgBtnUI(state.ovStyle.bgStyle); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ bgStyle: state.ovStyle.bgStyle }, true); });
+    on('ovFontSizeSlider', 'pointerdown', () => { if (document.body.classList.contains('ov-kb-open')) dismissOvKeyboard(true); });
     on('ovFontSizeSlider', 'input', (e) => {
       if (!isUnlocked() || syncingOvUI) return;
       const mode = getActiveTextSliderMode();
+      if (mode === 'lh') {
+        const stStep = Math.max(-8, Math.min(2, Math.round(Number(e.target.value) || 0)));
+        const mult = lhStepToMult(stStep);
+        state.ovStyle.lineHeight = mult;
+        if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = fmtLhStep(stStep);
+        syncWordBarUI();
+        if (window.OverlayEditor) window.OverlayEditor.updateSelected({ lineHeight: mult }, false);
+        return;
+      }
       if (mode === 'bg') {
         const pad = Math.max(30, Math.min(200, Number(e.target.value) || 100));
         state.ovStyle.bgPad = pad; if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = pad + '%';
@@ -2245,6 +2310,7 @@
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });
     on('ovPickerWrap', 'click', (e) => { e.preventDefault(); e.stopPropagation(); if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; const isBgTgt = (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'bg'); const cur = isBgTgt ? (state.ovStyle.bgOpacity === 0 ? 'transparent' : (state.ovStyle.bgColor || '#111827')) : state.ovStyle.color; window.ProStudio.openColorPicker(cur, (hx) => applyColorChange(hx, true), null, { allowTransparent: isBgTgt }); });
     on('btnOvExpand', 'click', () => { if (!isUnlocked()) return; const st = $('ovStage'), b = $('btnOvExpand'); if (!st || !b) return; const big = st.classList.toggle('expanded'); b.textContent = big ? '기본⤡' : '크게⤢'; b.classList.toggle('on', big); if (window.OverlayEditor && window.OverlayEditor.forceResize) setTimeout(() => { window.OverlayEditor.forceResize(); }, 230); });
+    on('ovOpacitySlider', 'pointerdown', () => { if (document.body.classList.contains('ov-kb-open')) dismissOvKeyboard(true); });
     on('ovOpacitySlider', 'input', (e) => {
       if (!isUnlocked() || syncingOvUI) return;
       const v = Number(e.target.value) || 100;
