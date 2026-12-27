@@ -37,7 +37,7 @@ window.ProStudio = (function () {
       ]
     },
     {
-      label: '영문 무료 폰트 (10종)',
+      label: '영문 무료 폰트 (18종)',
       items: [
         { name: 'Roboto',           family: 'Roboto',           fam: "'Roboto', sans-serif",           file: 'roboto.woff2',           gf: 'Roboto:wght@400;700',           sample: 'Clean Modern 123' },
         { name: 'Playfair Display', family: 'Playfair Display', fam: "'Playfair Display', serif",      file: 'playfair-display.woff2', gf: 'Playfair+Display:wght@400;700', sample: 'Classic Editorial' },
@@ -48,7 +48,15 @@ window.ProStudio = (function () {
         { name: 'Oswald',           family: 'Oswald',           fam: "'Oswald', sans-serif",           file: 'oswald.woff2',           gf: 'Oswald:wght@400;700',           sample: 'STRONG IMPACT' },
         { name: 'Lora',             family: 'Lora',             fam: "'Lora', serif",                  file: 'lora.woff2',             gf: 'Lora:wght@400;700',             sample: 'Warm Travel Story' },
         { name: 'Bebas Neue',       family: 'Bebas Neue',       fam: "'Bebas Neue', sans-serif",       file: 'bebas-neue.woff2',       gf: 'Bebas+Neue',                    sample: 'CINEMA POSTER' },
-        { name: 'Caveat',           family: 'Caveat',           fam: "'Caveat', cursive",              file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',           sample: 'Sketch Note' }
+        { name: 'Caveat',           family: 'Caveat',           fam: "'Caveat', cursive",              file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',           sample: 'Sketch Note' },
+        { name: 'Inter',            family: 'Inter',            fam: "'Inter', sans-serif",            file: '',                       gf: 'Inter:wght@400;700',            sample: 'Crisp UI Sans' },
+        { name: 'Open Sans',        family: 'Open Sans',        fam: "'Open Sans', sans-serif",        file: '',                       gf: 'Open+Sans:wght@400;700',        sample: 'Friendly Readable' },
+        { name: 'Nunito',           family: 'Nunito',           fam: "'Nunito', sans-serif",           file: '',                       gf: 'Nunito:wght@400;700',           sample: 'Soft Round Family' },
+        { name: 'Quicksand',        family: 'Quicksand',        fam: "'Quicksand', sans-serif",        file: '',                       gf: 'Quicksand:wght@500;700',        sample: 'Light Warm Day' },
+        { name: 'Sacramento',       family: 'Sacramento',       fam: "'Sacramento', cursive",          file: '',                       gf: 'Sacramento',                    sample: 'Handwritten Love' },
+        { name: 'Space Mono',       family: 'Space Mono',       fam: "'Space Mono', monospace",        file: '',                       gf: 'Space+Mono:wght@400;700',       sample: '2026.05.12 MON' },
+        { name: 'Great Vibes',      family: 'Great Vibes',      fam: "'Great Vibes', cursive",         file: '',                       gf: 'Great+Vibes',                   sample: 'Happy Celebration' },
+        { name: 'Righteous',        family: 'Righteous',        fam: "'Righteous', sans-serif",        file: '',                       gf: 'Righteous',                     sample: 'PARTY TIME' }
       ]
     }
   ]);
@@ -171,14 +179,55 @@ window.ProStudio = (function () {
   }
 
   function getTitleGroups() {
-    const dt = getTodayStrs();
     return [
-      { id: 'daily', name: '일상', items: [{ text: '오늘의 기록', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'roundBg', shadow: false, size: 22 }, { text: '소소한 하루', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 22 }, { text: 'Good Day', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: true, size: 24 }] },
-      { id: 'family', name: '가족', items: [{ text: '우리 가족', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 24 }, { text: '행복한 시간', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'pill', shadow: false, size: 21 }, { text: '사랑해 우리집', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 22 }] },
-      { id: 'travel', name: '여행', items: [{ text: 'Travel Diary', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: true, size: 24 }, { text: '여행의 기억', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 23 }, { text: 'WANDERLUST', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'rectBg', shadow: false, size: 25 }] },
-      { id: 'mood', name: '감성', items: [{ text: '빛나는 순간', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: true, size: 28 }, { text: 'Sweet Memory', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: true, size: 26 }, { text: '너와 나의 계절', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'roundBg', shadow: false, size: 20 }] },
-      { id: 'date', name: '날짜형', items: [{ text: dt.dot, fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'pill', shadow: false, size: 19 }, { text: dt.en, fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: true, size: 22 }, { text: dt.ko, fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 19 }] },
-      { id: 'anniv', name: '기념일', items: [{ text: 'Happy Birthday', fam: "'Pacifico', cursive", bold: false, bgStyle: 'stroke', shadow: true, size: 24 }, { text: '우리 아기 첫 돌', fam: "'Jua', sans-serif", bold: false, bgStyle: 'pill', shadow: false, size: 22 }, { text: '졸업을 축하해!', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 23 }] }
+      { id: 'daily', name: '일상', items: [
+        { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: 'Roboto', fam: "'Roboto', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Inter', fam: "'Inter', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Open Sans', fam: "'Open Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      ] },
+      { id: 'family', name: '가족', items: [
+        { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+        { text: 'Nunito', fam: "'Nunito', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Quicksand', fam: "'Quicksand', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
+        { text: 'Lora', fam: "'Lora', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      ] },
+      { id: 'travel', name: '여행', items: [
+        { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: 'Playfair', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+        { text: 'Bebas Neue', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+        { text: 'Oswald', fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' }
+      ] },
+      { id: 'mood', name: '감성', items: [
+        { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+        { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+        { text: 'Dancing', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+        { text: 'Caveat', fam: "'Caveat', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
+        { text: 'Sacramento', fam: "'Sacramento', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
+      ] },
+      { id: 'date', name: '날짜형', items: [
+        { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: 'JetBrains', fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+        { text: 'Space Mono', fam: "'Space Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+        { text: 'Montserrat', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      ] },
+      { id: 'anniv', name: '기념일', items: [
+        { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+        { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+        { text: 'Pacifico', fam: "'Pacifico', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+        { text: 'Great Vibes', fam: "'Great Vibes', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
+        { text: 'Righteous', fam: "'Righteous', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      ] }
     ];
   }
 
@@ -268,9 +317,11 @@ window.ProStudio = (function () {
   }
 
   let cpBackdrop = null;
-  function openColorPicker(initHex, onApply, baseCanvasOpt) {
-    const startHex = normalizeHex(initHex), [r0, g0, b0] = hexToRgbArr(startHex);
-    let [curH, curS, curV] = rgbToHsv(r0, g0, b0), curHex = startHex;
+  function openColorPicker(initHex, onApply, baseCanvasOpt, opt) {
+    const allowTrans = !!(opt && opt.allowTransparent);
+    const initIsTrans = allowTrans && initHex === 'transparent';
+    const startHex = normalizeHex(initIsTrans ? '#ffffff' : initHex), [r0, g0, b0] = hexToRgbArr(startHex);
+    let [curH, curS, curV] = rgbToHsv(r0, g0, b0), curHex = initIsTrans ? 'transparent' : startHex;
     if (cpBackdrop) { cpBackdrop.remove(); cpBackdrop = null; }
     const bd = el('div', 'modal-backdrop cp-backdrop'); bd.setAttribute('role', 'dialog'); bd.setAttribute('aria-modal', 'true');
     const card = el('div', 'modal-card cp-card');
@@ -281,13 +332,17 @@ window.ProStudio = (function () {
     const hueWrap = el('div', 'cp-hue-wrap'), hueCanvas = document.createElement('canvas'); hueCanvas.width = 260; hueCanvas.height = 20; hueCanvas.className = 'cp-hue-canvas';
     const hueThumb = el('span', 'cp-hue-thumb'); hueWrap.append(hueCanvas, hueThumb); card.appendChild(hueWrap);
     const infoRow = el('div', 'cp-info-row'), cmpBox = el('div', 'cp-cmp-box');
-    const swOld = el('span', 'cp-cmp-old'); swOld.style.backgroundColor = startHex;
-    const swNew = el('span', 'cp-cmp-new'); swNew.style.backgroundColor = curHex;
+    const swOld = el('span', 'cp-cmp-old' + (initIsTrans ? ' is-trans' : '')); if (!initIsTrans) swOld.style.backgroundColor = startHex;
+    const swNew = el('span', 'cp-cmp-new' + (initIsTrans ? ' is-trans' : '')); if (!initIsTrans) swNew.style.backgroundColor = curHex;
     cmpBox.append(swOld, swNew);
-    const hexIn = el('input', 'cp-hex-in'); hexIn.type = 'text'; hexIn.maxLength = 11; hexIn.value = curHex.toUpperCase();
-    const bTrans = el('button', 'cp-trans-btn', '투명'); bTrans.type = 'button'; bTrans.title = '투명(배경없음) 선택';
-    bTrans.addEventListener('click', () => { curHex = 'transparent'; swNew.classList.add('is-trans'); swNew.style.backgroundColor = ''; hexIn.value = 'TRANSPARENT'; });
-    infoRow.append(cmpBox, hexIn, bTrans); card.appendChild(infoRow);
+    const hexIn = el('input', 'cp-hex-in'); hexIn.type = 'text'; hexIn.maxLength = 11; hexIn.value = initIsTrans ? 'TRANSPARENT' : curHex.toUpperCase();
+    infoRow.append(cmpBox, hexIn);
+    if (allowTrans) {
+      const bTrans = el('button', 'cp-trans-btn', '투명'); bTrans.type = 'button'; bTrans.title = '투명(배경없음) 선택';
+      bTrans.addEventListener('click', () => { curHex = 'transparent'; swNew.classList.add('is-trans'); swNew.style.backgroundColor = ''; hexIn.value = 'TRANSPARENT'; });
+      infoRow.appendChild(bTrans);
+    }
+    card.appendChild(infoRow);
     const drawSv = () => { const sctx = svCanvas.getContext('2d'), w = svCanvas.width, h = svCanvas.height, [hr, hg, hb] = hsvToRgb(curH, 1, 1); sctx.fillStyle = rgbToHexStr(hr, hg, hb); sctx.fillRect(0, 0, w, h); const gw = sctx.createLinearGradient(0, 0, w, 0); gw.addColorStop(0, '#ffffff'); gw.addColorStop(1, 'rgba(255,255,255,0)'); sctx.fillStyle = gw; sctx.fillRect(0, 0, w, h); const gb = sctx.createLinearGradient(0, 0, 0, h); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, '#000000'); sctx.fillStyle = gb; sctx.fillRect(0, 0, w, h); svDot.style.left = (curS * 100).toFixed(1) + '%'; svDot.style.top = ((1 - curV) * 100).toFixed(1) + '%'; svDot.style.backgroundColor = curHex; };
     const drawHue = () => { const hctx = hueCanvas.getContext('2d'), w = hueCanvas.width, h = hueCanvas.height, g = hctx.createLinearGradient(0, 0, w, 0); [0, 60, 120, 180, 240, 300, 360].forEach((deg, idx) => g.addColorStop(idx / 6, 'hsl(' + deg + ',100%,50%)')); hctx.fillStyle = g; hctx.fillRect(0, 0, w, h); hueThumb.style.left = ((curH / 360) * 100).toFixed(1) + '%'; };
     const syncColor = (fromHexInput) => { const [rr, gg, bb] = hsvToRgb(curH, curS, curV); curHex = rgbToHexStr(rr, gg, bb); swNew.classList.remove('is-trans'); swNew.style.backgroundColor = curHex; if (!fromHexInput) hexIn.value = curHex.toUpperCase(); drawSv(); drawHue(); };
@@ -303,12 +358,12 @@ window.ProStudio = (function () {
     const closeModal = () => { if (cpBackdrop) { cpBackdrop.remove(); cpBackdrop = null; } };
     bClose.addEventListener('click', closeModal); bCancel.addEventListener('click', closeModal); bd.addEventListener('click', (e) => { if (e.target === bd) closeModal(); });
     bOk.addEventListener('click', () => { if (curHex !== 'transparent') pushRecentColor(curHex); if (typeof onApply === 'function') onApply(curHex); closeModal(); });
-    swOld.addEventListener('click', () => pickDirectHex(startHex));
+    swOld.addEventListener('click', () => { if (initIsTrans) { curHex = 'transparent'; swNew.classList.add('is-trans'); swNew.style.backgroundColor = ''; hexIn.value = 'TRANSPARENT'; } else pickDirectHex(startHex); });
     hexIn.addEventListener('input', () => { const v = hexIn.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) { const c = normalizeHex(v), [rr, gg, bb] = hexToRgbArr(c); [curH, curS, curV] = rgbToHsv(rr, gg, bb); curHex = c; syncColor(true); } });
     const bindCanvasDrag = (cEl, onPt) => { let down = false; const move = (e) => { const r = cEl.getBoundingClientRect(); onPt(Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))), Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)))); }; cEl.addEventListener('pointerdown', (e) => { e.preventDefault(); down = true; try { cEl.setPointerCapture(e.pointerId); } catch (_) {} move(e); }, { passive: false }); cEl.addEventListener('pointermove', (e) => { if (!down) return; e.preventDefault(); move(e); }, { passive: false }); const up = () => { down = false; }; cEl.addEventListener('pointerup', up); cEl.addEventListener('pointercancel', up); };
     bindCanvasDrag(svCanvas, (nx, ny) => { curS = nx; curV = 1 - ny; syncColor(false); });
     bindCanvasDrag(hueCanvas, (nx) => { curH = nx * 359.9; syncColor(false); });
-    syncColor(false);
+    if (initIsTrans) { drawSv(); drawHue(); } else syncColor(false);
   }
 
   function askWebInput(title, placeholder, defVal) {
@@ -328,7 +383,7 @@ window.ProStudio = (function () {
     { id: 'effect',  label: '효과',      sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
     { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
     { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
-    { id: 'text',    label: '텍스트',     sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
+    { id: 'text',    label: '텍스트',     sub: '글꼴36 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
     { id: 'draw',    label: '그리기',     sub: '5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
     { id: 'sticker', label: '스티커',     sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] }
   ]);
@@ -383,39 +438,6 @@ window.ProStudio = (function () {
       myWorkLoaded = true;
       if (activeTool === 'border' && panelEl && panelEl.isConnected) renderActivePanel();
     } catch (_) {}
-  }
-
-  const MY_BG_KEY = 'picbox_my_bg_presets_v1';
-  function listMyBgPresets() {
-    const out = [null, null, null, null, null];
-    try {
-      const raw = JSON.parse(localStorage.getItem(MY_BG_KEY) || 'null');
-      if (Array.isArray(raw)) for (let i = 0; i < 5; i++) if (raw[i] && typeof raw[i] === 'object') out[i] = raw[i];
-    } catch (_) {}
-    return out;
-  }
-  function saveMyBgPreset(slotIdx, item) {
-    const list = listMyBgPresets();
-    list[slotIdx] = item || null;
-    try { localStorage.setItem(MY_BG_KEY, JSON.stringify(list)); } catch (_) {}
-    return list;
-  }
-  function getMyBgSwatchCss(pr) {
-    if (!pr) return '';
-    if (pr.cat === 'solid') {
-      const map = { white: '#ffffff', ivory: '#faf6ee', gray: '#eef2f6', custom: pr.c1 || '#ffffff' };
-      return map[pr.key] || pr.c1 || '#ffffff';
-    }
-    if (pr.cat === 'grad') {
-      const pair = pr.key === 'customGrad' ? [pr.c1 || '#a1c4fd', pr.c2 || '#fbc2eb'] : (BG_GRADS[pr.key] || [pr.c1 || '#ff7e5f', pr.c2 || '#feb47b']);
-      return 'linear-gradient(135deg, ' + pair[0] + ', ' + pair[1] + ')';
-    }
-    if (pr.key === 'grid') return 'linear-gradient(90deg,rgba(100,116,139,.22) 1px,transparent 1px) 0 0/6px 6px,linear-gradient(rgba(100,116,139,.22) 1px,transparent 1px) 0 0/6px 6px,#fcfcfd';
-    if (pr.key === 'lined') return 'repeating-linear-gradient(180deg,#fffdf7 0 5px,#cbd5e1 5px 6px)';
-    if (pr.key === 'hanji') return 'radial-gradient(rgba(139,94,42,.18) 1px,transparent 1px) 0 0/4px 4px,#f3e8d2';
-    if (pr.key === 'dots') return 'radial-gradient(rgba(244,114,182,.45) 1.5px,transparent 1.5px) 0 0/6px 6px,#fff5f7';
-    if (pr.key === 'invite') return '#faf7f0';
-    return 'linear-gradient(180deg,#18181b 0 18%,#c9a96e 18% 24%,#f7f5f0 24% 100%)';
   }
 
   const BG_GRADS = {
@@ -603,31 +625,36 @@ window.ProStudio = (function () {
     r.setAttribute('fill', 'none'); r.setAttribute('stroke', 'currentColor'); r.setAttribute('stroke-width', '2.1'); r.setAttribute('stroke-dasharray', '3.2 2.2');
     s.appendChild(r); return s;
   }
+  let activeStripDrag = null, stripGlobalBound = false;
+  function ensureStripGlobalListeners() {
+    if (stripGlobalBound) return;
+    stripGlobalBound = true;
+    window.addEventListener('pointermove', (e) => {
+      if (!activeStripDrag) return;
+      const dx = e.clientX - activeStripDrag.startX;
+      if (Math.abs(dx) >= 5) activeStripDrag.moved = true;
+      if (activeStripDrag.moved) activeStripDrag.el.scrollLeft = activeStripDrag.startSL - dx;
+    }, { passive: true });
+    const endDrag = () => {
+      if (!activeStripDrag) return;
+      const d = activeStripDrag; activeStripDrag = null;
+      d.el.classList.remove('is-grabbing');
+      if (d.moved) { d.el._pbSuppressClick = true; setTimeout(() => { d.el._pbSuppressClick = false; }, 60); }
+    };
+    window.addEventListener('pointerup', endDrag, { passive: true });
+    window.addEventListener('pointercancel', endDrag, { passive: true });
+  }
   function bindMouseDragScroll(stripEl) {
     if (!stripEl || stripEl._pbDragBound) return;
     stripEl._pbDragBound = true;
-    let down = false, startX = 0, startSL = 0, moved = false, suppressClick = false;
+    ensureStripGlobalListeners();
     stripEl.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || e.button !== 0) return;
-      down = true; moved = false; startX = e.clientX; startSL = stripEl.scrollLeft;
+      activeStripDrag = { el: stripEl, startX: e.clientX, startSL: stripEl.scrollLeft, moved: false };
       stripEl.classList.add('is-grabbing');
     });
-    const onMove = (e) => {
-      if (!down) return;
-      const dx = e.clientX - startX;
-      if (Math.abs(dx) >= 5) moved = true;
-      if (moved) { stripEl.scrollLeft = startSL - dx; }
-    };
-    const onUp = () => {
-      if (!down) return;
-      down = false; stripEl.classList.remove('is-grabbing');
-      if (moved) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 60); }
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerup', onUp, { passive: true });
-    window.addEventListener('pointercancel', onUp, { passive: true });
     stripEl.addEventListener('click', (e) => {
-      if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); }
+      if (stripEl._pbSuppressClick) { stripEl._pbSuppressClick = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
     stripEl.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && stripEl.scrollWidth > stripEl.clientWidth) {
@@ -666,11 +693,11 @@ window.ProStudio = (function () {
     row.append(inp, vEl); return row;
   }
 
-  function makeColorTriggerBtn(lbl, hexVal, onPick) {
+  function makeColorTriggerBtn(lbl, hexVal, onPick, opt) {
     const btn = el('button', 'ps-color-pill'); btn.type = 'button';
     const dot = el('span', 'ps-col-dot' + (hexVal === 'transparent' ? ' is-trans' : '')); if (hexVal !== 'transparent') dot.style.backgroundColor = hexVal || '#ffffff';
     btn.append(el('span', '', lbl), dot);
-    btn.addEventListener('click', () => { if (!ensureReady()) return; openColorPicker(hexVal === 'transparent' ? '#ffffff' : (hexVal || '#ffffff'), (newHex) => { if (newHex === 'transparent') { dot.classList.add('is-trans'); dot.style.backgroundColor = ''; } else { dot.classList.remove('is-trans'); dot.style.backgroundColor = newHex; } onPick(newHex); }); });
+    btn.addEventListener('click', () => { if (!ensureReady()) return; openColorPicker(hexVal === 'transparent' ? 'transparent' : (hexVal || '#ffffff'), (newHex) => { if (newHex === 'transparent') { dot.classList.add('is-trans'); dot.style.backgroundColor = ''; } else { dot.classList.remove('is-trans'); dot.style.backgroundColor = newHex; } onPick(newHex); }, null, opt); });
     return btn;
   }
 
@@ -889,9 +916,10 @@ window.ProStudio = (function () {
         b.addEventListener('click', () => { subState.bgKey = k; runBg({ cat: 'solid', key: k, label: lb + '배경' }); renderActivePanel(); }); r.appendChild(b);
       });
       const bCol = el('button', 'ps-color-pill'); bCol.type = 'button';
-      const dot = el('span', 'ps-col-dot'); dot.style.backgroundColor = subState.bgColor1;
+      const isTr = subState.bgKey === 'transparent';
+      const dot = el('span', 'ps-col-dot' + (isTr ? ' is-trans' : '')); if (!isTr) dot.style.backgroundColor = subState.bgColor1;
       bCol.append(el('span', '', '색도표'), dot);
-      bCol.addEventListener('click', () => openColorPicker(subState.bgColor1, (hx) => { subState.bgColor1 = hx; subState.bgKey = 'custom'; runBg({ cat: 'solid', key: 'custom', c1: hx, label: '단색배경' }); renderActivePanel(); }));
+      bCol.addEventListener('click', () => openColorPicker(isTr ? 'transparent' : subState.bgColor1, (hx) => { if (hx === 'transparent') { subState.bgKey = 'transparent'; runBg({ cat: 'solid', key: 'transparent', label: '투명배경' }); } else { subState.bgColor1 = hx; subState.bgKey = 'custom'; runBg({ cat: 'solid', key: 'custom', c1: hx, label: '단색배경' }); } renderActivePanel(); }, null, { allowTransparent: true }));
       r.appendChild(bCol); bgCard.appendChild(r);
     } else if (subState.bgCat === 'grad') {
       const r = el('div', 'ps-btn-grid cols-3');
@@ -1056,7 +1084,7 @@ window.ProStudio = (function () {
       [['transparent','투명PNG'],['color','배경색']].forEach(([k, lb]) => { const b = el('button', 'ps-chip slim' + ((bd.roundBgMode || 'transparent') === k ? ' active' : ''), lb); b.type = 'button'; b.addEventListener('click', () => { if (ensureReady()) { patchBorder({ roundBgMode: k }, true); renderActivePanel(); } }); r1.appendChild(b); });
       optBox.appendChild(r1);
       const cRow = el('div', 'ps-btn-grid cols-2');
-      cRow.append(makeColorTriggerBtn('테두리색', bd.color, (hx) => patchBorder({ color: hx }, true)), makeColorTriggerBtn('바깥배경', bd.roundBgMode === 'transparent' ? 'transparent' : bd.bgColor, (hx) => patchBorder(hx === 'transparent' ? { roundBgMode: 'transparent', bgColor: '' } : { bgColor: hx, roundBgMode: 'color' }, true)));
+      cRow.append(makeColorTriggerBtn('테두리색', bd.color, (hx) => patchBorder({ color: hx }, true)), makeColorTriggerBtn('바깥배경', bd.roundBgMode === 'transparent' ? 'transparent' : bd.bgColor, (hx) => patchBorder(hx === 'transparent' ? { roundBgMode: 'transparent', bgColor: '' } : { bgColor: hx, roundBgMode: 'color' }, true), { allowTransparent: true }));
       optBox.appendChild(cRow);
       if ((bd.roundShape || 'rect') === 'rect') optBox.appendChild(makeSliderRow('모서리', 0, 50, 1, Number(bd.radius) || 18, '%', (v) => { if (ensureReady()) patchBorder({ radius: v }, false); }));
       optBox.appendChild(makeSliderRow('선 두께', 0, 40, 1, Number(bd.width) || 6, 'px', (v) => { if (ensureReady()) patchBorder({ width: v }, false); }));
@@ -1355,18 +1383,15 @@ window.ProStudio = (function () {
       wrap.appendChild(nb);
     }
 
-    const actRow = el('div', 'ps-btn-grid cols-3');
-    const bDup = el('button', 'ps-chip slim', '선택 복제'); bDup.type = 'button'; bDup.addEventListener('click', () => { if (ensureReady() && hooks.duplicateSelected) hooks.duplicateSelected(); });
-    const bUp = el('button', 'ps-chip slim', '앞으로'); bUp.type = 'button'; bUp.addEventListener('click', () => { if (ensureReady() && hooks.reorderSelected) hooks.reorderSelected(1); });
-    const bDn = el('button', 'ps-chip slim', '뒤로'); bDn.type = 'button'; bDn.addEventListener('click', () => { if (ensureReady() && hooks.reorderSelected) hooks.reorderSelected(-1); });
-    actRow.append(bDup, bUp, bDn); wrap.appendChild(actRow);
-
     const recBox = el('div', 'ps-sub-box');
     const groups = getTitleGroups(), tTabs = el('div', 'ps-sub-tabs cols-6');
     groups.forEach((g) => { const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name); b.type = 'button'; b.addEventListener('click', () => { subState.titleCat = g.id; renderActivePanel(); }); tTabs.appendChild(b); });
     recBox.appendChild(tTabs);
-    const curG = groups.find((g) => g.id === subState.titleCat) || groups[0], tGrid = el('div', 'ps-btn-grid cols-3');
-    ((curG && curG.items) || []).forEach((it) => { const b = el('button', 'ps-chip', it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
+    const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
+    const curItems = (curG && curG.items) || [];
+    curItems.forEach((it) => loadFontLazy(it.fam));
+    const tGrid = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid');
+    curItems.forEach((it) => { const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
     recBox.appendChild(tGrid); wrap.appendChild(recBox);
 
     const phrases = listPhrases();
@@ -1396,10 +1421,29 @@ window.ProStudio = (function () {
       if (ph.fontFamily) bUse.style.fontFamily = ph.fontFamily;
       bUse.style.fontWeight = ph.bold ? '700' : '400';
       const ul = ph.underline || (Array.isArray(ph.runs) && ph.runs[0] && ph.runs[0].underline) || 'none';
-      if (ul && ul !== 'none') { bUse.style.textDecoration = 'underline ' + ul; bUse.style.textUnderlineOffset = '0.16em'; }
       if (ph.shadow) bUse.style.textShadow = isBrightTxt ? '0 1px 2px rgba(0,0,0,0.75)' : '0 1px 2px rgba(15,23,42,0.32)';
       else if (ph.bgStyle === 'stroke') bUse.style.textShadow = isBrightTxt ? '0 0 2px rgba(15,23,42,0.85)' : '0 0 2px rgba(255,255,255,0.9)';
-      bUse.textContent = firstLine.length > 14 ? firstLine.slice(0, 14) + '…' : firstLine;
+      if (Array.isArray(ph.runs) && ph.runs.length) {
+        let rem = 14, cut = false;
+        for (let ri = 0; ri < ph.runs.length && rem > 0; ri++) {
+          const r = ph.runs[ri]; if (!r || !r.text) continue;
+          let seg = String(r.text).replace(/\n+/g, ' ');
+          if (seg.length > rem) { seg = seg.slice(0, rem); cut = true; }
+          rem -= seg.length;
+          const sp = document.createElement('span');
+          sp.textContent = seg;
+          if (r.color) sp.style.color = r.color;
+          if (r.fontFamily) sp.style.fontFamily = r.fontFamily;
+          sp.style.fontWeight = r.bold ? '700' : '400';
+          const rul = r.underline || ul;
+          if (rul && rul !== 'none') { sp.style.textDecoration = 'underline ' + rul; sp.style.textUnderlineOffset = '0.16em'; }
+          bUse.appendChild(sp);
+        }
+        if (cut) bUse.appendChild(document.createTextNode('…'));
+      } else {
+        if (ul && ul !== 'none') { bUse.style.textDecoration = 'underline ' + ul; bUse.style.textUnderlineOffset = '0.16em'; }
+        bUse.textContent = firstLine.length > 14 ? firstLine.slice(0, 14) + '…' : firstLine;
+      }
       bUse.addEventListener('click', () => {
         if (!ensureReady()) return;
         if (hooks && hooks.applyRichPhrase && !ph.legacy) { hooks.applyRichPhrase(ph); return; }

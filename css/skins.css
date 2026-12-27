@@ -1091,17 +1091,6 @@ body[data-skin-dark="1"] .ps-mp-add { color: var(--tool-txt) !important; }
   background: linear-gradient(135deg, #ff7e5f, #a6c1ee);
 }
 
-/* 개인 저장 배경 프리셋 5칸 초슬림 줄 (높이 26px) */
-.ps-mybg-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; width: 100%; margin-top: 2px; }
-.ps-mybg-slot { height: 26px; min-width: 0; border-radius: 6px; border: 1px dashed var(--tool-bd, #cbd5e1); background: var(--pb-ctrl-bg, #ffffff); display: flex; align-items: center; overflow: hidden; }
-.ps-mybg-slot.empty { justify-content: center; color: var(--pb-sub, #64748b); font-size: 13px; font-weight: 800; cursor: pointer; padding: 0; }
-.ps-mybg-slot.empty:active { background: var(--tool-soft); color: var(--tool-txt); }
-.ps-mybg-slot.filled { border-style: solid; border-color: var(--tool-bd, #cbd5e1); }
-.ps-mybg-use { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 2px 0 3px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; cursor: pointer; color: var(--pb-txt, #1e293b); }
-.ps-mybg-sw { width: 11px; height: 11px; flex: 0 0 11px; border-radius: 3px; border: 1px solid rgba(15,23,42,.22); display: block; }
-.ps-mybg-lbl { font-size: 9px; font-weight: 800; line-height: 1; white-space: nowrap; }
-.ps-mybg-del { flex: 0 0 15px; width: 15px; height: 100%; border: 0; border-left: 1px solid var(--tool-bd, #cbd5e1); background: transparent; color: var(--pb-sub, #94a3b8); font-size: 10px; font-weight: 900; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.ps-mybg-del:hover { color: #dc2626; }
 /* === PICBOX_V260_END === */
 
 /* === PICBOX_V261_START === */
@@ -1483,3 +1472,56 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
 .ps-mp-chip.ps-mp-styled .ps-mp-use { padding: 0 6px 0 8px !important; }
 .ps-mp-chip.ps-mp-styled .ps-mp-del { background: rgba(148,163,184,0.22); color: #64748b; border-left: 1px solid rgba(148,163,184,0.35); }
 /* === PICBOX_V271_END === */
+
+/* === PICBOX_V272_START === */
+/* 색도표 이전 색상(old) 투명 체크무늬 지원 */
+.cp-cmp-old.is-trans {
+  background: repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px !important;
+}
+
+/* 워드바 우측 끝 ↵ 버튼 여유 공간 확보 (#btnWordColor 제거 후) */
+.ov-wb-marks {
+  flex: 0 0 24px !important; width: 24px !important; min-width: 24px !important;
+  margin-left: auto !important; padding: 0 !important; font-size: 12px !important;
+}
+
+/* 빈 줄 엔터(↵)를 다음 줄로 밀지 않고 깜박이는 커서 바로 뒤(|↵)에 고정 */
+#ovRichEditor.show-marks > div:has(> br:only-child)::before {
+  content: none !important; display: none !important;
+}
+#ovRichEditor.show-marks > div:has(> br:only-child) {
+  position: relative !important; min-height: 1.25em;
+}
+#ovRichEditor.show-marks > div:has(> br:only-child)::after {
+  content: "↵" !important;
+  position: absolute !important;
+  top: 50%; transform: translateY(-50%);
+  left: calc(50% + 3px); right: auto;
+  display: block !important; margin: 0 !important; line-height: 1 !important;
+  font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
+  color: #0284c7; opacity: 0.56;
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.show-marks > div[data-align="left"]:has(> br:only-child)::after,
+#ovRichEditor.show-marks > div[style*="text-align: left"]:has(> br:only-child)::after,
+#ovRichEditor.show-marks[style*="text-align: left"] > div:not([data-align]):has(> br:only-child)::after {
+  left: 3px; right: auto;
+}
+#ovRichEditor.show-marks > div[data-align="right"]:has(> br:only-child),
+#ovRichEditor.show-marks > div[style*="text-align: right"]:has(> br:only-child),
+#ovRichEditor.show-marks[style*="text-align: right"] > div:not([data-align]):has(> br:only-child) {
+  padding-right: 12px;
+}
+#ovRichEditor.show-marks > div[data-align="right"]:has(> br:only-child)::after,
+#ovRichEditor.show-marks > div[style*="text-align: right"]:has(> br:only-child)::after,
+#ovRichEditor.show-marks[style*="text-align: right"] > div:not([data-align]):has(> br:only-child)::after {
+  left: auto; right: 1px;
+}
+#ovRichEditor.bg-slate.show-marks > div:has(> br:only-child)::after {
+  color: #7dd3fc !important;
+}
+
+/* 내 저장 문구 다중 서식 span 칩 정렬 */
+.ps-mp-chip.ps-mp-styled .ps-mp-use { gap: 0 !important; }
+.ps-mp-chip.ps-mp-styled .ps-mp-use span { display: inline; line-height: 1.15; }
+/* === PICBOX_V272_END === */
