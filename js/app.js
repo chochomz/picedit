@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.6.9';
+  window.__PICBOX_VER = '2.7.0';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -137,6 +137,13 @@
   function closeAllDropdowns() { openDd = null; Object.keys(DD_MAP).forEach((k) => { const b = $(DD_MAP[k].btn), p = $(DD_MAP[k].panel); if (b) { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); } if (p) { p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); } }); }
   function toggleDropdown(key) { if (!isUnlocked()) return; const willOpen = openDd !== key; closeAllDropdowns(); if (willOpen && DD_MAP[key]) { openDd = key; const b = $(DD_MAP[key].btn), p = $(DD_MAP[key].panel); if (b) { b.classList.add('open'); b.setAttribute('aria-expanded', 'true'); } if (p) { p.classList.add('open'); p.setAttribute('aria-hidden', 'false'); } } }
   function closeAllAccordions() { state.openAcc = null; document.querySelectorAll('.acc-card').forEach((card) => { card.classList.remove('open'); const h = card.querySelector('.acc-head'); if (h) h.setAttribute('aria-expanded', 'false'); }); closeAllDropdowns(); closeInlineEdit(false); }
+  function syncBgSheetOpts() {
+    const snap = snapshotOpts();
+    state.photos.forEach((ph) => {
+      if (!ph || (!ph.isBgSheet && !(ph.edited04 && !ph.batchReady))) return;
+      if (!isSameOpts(ph.opts, snap)) { ph.opts = Object.assign({}, snap); ph.pvBytes = 0; if (ph.pvUrl) { try { URL.revokeObjectURL(ph.pvUrl); } catch (_) {} ph.pvUrl = ''; } }
+    });
+  }
   function toggleAccordion(step) {
     if (!isUnlocked()) return;
     const next = (state.openAcc === step) ? null : step; closeAllAccordions(); if (!next) return;
@@ -157,6 +164,7 @@
         requestAnimationFrame(sync4); setTimeout(() => { if (state.openAcc === '4' && window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); }, 280);
       }
     } else if (next === '5') {
+      syncBgSheetOpts();
       autoSelectBestPvTab();
       requestAnimationFrame(() => { renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); ensureAllPreviews(); });
     }
@@ -325,18 +333,73 @@
     if (sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer)) range = sel.getRangeAt(0);
     else if (savedRichRange && el.contains(savedRichRange.commonAncestorContainer)) { range = savedRichRange.cloneRange(); if (sel) { sel.removeAllRanges(); sel.addRange(range); } }
     if (!range) return false;
-    const st = { fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : state.ovStyle.fontFamily, color: patch.color !== undefined ? patch.color : state.ovStyle.color, bold: patch.bold !== undefined ? !!patch.bold : state.ovStyle.bold, underline: patch.underline !== undefined ? patch.underline : (state.ovStyle.underline || 'none'), sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : (state.ovStyle.fontSize / 200) };
-    if (!range.collapsed) {
-      const selectedText = range.toString(); if (!selectedText) return false; range.deleteContents();
-      const frag = document.createDocumentFragment(); let firstNode = null, lastNode = null;
-      selectedText.split('\n').forEach((pt, idx) => { if (idx > 0) { const br = document.createElement('br'); frag.appendChild(br); if (!firstNode) firstNode = br; lastNode = br; } if (pt.length > 0) { const sp = createStyledSpan(pt, st, isInline); frag.appendChild(sp); if (!firstNode) firstNode = sp; lastNode = sp; } });
-      range.insertNode(frag);
-      if (firstNode && lastNode && sel) { const nr = document.createRange(); nr.setStartBefore(firstNode); nr.setEndAfter(lastNode); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); }
+    if (range.collapsed) {
+      const st = { fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : state.ovStyle.fontFamily, color: patch.color !== undefined ? patch.color : state.ovStyle.color, bold: patch.bold !== undefined ? !!patch.bold : state.ovStyle.bold, underline: patch.underline !== undefined ? patch.underline : (state.ovStyle.underline || 'none'), sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : (state.ovStyle.fontSize / 200) };
+      const sp = createStyledSpan('\u200B', st, isInline); range.insertNode(sp);
+      if (sel) { const nr = document.createRange(); nr.setStart(sp.firstChild, 1); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); }
       return true;
     }
-    const sp = createStyledSpan('\u200B', st, isInline); range.insertNode(sp);
-    if (sel) { const nr = document.createRange(); nr.setStart(sp.firstChild, 1); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); }
-    return true;
+    const rStartC = range.startContainer, rStartO = range.startOffset, rEndC = range.endContainer, rEndO = range.endOffset;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    const targets = []; let tn;
+    while ((tn = walker.nextNode())) {
+      if (!tn.nodeValue || !tn.nodeValue.replace(/\u200B/g, '').length) continue;
+      if (range.intersectsNode(tn)) targets.push(tn);
+    }
+    if (!targets.length) return false;
+    const readParentStyle = (node) => {
+      let cur = node.parentNode;
+      while (cur && cur !== el) {
+        if (cur.nodeType === 1 && cur.tagName === 'SPAN' && cur.dataset) {
+          return {
+            fontFamily: cur.dataset.font || state.ovStyle.fontFamily,
+            color: cur.dataset.color || state.ovStyle.color,
+            bold: cur.dataset.bold !== undefined ? (cur.dataset.bold === '1') : !!state.ovStyle.bold,
+            underline: cur.dataset.ul || state.ovStyle.underline || 'none',
+            sizeRatio: cur.dataset.sr ? (parseFloat(cur.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200)) : ((state.ovStyle.fontSize || 20) / 200)
+          };
+        }
+        cur = cur.parentNode;
+      }
+      return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
+    };
+    const styledSpans = [];
+    for (let i = 0; i < targets.length; i++) {
+      let node = targets[i];
+      const isFirst = (node === rStartC), isLast = (node === rEndC);
+      const sOff = isFirst ? rStartO : 0;
+      const eOff = isLast ? rEndO : node.length;
+      if (eOff <= sOff) continue;
+      if (isLast && eOff < node.length) node.splitText(eOff);
+      if (isFirst && sOff > 0) node = node.splitText(sOff);
+      const base = readParentStyle(node);
+      const merged = {
+        fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : base.fontFamily,
+        color: patch.color !== undefined ? patch.color : base.color,
+        bold: patch.bold !== undefined ? !!patch.bold : base.bold,
+        underline: patch.underline !== undefined ? patch.underline : base.underline,
+        sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : base.sizeRatio
+      };
+      const parent = node.parentNode;
+      if (parent && parent.nodeType === 1 && parent.tagName === 'SPAN' && parent.childNodes.length === 1) {
+        parent.dataset.font = merged.fontFamily; parent.dataset.color = merged.color;
+        parent.dataset.bold = merged.bold ? '1' : '0'; parent.dataset.ul = merged.underline; parent.dataset.sr = String(merged.sizeRatio);
+        parent.style.fontFamily = merged.fontFamily; parent.style.color = merged.color;
+        parent.style.fontWeight = merged.bold ? '700' : '400'; parent.style.fontSize = srToEditorPx(merged.sizeRatio, isInline) + 'px';
+        styledSpans.push(parent);
+      } else if (parent) {
+        const sp = createStyledSpan(node.nodeValue, merged, isInline);
+        parent.replaceChild(sp, node);
+        styledSpans.push(sp);
+      }
+    }
+    if (styledSpans.length && sel) {
+      const nr = document.createRange();
+      nr.setStartBefore(styledSpans[0]);
+      nr.setEndAfter(styledSpans[styledSpans.length - 1]);
+      sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange();
+    }
+    return styledSpans.length > 0;
   }
 
   function renderFontModal() {
@@ -794,13 +857,21 @@
     if (useSpec) { const base = getTargetDims(ph, optsOverride); return Object.assign({}, base, { isOrigRatio: !!(base.isOrigPreset || base.p.id === 'daily'), autoMode: (state.mode === 'id' || state.mode === 'portrait') ? 'portrait' : 'center' }); }
     if (ph && ph.presetSpec && ph.edited03) { const sd = resolveDimsFromSpec(ph.presetSpec, ph, optsOverride); return Object.assign({}, sd, { isOrigRatio: !!(sd.isOrigPreset || sd.p.id === 'daily'), autoMode: 'center' }); }
     if (ph && !ph.edited03) {
+      const curP = getPreset();
+      const orig = getOriginalSafeDims(ph, false);
+      if (ph.isBgSheet && curP.id !== 'portrait_orig') {
+        const tDims = getTargetDims(ph, optsOverride || getPhotoOpts(ph));
+        const maxSide = Math.max(tDims.w || 1080, tDims.h || 1080);
+        const sc = Math.min(1, maxSide / Math.max(orig.w, orig.h));
+        const fw = Math.max(50, Math.round(orig.w * sc)), fh = Math.max(50, Math.round(orig.h * sc));
+        return { w: fw, h: fh, aspect: fw / fh, mmW: 0, mmH: 0, p: curP, isOrigRatio: true, isOrigPreset: false, autoMode: 'center' };
+      }
       const pid = (ph.presetSpec && ph.presetSpec.presetId) || state.presetId;
       if (pid === 'daily' && !state.userDimsDirty) {
         const d = computeRawPresetDims({ id: 'daily', w: 1080, h: 0 }, (optsOverride || getPhotoOpts(ph)).dpi, ph, false);
         const dp = getPresets().find((x) => x.id === 'daily') || getPreset();
         return { w: d.w, h: d.h, aspect: d.w / d.h, mmW: 0, mmH: 0, p: dp, isOrigRatio: true, isOrigPreset: false, autoMode: 'center' };
       }
-      const orig = getOriginalSafeDims(ph, false);
       const spP = (ph.presetSpec && getPresets().find((x) => x.id === ph.presetSpec.presetId)) || getPreset();
       return { w: orig.w, h: orig.h, aspect: orig.w / orig.h, mmW: 0, mmH: 0, p: spP, isOrigRatio: true, isOrigPreset: true, autoMode: 'center' };
     }
@@ -1622,6 +1693,7 @@
           },
           onSelect(sel) { if (state.inlineEditId && (!sel || sel.id !== state.inlineEditId)) closeInlineEdit(true); syncOverlayControlsFromItem(sel); },
           onInlineEdit(item, box) { openInlineEdit(item, box); },
+          onToast(msg) { toast(msg); },
           onShapePhoto(item) {
             if (!item || !window.ProStudio || !window.ProStudio.pickLocalImageUrl) return;
             window.ProStudio.pickLocalImageUrl((u) => { window.OverlayEditor.setShapePhoto(item.id, u); toast('도형에 사진 채우기 완료'); });
@@ -1870,7 +1942,7 @@
     } catch (err) { toast('초기화 오류: ' + (err && err.message)); }
 
     on('modeBar', 'click', (e) => { const b = e.target.closest('.mode-chip'); if (b && isUnlocked()) selectMode(b.dataset.mode); });
-    const bindDdOpt = (id, key, cb) => on(id, 'click', (e) => { const b = e.target.closest('.dd-opt-item, .seg'); if (!b || b.disabled || !isUnlocked()) return; const raw = b.dataset[Object.keys(b.dataset)[0]]; state[key] = isNaN(raw) ? raw : Number(raw); if ($(id)) $(id).querySelectorAll('.dd-opt-item, .seg').forEach((x) => x.classList.toggle('active', x === b)); cb(); enforceMobileLimits(false); renderSlots(); updateDropdownLabels(); updateApplyUI(); });
+    const bindDdOpt = (id, key, cb) => on(id, 'click', (e) => { const b = e.target.closest('.dd-opt-item, .seg'); if (!b || b.disabled || !isUnlocked()) return; const raw = b.dataset[Object.keys(b.dataset)[0]]; state[key] = isNaN(raw) ? raw : Number(raw); if ($(id)) $(id).querySelectorAll('.dd-opt-item, .seg').forEach((x) => x.classList.toggle('active', x === b)); cb(); syncBgSheetOpts(); if (state.fmt === 'png' && state.maxKb > 0 && (key === 'fmt' || key === 'maxKb')) toast('PNG는 무손실이라 용량 제한이 미적용됩니다 (JPG 권장)'); enforceMobileLimits(false); renderSlots(); updateDropdownLabels(); updateApplyUI(); });
     bindDdOpt('fmtGroup', 'fmt', () => { if ($('pdfOptRow')) $('pdfOptRow').classList.toggle('hidden', state.fmt !== 'pdf'); if ($('gifOptRow')) $('gifOptRow').classList.toggle('hidden', state.fmt !== 'gif'); closeAllDropdowns(); });
     bindDdOpt('dpiGroup', 'dpi', () => { if (!state.userDimsDirty) syncInputsFromPreset(false); renderPresets(); syncCropAspect(); closeAllDropdowns(); });
     bindDdOpt('kbGroup', 'maxKb', () => { closeAllDropdowns(); });

@@ -37,7 +37,7 @@ window.ProStudio = (function () {
       ]
     },
     {
-      label: '영문 무료 폰트 (10종)',
+      label: '영문 무료 폰트 (18종)',
       items: [
         { name: 'Roboto',           family: 'Roboto',           fam: "'Roboto', sans-serif",           file: 'roboto.woff2',           gf: 'Roboto:wght@400;700',           sample: 'Clean Modern 123' },
         { name: 'Playfair Display', family: 'Playfair Display', fam: "'Playfair Display', serif",      file: 'playfair-display.woff2', gf: 'Playfair+Display:wght@400;700', sample: 'Classic Editorial' },
@@ -48,7 +48,15 @@ window.ProStudio = (function () {
         { name: 'Oswald',           family: 'Oswald',           fam: "'Oswald', sans-serif",           file: 'oswald.woff2',           gf: 'Oswald:wght@400;700',           sample: 'STRONG IMPACT' },
         { name: 'Lora',             family: 'Lora',             fam: "'Lora', serif",                  file: 'lora.woff2',             gf: 'Lora:wght@400;700',             sample: 'Warm Travel Story' },
         { name: 'Bebas Neue',       family: 'Bebas Neue',       fam: "'Bebas Neue', sans-serif",       file: 'bebas-neue.woff2',       gf: 'Bebas+Neue',                    sample: 'CINEMA POSTER' },
-        { name: 'Caveat',           family: 'Caveat',           fam: "'Caveat', cursive",              file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',           sample: 'Sketch Note' }
+        { name: 'Caveat',           family: 'Caveat',           fam: "'Caveat', cursive",              file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',           sample: 'Sketch Note' },
+        { name: 'Inter',            family: 'Inter',            fam: "'Inter', sans-serif",            file: '',                       gf: 'Inter:wght@400;700',            sample: 'Crisp UI Sans' },
+        { name: 'Open Sans',        family: 'Open Sans',        fam: "'Open Sans', sans-serif",        file: '',                       gf: 'Open+Sans:wght@400;700',        sample: 'Friendly Readable' },
+        { name: 'Nunito',           family: 'Nunito',           fam: "'Nunito', sans-serif",           file: '',                       gf: 'Nunito:wght@400;700',           sample: 'Soft Round Family' },
+        { name: 'Quicksand',        family: 'Quicksand',        fam: "'Quicksand', sans-serif",        file: '',                       gf: 'Quicksand:wght@500;700',        sample: 'Light Warm Day' },
+        { name: 'Sacramento',       family: 'Sacramento',       fam: "'Sacramento', cursive",          file: '',                       gf: 'Sacramento',                    sample: 'Handwritten Love' },
+        { name: 'Space Mono',       family: 'Space Mono',       fam: "'Space Mono', monospace",        file: '',                       gf: 'Space+Mono:wght@400;700',       sample: '2026.05.12 MON' },
+        { name: 'Great Vibes',      family: 'Great Vibes',      fam: "'Great Vibes', cursive",         file: '',                       gf: 'Great+Vibes',                   sample: 'Happy Celebration' },
+        { name: 'Righteous',        family: 'Righteous',        fam: "'Righteous', sans-serif",        file: '',                       gf: 'Righteous',                     sample: 'PARTY TIME' }
       ]
     }
   ]);
@@ -171,14 +179,55 @@ window.ProStudio = (function () {
   }
 
   function getTitleGroups() {
-    const dt = getTodayStrs();
     return [
-      { id: 'daily', name: '일상', items: [{ text: '오늘의 기록', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'roundBg', shadow: false, size: 22 }, { text: '소소한 하루', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 22 }, { text: 'Good Day', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: true, size: 24 }] },
-      { id: 'family', name: '가족', items: [{ text: '우리 가족', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 24 }, { text: '행복한 시간', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'pill', shadow: false, size: 21 }, { text: '사랑해 우리집', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 22 }] },
-      { id: 'travel', name: '여행', items: [{ text: 'Travel Diary', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: true, size: 24 }, { text: '여행의 기억', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 23 }, { text: 'WANDERLUST', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'rectBg', shadow: false, size: 25 }] },
-      { id: 'mood', name: '감성', items: [{ text: '빛나는 순간', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: true, size: 28 }, { text: 'Sweet Memory', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: true, size: 26 }, { text: '너와 나의 계절', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'roundBg', shadow: false, size: 20 }] },
-      { id: 'date', name: '날짜형', items: [{ text: dt.dot, fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'pill', shadow: false, size: 19 }, { text: dt.en, fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: true, size: 22 }, { text: dt.ko, fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: true, size: 19 }] },
-      { id: 'anniv', name: '기념일', items: [{ text: 'Happy Birthday', fam: "'Pacifico', cursive", bold: false, bgStyle: 'stroke', shadow: true, size: 24 }, { text: '우리 아기 첫 돌', fam: "'Jua', sans-serif", bold: false, bgStyle: 'pill', shadow: false, size: 22 }, { text: '졸업을 축하해!', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: true, size: 23 }] }
+      { id: 'daily', name: '일상', items: [
+        { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: 'Roboto', fam: "'Roboto', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Inter', fam: "'Inter', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Open Sans', fam: "'Open Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      ] },
+      { id: 'family', name: '가족', items: [
+        { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+        { text: 'Nunito', fam: "'Nunito', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+        { text: 'Quicksand', fam: "'Quicksand', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
+        { text: 'Lora', fam: "'Lora', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      ] },
+      { id: 'travel', name: '여행', items: [
+        { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: 'Playfair', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+        { text: 'Bebas Neue', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+        { text: 'Oswald', fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' }
+      ] },
+      { id: 'mood', name: '감성', items: [
+        { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+        { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+        { text: 'Dancing', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+        { text: 'Caveat', fam: "'Caveat', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
+        { text: 'Sacramento', fam: "'Sacramento', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
+      ] },
+      { id: 'date', name: '날짜형', items: [
+        { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+        { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: 'JetBrains', fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+        { text: 'Space Mono', fam: "'Space Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+        { text: 'Montserrat', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      ] },
+      { id: 'anniv', name: '기념일', items: [
+        { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+        { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+        { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+        { text: 'Pacifico', fam: "'Pacifico', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+        { text: 'Great Vibes', fam: "'Great Vibes', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
+        { text: 'Righteous', fam: "'Righteous', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      ] }
     ];
   }
 
@@ -326,7 +375,7 @@ window.ProStudio = (function () {
     { id: 'effect',  label: '효과',      sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
     { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
     { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
-    { id: 'text',    label: '텍스트',     sub: '글꼴28 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
+    { id: 'text',    label: '텍스트',     sub: '글꼴36 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
     { id: 'draw',    label: '그리기',     sub: '5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
     { id: 'sticker', label: '스티커',     sub: '도형28 · 이모지 · 웹북',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] }
   ]);
@@ -1352,18 +1401,15 @@ window.ProStudio = (function () {
       wrap.appendChild(nb);
     }
 
-    const actRow = el('div', 'ps-btn-grid cols-3');
-    const bDup = el('button', 'ps-chip slim', '선택 복제'); bDup.type = 'button'; bDup.addEventListener('click', () => { if (ensureReady() && hooks.duplicateSelected) hooks.duplicateSelected(); });
-    const bUp = el('button', 'ps-chip slim', '앞으로'); bUp.type = 'button'; bUp.addEventListener('click', () => { if (ensureReady() && hooks.reorderSelected) hooks.reorderSelected(1); });
-    const bDn = el('button', 'ps-chip slim', '뒤로'); bDn.type = 'button'; bDn.addEventListener('click', () => { if (ensureReady() && hooks.reorderSelected) hooks.reorderSelected(-1); });
-    actRow.append(bDup, bUp, bDn); wrap.appendChild(actRow);
-
     const recBox = el('div', 'ps-sub-box');
     const groups = getTitleGroups(), tTabs = el('div', 'ps-sub-tabs cols-6');
     groups.forEach((g) => { const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name); b.type = 'button'; b.addEventListener('click', () => { subState.titleCat = g.id; renderActivePanel(); }); tTabs.appendChild(b); });
     recBox.appendChild(tTabs);
-    const curG = groups.find((g) => g.id === subState.titleCat) || groups[0], tGrid = el('div', 'ps-btn-grid cols-3');
-    ((curG && curG.items) || []).forEach((it) => { const b = el('button', 'ps-chip', it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
+    const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
+    const curItems = (curG && curG.items) || [];
+    curItems.forEach((it) => loadFontLazy(it.fam));
+    const tGrid = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid');
+    curItems.forEach((it) => { const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
     recBox.appendChild(tGrid); wrap.appendChild(recBox);
 
     const phrases = listPhrases();

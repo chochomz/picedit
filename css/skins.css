@@ -1418,3 +1418,18 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
 }
 .ov-side-layers .ov-slay-btn.is-add { font-size: 12px !important; }
 /* === PICBOX_V269_END === */
+
+/* === PICBOX_V270_START === */
+/* 2) 내 저장 문구 창 상하 사이즈 슬림화 */
+.ps-my-phrases-box { padding: 5px 7px !important; gap: 3px !important; }
+.ps-mp-title { font-size: 10.5px !important; }
+.ps-mp-add { height: 20px !important; padding: 0 7px !important; font-size: 10px !important; }
+.ps-mp-tags { gap: 3px !important; }
+.ps-mp-use { height: 20px !important; padding: 0 6px 0 7px !important; font-size: 10px !important; }
+.ps-mp-del { width: 18px !important; height: 20px !important; font-size: 10.5px !important; }
+
+/* 4) 글꼴명 2행 카드(상단 한글 3종 / 하단 영문 3종) */
+.ps-font-pair-grid { gap: 4px !important; }
+.ps-fcard { height: 29px !important; font-size: 11.5px !important; }
+.ps-fcard.is-en { font-size: 11.8px !important; border-style: dashed !important; }
+/* === PICBOX_V270_END === */
