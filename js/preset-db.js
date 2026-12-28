@@ -11,9 +11,40 @@ window.PresetDB = (function () {
   const MAX_SLOTS = 5;
   const MAX_BASE_SIDE = 1600;
   const ASSET_PREFIX = '__idb_asset__:';
+  const META_CACHE_KEY = 'picbox_work_meta_v1';
+  const SAFE_DATA_IMG_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 
   let dbPromise = null;
   const thumbUrlMap = new Map();
+
+  function blobToDataUrl(blob) {
+    if (!(blob instanceof Blob)) return Promise.resolve('');
+    return new Promise((res) => {
+      try {
+        const fr = new FileReader();
+        fr.onload = () => { const s = typeof fr.result === 'string' ? fr.result : ''; res(SAFE_DATA_IMG_RE.test(s) ? s : ''); };
+        fr.onerror = () => res('');
+        fr.readAsDataURL(blob);
+      } catch (_) { res(''); }
+    });
+  }
+  function readMetaCache() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(META_CACHE_KEY) || 'null');
+      if (!Array.isArray(raw) || raw.length !== MAX_SLOTS) return null;
+      return raw.map((r, i) => {
+        if (!r || typeof r !== 'object') return null;
+        const tu = (typeof r.thumbUrl === 'string' && SAFE_DATA_IMG_RE.test(r.thumbUrl)) ? r.thumbUrl : '';
+        return { slot: i, name: String(r.name || ('내작품' + (i + 1))).slice(0, 24), w: Number(r.w) || 1080, h: Number(r.h) || 1080, updatedAt: Number(r.updatedAt) || 0, sizeBytes: Number(r.sizeBytes) || 0, thumbUrl: tu };
+      });
+    } catch (_) { return null; }
+  }
+  function writeMetaCache(arr) {
+    if (!Array.isArray(arr) || arr.length !== MAX_SLOTS) return;
+    try { localStorage.setItem(META_CACHE_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  function listFast() { return readMetaCache(); }
+  function warmUp() { openDB().catch(() => {}); }
 
   function validSlot(slot) {
     const n = Number(slot);
@@ -240,7 +271,11 @@ window.PresetDB = (function () {
     }
 
     const thumbUrl = setThumbCache(sIdx, thumbBlob);
-    return { slot: sIdx, name: record.name, w: record.w, h: record.h, updatedAt: record.updatedAt, sizeBytes, thumbUrl };
+    const dataThumb = await blobToDataUrl(thumbBlob);
+    const meta = readMetaCache() || new Array(MAX_SLOTS).fill(null);
+    meta[sIdx] = { slot: sIdx, name: record.name, w: record.w, h: record.h, updatedAt: record.updatedAt, sizeBytes, thumbUrl: dataThumb };
+    writeMetaCache(meta);
+    return { slot: sIdx, name: record.name, w: record.w, h: record.h, updatedAt: record.updatedAt, sizeBytes, thumbUrl: dataThumb || thumbUrl };
   }
 
   async function list() {
@@ -254,11 +289,17 @@ window.PresetDB = (function () {
       return out;
     }
     if (!Array.isArray(rows)) return out;
-    rows.forEach((r) => {
-      if (!r || validSlot(r.slot) < 0) return;
-      const u = setThumbCache(r.slot, r.thumbBlob);
-      out[r.slot] = { slot: r.slot, name: r.name || ('내작품' + (r.slot + 1)), w: r.w || 1080, h: r.h || 1080, updatedAt: r.updatedAt || 0, sizeBytes: r.sizeBytes || 0, thumbUrl: u };
-    });
+    const metaOut = new Array(MAX_SLOTS).fill(null);
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || validSlot(r.slot) < 0) continue;
+      const dataThumb = await blobToDataUrl(r.thumbBlob);
+      const u = dataThumb || setThumbCache(r.slot, r.thumbBlob);
+      const item = { slot: r.slot, name: r.name || ('내작품' + (r.slot + 1)), w: r.w || 1080, h: r.h || 1080, updatedAt: r.updatedAt || 0, sizeBytes: r.sizeBytes || 0, thumbUrl: u };
+      out[r.slot] = item;
+      metaOut[r.slot] = Object.assign({}, item, { thumbUrl: dataThumb });
+    }
+    writeMetaCache(metaOut);
     return out;
   }
 
@@ -293,8 +334,9 @@ window.PresetDB = (function () {
     const db = await openDB();
     const tx = db.transaction(STORE_NAME, 'readwrite');
     await idbReq(tx.objectStore(STORE_NAME).delete(sIdx));
+    const meta = readMetaCache(); if (meta) { meta[sIdx] = null; writeMetaCache(meta); }
     return true;
   }
 
-  return { MAX_SLOTS, save, list, get, remove };
+  return { MAX_SLOTS, save, list, listFast, warmUp, get, remove };
 })();

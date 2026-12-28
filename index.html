@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.7.4" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.7.5" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.7.4" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.7.5" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.7.4" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.7.4" />
+  <link rel="stylesheet" href="./css/app.css?v=2.7.5" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.7.5" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -510,7 +510,7 @@
                               <button type="button" class="ov-wb-btn ov-wb-al" data-align="left" title="좌정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 9.5h9M3 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
                               <button type="button" class="ov-wb-btn ov-wb-al active" data-align="center" title="중정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M5.5 9.5h9M4 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
                               <button type="button" class="ov-wb-btn ov-wb-al" data-align="right" title="우정렬"><svg viewBox="0 0 20 20"><path d="M3 5h14M8 9.5h9M5 14h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-                              <button type="button" class="ov-wb-btn ov-wb-al ov-wb-vert" data-align="vertical" title="세로정렬 (엔터 무시 세로쓰기)">⬇️</button>
+                              <button type="button" class="ov-wb-btn ov-wb-al ov-wb-vert" data-align="vertical" title="세로정렬 (엔터 무시 세로쓰기)"><svg viewBox="0 0 20 20"><path d="M10 3.5v13M6.8 13.3L10 16.5l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                             </span>
                             <button type="button" id="btnWordMarks" class="ov-wb-btn ov-wb-marks active" title="엔터(↵) 위치 표시 전환 (저장 미포함)" aria-pressed="true">↵</button>
                           </div>
@@ -676,24 +676,25 @@
         </section>
       </div>
     </div>
+    <button type="button" id="btnOvBackTop" class="ov-back-top hidden" aria-label="04 편집창으로 이동" title="04 편집창 보기">▲ 편집창</button>
     <footer class="site-credit main-credit" aria-label="Credit"><span>Designed by Cristianus sooo</span><button type="button" id="btnCreditMail" class="credit-mail-btn" aria-label="개발자에게 메일 보내기" title="메일 보내기">✉️</button></footer>
   </main>
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.7.4"></script>
-  <script src="./js/skin.js?v=2.7.4"></script>
-  <script src="./js/presets.js?v=2.7.4"></script>
-  <script src="./js/gif-encoder.js?v=2.7.4"></script>
-  <script src="./js/crop-snap.js?v=2.7.4"></script>
-  <script src="./js/filter-engine.js?v=2.7.4"></script>
-  <script src="./js/pro-filters.js?v=2.7.4"></script>
-  <script src="./js/pro-effects.js?v=2.7.4"></script>
-  <script src="./js/preset-db.js?v=2.7.4"></script>
-  <script src="./js/pro-studio.js?v=2.7.4"></script>
-  <script src="./js/draw-engine.js?v=2.7.4"></script>
-  <script src="./js/overlay-editor.js?v=2.7.4"></script>
-  <script src="./js/converter.js?v=2.7.4"></script>
-  <script src="./js/app.js?v=2.7.4"></script>
+  <script src="./js/gate.js?v=2.7.5"></script>
+  <script src="./js/skin.js?v=2.7.5"></script>
+  <script src="./js/presets.js?v=2.7.5"></script>
+  <script src="./js/gif-encoder.js?v=2.7.5"></script>
+  <script src="./js/crop-snap.js?v=2.7.5"></script>
+  <script src="./js/filter-engine.js?v=2.7.5"></script>
+  <script src="./js/pro-filters.js?v=2.7.5"></script>
+  <script src="./js/pro-effects.js?v=2.7.5"></script>
+  <script src="./js/preset-db.js?v=2.7.5"></script>
+  <script src="./js/pro-studio.js?v=2.7.5"></script>
+  <script src="./js/draw-engine.js?v=2.7.5"></script>
+  <script src="./js/overlay-editor.js?v=2.7.5"></script>
+  <script src="./js/converter.js?v=2.7.5"></script>
+  <script src="./js/app.js?v=2.7.5"></script>
 </body>
 </html>

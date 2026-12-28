@@ -1605,3 +1605,109 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
 .ov-flow-wrap .adj-switch .ratio-chk:checked ~ .ratio-track { background: var(--tool-acc, var(--pb-acc, #0284c7)) !important; }
 .ov-flow-wrap .adj-switch .ratio-chk:checked ~ .lbl-free { color: var(--tool-txt, var(--pb-acc-hi, #0284c7)) !important; font-weight: 900 !important; }
 /* === PICBOX_V274_END === */
+
+/* === PICBOX_V275_START === */
+/* 0) .ov-empty 클래스 기반 엔터(↵) 무조건 커서 바로 뒤 고정 (span 감싼 br 포함 100% 해결) */
+#ovRichEditor.show-marks > div::before { content: none !important; display: none !important; }
+#ovRichEditor.show-marks > div:not(.ov-empty)::after {
+  content: "↵" !important; position: static !important; transform: none !important;
+  display: inline !important; margin-left: 2px !important; vertical-align: baseline !important;
+  font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
+  color: #0284c7; opacity: 0.62; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.show-marks > div.ov-empty { position: relative !important; }
+#ovRichEditor.show-marks > div.ov-empty::after {
+  content: "↵" !important; position: absolute !important;
+  top: 50%; transform: translateY(-50%); left: calc(50% + 3px); right: auto;
+  display: block !important; margin: 0 !important; line-height: 1 !important;
+  font-family: -apple-system, sans-serif; font-size: 0.78em; font-weight: 700;
+  color: #0284c7; opacity: 0.56; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+#ovRichEditor.show-marks > div.ov-empty[data-align="left"]::after,
+#ovRichEditor.show-marks > div.ov-empty[style*="text-align: left"]::after,
+#ovRichEditor.show-marks[style*="text-align: left"] > div.ov-empty:not([data-align])::after {
+  left: 3px; right: auto;
+}
+#ovRichEditor.show-marks > div.ov-empty[data-align="right"],
+#ovRichEditor.show-marks > div.ov-empty[style*="text-align: right"],
+#ovRichEditor.show-marks[style*="text-align: right"] > div.ov-empty:not([data-align]) {
+  padding-right: 12px;
+}
+#ovRichEditor.show-marks > div.ov-empty[data-align="right"]::after,
+#ovRichEditor.show-marks > div.ov-empty[style*="text-align: right"]::after,
+#ovRichEditor.show-marks[style*="text-align: right"] > div.ov-empty:not([data-align])::after {
+  left: auto; right: 1px;
+}
+#ovRichEditor.bg-slate.show-marks > div::after { color: #7dd3fc !important; }
+
+/* 0-1) 내부 span 줄높이를 1.08로 고정 -> 줄간격이 넓어도 커서 크기가 문자보다 커지지 않음 */
+#ovRichEditor.ov-rich-ed span { line-height: 1.08 !important; }
+
+/* 0-2) 내 저장 문구 칩: 우측 공백 제거 + '..'과 'x' 바짝 밀착 + 소프트 회색 통일 */
+.ps-mp-tags {
+  display: flex !important; flex-wrap: wrap !important; align-items: center;
+  gap: 3px !important; width: 100%; max-width: 100%;
+}
+.ps-mp-chip, .ps-mp-chip.ps-mp-styled {
+  width: auto !important; max-width: calc(33.33% - 2px); min-width: 0;
+  height: 19px !important; display: inline-flex !important; align-items: center; overflow: hidden;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+}
+@media (max-width: 360px) {
+  .ps-mp-chip, .ps-mp-chip.ps-mp-styled { max-width: calc(50% - 2px); }
+}
+.ps-mp-chip .ps-mp-use, .ps-mp-chip.ps-mp-styled .ps-mp-use {
+  flex: 0 1 auto !important; min-width: 0; height: 19px !important;
+  padding: 0 2px 0 5px !important; font-size: 9.2px !important; line-height: 1 !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ps-mp-chip .ps-mp-del, .ps-mp-chip.ps-mp-styled .ps-mp-del {
+  flex: 0 0 14px; width: 14px !important; height: 19px !important;
+  font-size: 9.5px !important; padding: 0 !important;
+  background: rgba(148, 163, 184, 0.28) !important; border-left: 1px solid rgba(148, 163, 184, 0.34) !important;
+}
+
+/* 1) 04 하부 도구 2단 자연 스크롤 (이중 스크롤 바운드 해제 · 크게⤢ 편리) */
+.ov-tools-scroll {
+  max-height: none !important; overflow-y: visible !important; overflow-x: hidden !important;
+  overscroll-behavior: auto !important; padding: 5px 0 4px !important;
+}
+.ov-back-top {
+  position: fixed; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 95;
+  height: 30px; padding: 0 11px; border-radius: 99px;
+  border: 1.5px solid var(--pb-acc, #0f766e); background: rgba(15, 23, 42, 0.86); color: #ffffff;
+  font-size: 11px; font-weight: 800; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); cursor: pointer;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.ov-back-top:active { transform: scale(.94); }
+
+/* 2) 배경만들기 상단 4열 정밀 정렬: [🖼 배경불러오기][↩️][창 비우기][↪️] */
+.ps-bg-top-row {
+  display: grid !important; grid-template-columns: 2fr 0.65fr 1.7fr 0.65fr !important;
+  gap: 3px !important; width: 100%; align-items: stretch;
+}
+.ps-bg-top-row .ps-bg-upload-btn { font-size: 10.5px; padding: 0 3px; gap: 3px; letter-spacing: -0.4px; }
+.ps-bg-top-row .ps-bg-clear-btn { font-size: 10.5px; padding: 0 2px; letter-spacing: -0.4px; }
+.ps-bg-hist-btn {
+  width: 100%; height: 30px; padding: 0; border-radius: 8px;
+  border: 1.2px solid var(--tool-bd, #cbd5e1); background: var(--pb-ctrl-bg, #ffffff);
+  color: var(--pb-txt, #1e293b); font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.ps-bg-hist-btn:active:not(:disabled) { transform: scale(.94); background: var(--tool-soft); }
+.ps-bg-hist-btn:disabled { opacity: 0.34; cursor: not-allowed; filter: grayscale(60%); }
+
+/* 3) 내 작품 프리셋 '내1~내5' 삭제 후 썸네일 영역 확대 */
+.ps-mywork-empty, .ps-mywork-filled { padding: 2px !important; }
+.ps-mywork-use { padding: 0 !important; gap: 0 !important; height: 100%; }
+.ps-mywork-pic, .ps-mywork-plus { aspect-ratio: 4 / 3.7 !important; font-size: 18px !important; }
+
+/* 4) 빈 04 편집창 안내 문구 1회 깜빡임 인지 애니메이션 */
+@keyframes pbEmptyFlash {
+  0%   { background: transparent; color: rgba(226,232,240,.58); transform: scale(1); }
+  35%  { background: rgba(250, 204, 21, 0.22); color: #fef08a; transform: scale(1.03); }
+  70%  { background: rgba(250, 204, 21, 0.14); color: #fde047; transform: scale(1.01); }
+  100% { background: transparent; color: rgba(226,232,240,.58); transform: scale(1); }
+}
+#ovEmpty.ov-empty-flash { animation: pbEmptyFlash 0.85s ease-in-out 1; border-radius: 6px; }
+/* === PICBOX_V275_END === */

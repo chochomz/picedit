@@ -432,7 +432,17 @@ window.ProStudio = (function () {
   let myWorkSlots = [null, null, null, null, null];
   let myWorkLoaded = false;
   async function refreshMyWorkSlots() {
-    if (!window.PresetDB || !window.PresetDB.list) return;
+    if (!window.PresetDB) return;
+    if (window.PresetDB.listFast) {
+      const fast = window.PresetDB.listFast();
+      if (Array.isArray(fast) && fast.length === 5) {
+        myWorkSlots = fast; myWorkLoaded = true;
+        if (window.PresetDB.warmUp) window.PresetDB.warmUp();
+        if (activeTool === 'border' && panelEl && panelEl.isConnected) renderActivePanel();
+        return;
+      }
+    }
+    if (!window.PresetDB.list) return;
     try {
       const rows = await window.PresetDB.list();
       if (Array.isArray(rows) && rows.length === 5) myWorkSlots = rows;
@@ -580,18 +590,14 @@ window.ProStudio = (function () {
   }
 
   function scrollToPanelStart() {
-    const scroller = document.getElementById('ovToolsScroll');
     const grp = document.getElementById('psLinkedGroup');
-    if (!scroller || !grp) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!grp) return;
+    requestAnimationFrame(() => {
       try {
-        const sr = scroller.getBoundingClientRect(), gr = grp.getBoundingClientRect();
-        if (gr.bottom > sr.bottom + 2 || gr.top < sr.top - 2 || scroller.scrollTop > 4) {
-          const targetTop = Math.max(0, scroller.scrollTop + (gr.top - sr.top) - 4);
-          scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
-        }
+        const gr = grp.getBoundingClientRect(), vh = window.innerHeight || 700;
+        if (gr.top > vh - 110) window.scrollBy({ top: Math.round(gr.top - vh * 0.42), behavior: 'smooth' });
       } catch (_) {}
-    }));
+    });
   }
 
   function setTool(toolId, opt) {
@@ -894,9 +900,15 @@ window.ProStudio = (function () {
     const topActRow = el('div', 'ps-bg-top-row');
     const bUpload = el('button', 'ps-bg-upload-btn', '🖼 배경불러오기'); bUpload.type = 'button';
     bUpload.addEventListener('click', () => pickLocalImageUrl((u) => { runBg({ cat: 'photo', imgUrl: u, label: '배경사진' }); setTimeout(pruneUnusedBlobUrls, 1500); }));
+    const bBgUndo = el('button', 'ps-bg-hist-btn', '↩️'); bBgUndo.id = 'btnBgUndo'; bBgUndo.type = 'button'; bBgUndo.title = '되돌리기 (최대 10회 창비우기·편집 복구)';
+    bBgUndo.disabled = !(hooks && hooks.canUndoStage04 && hooks.canUndoStage04());
+    bBgUndo.addEventListener('click', () => { if (hooks && hooks.undoStage04) hooks.undoStage04(); });
     const bClearStage = el('button', 'ps-bg-clear-btn', '창 비우기'); bClearStage.type = 'button';
     bClearStage.addEventListener('click', () => { if (hooks && hooks.clearStage04) hooks.clearStage04(); });
-    topActRow.append(bUpload, bClearStage); bgCard.appendChild(topActRow);
+    const bBgRedo = el('button', 'ps-bg-hist-btn', '↪️'); bBgRedo.id = 'btnBgRedo'; bBgRedo.type = 'button'; bBgRedo.title = '앞으로 (다시 실행)';
+    bBgRedo.disabled = !(hooks && hooks.canRedoStage04 && hooks.canRedoStage04());
+    bBgRedo.addEventListener('click', () => { if (hooks && hooks.redoStage04) hooks.redoStage04(); });
+    topActRow.append(bUpload, bBgUndo, bClearStage, bBgRedo); bgCard.appendChild(topActRow);
     const ratRow = el('div', 'ps-btn-grid cols-5');
     [['3:4','세로3:4'],['a4','A4세로'],['1:1','정사각'],['4:3','가로4:3'],['16:9','와이드']].forEach(([rk, lb]) => {
       const b = el('button', 'ps-chip slim' + (subState.bgRatio === rk ? ' active' : ''), lb); b.type = 'button';
@@ -982,7 +994,7 @@ window.ProStudio = (function () {
         const bEmpty = el('button', 'ps-bg-thumb-btn ps-mywork-empty'); bEmpty.type = 'button';
         bEmpty.title = '내 작품 ' + (si + 1) + '번 칸에 현재 04 편집화면 저장';
         const sw = el('span', 'ps-bg-thumb-sw ps-mywork-plus', '+');
-        bEmpty.append(sw, el('span', 'ps-bg-thumb-nm', '내' + (si + 1)));
+        bEmpty.append(sw);
         bEmpty.addEventListener('click', async () => {
           if (!hooks || !hooks.saveWorkPreset) return;
           const res = await hooks.saveWorkPreset(si);
@@ -996,10 +1008,10 @@ window.ProStudio = (function () {
         const sw = el('span', 'ps-bg-thumb-sw ps-mywork-pic');
         if (saved.thumbUrl) {
           const im = document.createElement('img');
-          im.src = saved.thumbUrl; im.alt = '내' + (si + 1); im.className = 'ps-mywork-img'; im.draggable = false;
+          im.src = saved.thumbUrl; im.alt = '저장작품 ' + (si + 1); im.className = 'ps-mywork-img'; im.draggable = false;
           sw.appendChild(im);
         }
-        bUse.append(sw, el('span', 'ps-bg-thumb-nm', '내' + (si + 1)));
+        bUse.append(sw);
         bUse.addEventListener('click', () => {
           if (hooks && hooks.loadWorkPreset) hooks.loadWorkPreset(si);
         });
@@ -1464,7 +1476,7 @@ window.ProStudio = (function () {
       const txtCol = ph.color || '#111827', hm = String(txtCol).replace('#', '');
       const isBrightTxt = hm.length === 6 && (parseInt(hm.slice(0,2),16)*0.299 + parseInt(hm.slice(2,4),16)*0.587 + parseInt(hm.slice(4,6),16)*0.114) > 158;
       const hasBox = (ph.bgStyle === 'rectBg' || ph.bgStyle === 'roundBg' || ph.bgStyle === 'pill');
-      const chipBg = (hasBox && ph.bgColor && ph.bgColor !== 'transparent') ? ph.bgColor : (isBrightTxt ? '#1e293b' : '#ffffff');
+      const chipBg = (hasBox && ph.bgColor && ph.bgColor !== 'transparent') ? ph.bgColor : (isBrightTxt ? '#1e293b' : '#eef2f6');
       tag.style.backgroundColor = chipBg;
       tag.style.borderRadius = ph.bgStyle === 'rectBg' ? '4px' : (ph.bgStyle === 'roundBg' ? '7px' : '99px');
       const bUse = el('button', 'ps-mp-use'); bUse.type = 'button'; bUse.title = ph.text;
@@ -1490,10 +1502,10 @@ window.ProStudio = (function () {
           if (rul && rul !== 'none') { sp.style.textDecoration = 'underline ' + rul; sp.style.textUnderlineOffset = '0.16em'; }
           bUse.appendChild(sp);
         }
-        if (cut) bUse.appendChild(document.createTextNode('…'));
+        if (cut) bUse.appendChild(document.createTextNode('..'));
       } else {
         if (ul && ul !== 'none') { bUse.style.textDecoration = 'underline ' + ul; bUse.style.textUnderlineOffset = '0.16em'; }
-        bUse.textContent = firstLine.length > 10 ? firstLine.slice(0, 10) + '…' : firstLine;
+        bUse.textContent = firstLine.length > 10 ? firstLine.slice(0, 10) + '..' : firstLine;
       }
       bUse.addEventListener('click', () => {
         if (!ensureReady()) return;
@@ -1868,6 +1880,7 @@ window.ProStudio = (function () {
     hostEl = opts.hostEl || document.getElementById('proStudioHost');
     gridEl = opts.gridEl || document.getElementById('proToolGrid');
     panelEl = opts.panelEl || document.getElementById('proToolPanel');
+    refreshMyWorkSlots();
     renderToolGrid(); renderActivePanel();
   }
 
