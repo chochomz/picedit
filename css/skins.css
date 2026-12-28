@@ -1585,13 +1585,23 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
   color: var(--pb-sub, #475569); font-size: 9.5px; font-weight: 800; cursor: pointer;
 }
 
-body.ov-kb-open .ov-sticky-box .ov-stage {
-  height: 118px !important; min-height: 108px !important; max-height: 126px !important;
-}
-body.ov-kb-open .ov-tools-scroll {
-  max-height: var(--ov-kb-tools-h, 230px) !important;
-}
-body.ov-kb-open #ovRichEditor.ov-rich-ed.ov-word-ed {
-  min-height: 54px !important; max-height: 110px !important; padding: 6px 8px !important;
-}
 /* === PICBOX_V273_END === */
+
+/* === PICBOX_V274_START === */
+/* 2-1·2-3) 효과·자르기/회전·텍스트 헤더 1줄 고정 (2열 줄바꿈 방지) */
+.ps-panel-hd, .ps-sec-hd, .ov-flow-hd { flex-wrap: nowrap !important; min-width: 0; }
+.ps-panel-hd-l, .ps-sec-title, .ov-flow-hd-l { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-sec-sub, .ps-panel-sub { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-hd-act.ps-fx-nav { min-width: 22px; padding: 0 5px; font-size: 9.5px; }
+
+/* 2-4) 워드바 2번째 줄 세로정렬(⬇️) 버튼 1줄 정돈 (이탈 0%) */
+.ov-wb-vert { font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size: 11.5px !important; padding: 0 2px !important; }
+.ov-wb-grp .ov-wb-btn.ov-wb-al { min-width: 19px !important; padding: 0 2px !important; }
+
+/* 2-7) 텍스트(문구↔배경)·도형(테두리↔채움·모자이크↔흐림) 스위치 보라색 제거 -> 테마 연동 고대비 통일 */
+.ov-flow-wrap .adj-switch .ratio-lbl { color: var(--pb-sub, #64748b) !important; font-weight: 700; }
+.ov-flow-wrap .adj-switch .ratio-track { background: var(--tool-bd, rgba(148,163,184,0.45)) !important; }
+.ov-flow-wrap .adj-switch .ratio-chk:not(:checked) ~ .lbl-lock { color: var(--tool-txt, var(--pb-acc-hi, #0284c7)) !important; font-weight: 900 !important; }
+.ov-flow-wrap .adj-switch .ratio-chk:checked ~ .ratio-track { background: var(--tool-acc, var(--pb-acc, #0284c7)) !important; }
+.ov-flow-wrap .adj-switch .ratio-chk:checked ~ .lbl-free { color: var(--tool-txt, var(--pb-acc-hi, #0284c7)) !important; font-weight: 900 !important; }
+/* === PICBOX_V274_END === */

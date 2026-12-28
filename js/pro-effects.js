@@ -129,13 +129,15 @@ window.ProEffects = (function () {
     if (!cfg) return false;
     const fx = cfg.fx || {};
     if (POST_FX_TYPES.has(fx.type) && (Number(fx.amt) || 0) > 0) return true;
+    if (Array.isArray(cfg.fxStack) && cfg.fxStack.some((it) => it && POST_FX_TYPES.has(it.type) && (Number(it.amt) || 0) > 0)) return true;
     if (cfg.decor && cfg.decor !== 'none' && (Number(cfg.decorAmt) || 0) > 0) return true;
     return false;
   }
   function hasFxActive(cfg) {
     if (!cfg) return false;
     const fx = cfg.fx || {};
-    return !!((fx.type && fx.type !== 'none' && (Number(fx.amt) || 0) > 0) || (Array.isArray(fx.brushStrokes) && fx.brushStrokes.length > 0) || (Number(cfg.blur) || 0) > 0 || hasPostDecorActive(cfg));
+    const hasStack = Array.isArray(cfg.fxStack) && cfg.fxStack.some((it) => it && it.type && it.type !== 'none' && (Number(it.amt) || 0) > 0);
+    return !!(hasStack || (fx.type && fx.type !== 'none' && (Number(fx.amt) || 0) > 0) || (Array.isArray(fx.brushStrokes) && fx.brushStrokes.length > 0) || (Number(cfg.blur) || 0) > 0 || hasPostDecorActive(cfg));
   }
   function hasBorderActive(b) {
     if (!b) return false;
@@ -285,6 +287,12 @@ window.ProEffects = (function () {
   function applyEffects(canvas, cfg, isPng, doubleExpImg) {
     if (!canvas || !cfg) return canvas;
     const fx = cfg.fx || {};
+    if (Array.isArray(cfg.fxStack)) {
+      for (let i = 0; i < cfg.fxStack.length; i++) {
+        const st = cfg.fxStack[i];
+        if (st && st.type && st.type !== 'none' && !POST_FX_TYPES.has(st.type) && (Number(st.amt) || 0) > 0) applyMainEffect(canvas, st, cfg, isPng, doubleExpImg);
+      }
+    }
     if ((!fx.type || fx.type === 'none') && (Number(cfg.blur) || 0) > 0) applyMainEffect(canvas, { type: 'blur', amt: cfg.blur }, cfg, isPng, doubleExpImg);
     if (fx.type && fx.type !== 'none' && !POST_FX_TYPES.has(fx.type) && (Number(fx.amt) || 0) > 0) applyMainEffect(canvas, fx, cfg, isPng, doubleExpImg);
     if (Array.isArray(fx.brushStrokes) && fx.brushStrokes.length > 0) applyBrushEffects(canvas, fx.brushStrokes);
@@ -293,6 +301,14 @@ window.ProEffects = (function () {
 
   function applyPostDecor(canvas, cfg, isPng) {
     if (!canvas || !cfg || !window.FilterEngine) return canvas;
+    if (Array.isArray(cfg.fxStack)) {
+      for (let i = 0; i < cfg.fxStack.length; i++) {
+        const st = cfg.fxStack[i];
+        if (st && POST_FX_TYPES.has(st.type) && (Number(st.amt) || 0) > 0) {
+          window.FilterEngine.applyDecor(canvas, { decor: st.type, decorAmt: Number(st.amt) || 0, curlCorner: st.curlCorner || 'br', curlStyle: st.curlStyle || 'curl', curlMode: st.curlMode || 'medium', curlAngle: st.curlAngle || 0, curlLift: st.curlLift != null ? st.curlLift : 38 }, !!isPng);
+        }
+      }
+    }
     const fx = cfg.fx || {};
     let dec = 'none', amt = 0;
     if (POST_FX_TYPES.has(fx.type) && (Number(fx.amt) || 0) > 0) { dec = fx.type; amt = Number(fx.amt) || 0; }
@@ -768,6 +784,7 @@ window.ProEffects = (function () {
   function summarize(cfg, border) {
     const parts = [];
     if (cfg && hasGeoActive(cfg.geo)) parts.push('자르기·회전');
+    if (cfg && Array.isArray(cfg.fxStack) && cfg.fxStack.length) parts.push('누적효과' + cfg.fxStack.length);
     if (cfg && cfg.fx && cfg.fx.type && cfg.fx.type !== 'none' && cfg.fx.amt > 0) parts.push(FX_NAME_MAP[cfg.fx.type] || cfg.fx.type);
     if (cfg && cfg.fx && Array.isArray(cfg.fx.brushStrokes) && cfg.fx.brushStrokes.length) parts.push('부분효과');
     if (border && hasBorderActive(border)) parts.push(BORDER_NAME_MAP[border.style] || '테두리');

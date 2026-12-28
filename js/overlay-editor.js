@@ -722,11 +722,33 @@ window.OverlayEditor = (function () {
     if (curSegs.length || !lines.length) flush();
     return lines;
   }
-  function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult, maxTextW) {
+  function measureRichLines(c, runs, refMin, scaleMult, lineHeightMult, maxTextW, alignMode) {
     const mult = scaleMult || 1, lh = Math.max(0.55, Math.min(2.4, Number(lineHeightMult) || 1.3));
-    const rawLines = splitRunsToLines(runs), measured = [];
+    const measured = [];
     let maxW = 0, totalH = 0, maxFontPx = 3;
     const defFpx = Math.max(3, (runs[0] ? runs[0].sizeRatio : 0.10) * refMin * mult);
+    if (alignMode === 'vertical') {
+      for (let ri = 0; ri < runs.length; ri++) {
+        const r = runs[ri]; if (!r || !r.text) continue;
+        const clean = String(r.text).replace(/\r?\n+/g, '');
+        if (!clean) continue;
+        const fpx = Math.max(3, (r.sizeRatio || 0.10) * refMin * mult);
+        if (fpx > maxFontPx) maxFontPx = fpx;
+        const chars = Array.from(clean);
+        c.save(); c.font = `${r.bold ? '700' : '400'} ${fpx}px ${r.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
+        for (let ci = 0; ci < chars.length; ci++) {
+          const ch = chars[ci], cw = Math.max(fpx * 0.42, c.measureText(ch).width);
+          const lineH = fpx * lh;
+          if (cw > maxW) maxW = cw;
+          totalH += lineH;
+          measured.push({ segs: [Object.assign({}, r, { text: ch, fpx, w: cw, align: 'center' })], lineW: cw, lineH, lineMaxF: fpx, align: 'center' });
+        }
+        c.restore();
+      }
+      if (!measured.length) { measured.push({ segs: [], lineW: 0, lineH: defFpx * lh, lineMaxF: defFpx, align: 'center' }); totalH = defFpx * lh; }
+      return { lines: measured, maxW, totalH, maxFontPx };
+    }
+    const rawLines = splitRunsToLines(runs);
     for (let li = 0; li < rawLines.length; li++) {
       const segs = rawLines[li];
       const fpxList = segs.map((s) => Math.max(3, (s.sizeRatio || 0.10) * refMin * mult));
@@ -806,7 +828,7 @@ window.OverlayEditor = (function () {
       const estF = Math.max(3, (it.fontRatio || 0.10) * refMin);
       const estPadX = ((it.bgStyle === 'pill') ? estF * 1.12 : (isBoxBg ? estF * 0.88 : estF * 0.36)) * bgScale;
       const maxTextW = Math.max(16, refW * wrapRatio - estPadX);
-      const m = measureRichLines(c, runs, refMin, 1, it.lineHeight || 1.3, maxTextW);
+      const m = measureRichLines(c, runs, refMin, 1, it.lineHeight || 1.3, it.align === 'vertical' ? 0 : maxTextW, it.align);
       const hasUl = runs.some((r) => r && r.underline && r.underline !== 'none');
       const padX = ((it.bgStyle === 'pill') ? m.maxFontPx * 1.12 : (isBoxBg ? m.maxFontPx * 0.88 : m.maxFontPx * 0.36)) * bgScale;
       const padY = ((isBoxBg ? m.maxFontPx * 0.54 : m.maxFontPx * 0.28) + (hasUl ? m.maxFontPx * 0.18 : 0)) * bgScale;
@@ -1132,7 +1154,7 @@ window.OverlayEditor = (function () {
         else pctx.drawImage(srcDraw, 0, 0, pw, ph);
         drawAllDrawLayersOnCtx(pctx, 0, 0, pw, ph);
         for (let i = 0; i < items.length; i++) renderItemToCtx(pctx, items[i], 0, 0, pw, ph, true, srcDraw);
-        if (hasPost) window.ProEffects.applyPostDecor(postScratch, filterCfg, false);
+        if (hasPost) window.ProEffects.applyPostDecor(postScratch, filterCfg, true);
         ctx.drawImage(postScratch, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
       } else if (!compareOrig && window.ProEffects && window.ProEffects.renderPhotoWithBorder) {
         window.ProEffects.renderPhotoWithBorder(ctx, srcDraw, bdNoStamp, imgRect.x, imgRect.y, imgRect.w, imgRect.h, { isPng: false, blinkPhase });

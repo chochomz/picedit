@@ -381,7 +381,7 @@ window.ProStudio = (function () {
   const TOOL_MENUS = Object.freeze([
     { id: 'filter',  label: '필터',      sub: '고급 필터 21 · 2겹 · 부분칠', icon: [['rect',{x:3.5,y:4.5,width:17,height:15,rx:2.2}],['circle',{cx:15.2,cy:9.2,r:1.7}],['path',{d:'M4.2 16.5l4.4-4.6 3.5 3.4 2.4-2.3 5.2 4.6'}]] },
     { id: 'adjust',  label: '보정',      sub: '정밀 19항목 · 자동보정',      icon: [['path',{d:'M4 6.5h16M4 12h16M4 17.5h16'}],['circle',{cx:9,cy:6.5,r:2,fill:'currentColor'}],['circle',{cx:15.5,cy:12,r:2,fill:'currentColor'}],['circle',{cx:10.5,cy:17.5,r:2,fill:'currentColor'}]] },
-    { id: 'effect',  label: '효과',      sub: '26효과 · 3D말림/접기/들뜸',   icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
+    { id: 'effect',  label: '효과',      sub: '26효과·3D',                  icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
     { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
     { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
     { id: 'text',    label: '텍스트',     sub: '글꼴36 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
@@ -814,8 +814,8 @@ window.ProStudio = (function () {
 
     const cSec = el('div', 'ps-sec-card');
     const cHd = el('div', 'ps-sec-hd');
-    const cT = el('span', 'ps-sec-title'); cT.append(el('span', 'ps-sec-num', '1'), document.createTextNode('자르기 (9비율 자유 크롭)'));
-    cHd.append(cT, el('span', 'ps-sec-sub', '03 규격과 독립 작동'));
+    const cT = el('span', 'ps-sec-title'); cT.append(el('span', 'ps-sec-num', '1'), document.createTextNode('자르기 (9비율)'));
+    cHd.append(cT, el('span', 'ps-sec-sub', '03 규격과 독립'));
     cSec.appendChild(cHd);
     const grid = el('div', 'ps-btn-grid cols-5');
     (PE.CROP_ASPECTS || []).forEach((asp) => {
@@ -836,8 +836,8 @@ window.ProStudio = (function () {
 
     const rSec = el('div', 'ps-sec-card');
     const rHd = el('div', 'ps-sec-hd');
-    const rT = el('span', 'ps-sec-title'); rT.append(el('span', 'ps-sec-num', '2'), document.createTextNode('회전 · 반전 · 수평 눈금자'));
-    rHd.append(rT, el('span', 'ps-sec-sub', '눈금자 드래그 시 격자표시'));
+    const rT = el('span', 'ps-sec-title'); rT.append(el('span', 'ps-sec-num', '2'), document.createTextNode('회전 · 반전 · 눈금자'));
+    rHd.append(rT, el('span', 'ps-sec-sub', '드래그 시 격자'));
     rSec.appendChild(rHd);
     const row = el('div', 'ps-btn-grid cols-5');
     [
@@ -1254,7 +1254,53 @@ window.ProStudio = (function () {
   function buildEffectPanel(wrap) {
     const PE = window.ProEffects; if (!PE) return;
     const cfg = getCfg(), fx = Object.assign(PE.defaultFx(), cfg.fx || {});
-    wrap.appendChild(makeToolHeader());
+    const stack = Array.isArray(cfg.fxStack) ? cfg.fxStack : [], redo = Array.isArray(cfg.fxRedo) ? cfg.fxRedo : [];
+    const hdBtns = [];
+    if (stack.length > 0) {
+      const bBack = el('button', 'ps-hd-act ps-fx-nav', '◀'); bBack.type = 'button'; bBack.title = '직전 누적 효과 뒤로';
+      bBack.addEventListener('click', () => {
+        if (!ensureReady()) return;
+        const c = getCfg(), st = (c.fxStack || []).slice(), rd = (c.fxRedo || []).slice();
+        if (!st.length) return;
+        rd.push(st.pop());
+        patchCfg({ fxStack: st, fxRedo: rd }, true);
+        toast('누적 효과 뒤로 (남은 누적 ' + st.length + '개)'); renderActivePanel();
+      });
+      hdBtns.push(bBack);
+    }
+    const hasCurFx = !!(fx.type && fx.type !== 'none' && (Number(fx.amt) || 0) > 0);
+    const bCommit = el('button', 'ps-hd-act' + (hasCurFx ? ' active' : ''), stack.length > 0 ? ('적용(' + stack.length + ')') : '적용');
+    bCommit.type = 'button'; bCommit.title = '현재 효과를 누적 확정하고 다음 효과 이어서 적용';
+    bCommit.addEventListener('click', () => {
+      if (!ensureReady()) return;
+      const c = getCfg(), curF = Object.assign(PE.defaultFx(), c.fx || {}), st = (c.fxStack || []).slice();
+      if (!curF.type || curF.type === 'none' || !(Number(curF.amt) > 0)) { toast('먼저 누적할 효과를 선택해 주세요'); return; }
+      if (st.length >= 6) { toast('효과는 최대 6개까지 누적할 수 있습니다'); return; }
+      const item = Object.assign({}, curF);
+      if (curF.type === 'pageCurl' || curF.type === 'tornEdge') {
+        item.curlCorner = c.curlCorner || 'br'; item.curlStyle = c.curlStyle || 'curl';
+        item.curlMode = c.curlMode || 'medium'; item.curlAngle = Number(c.curlAngle) || 0;
+        item.curlLift = c.curlLift != null ? Number(c.curlLift) : 38;
+      }
+      st.push(item);
+      patchCfg({ fxStack: st, fxRedo: [], fx: Object.assign({}, curF, { type: 'none', amt: 50 }) }, true);
+      toast('효과 적용 완료 (누적 ' + st.length + '개) · 다음 효과를 이어서 선택하세요');
+      renderActivePanel();
+    });
+    hdBtns.push(bCommit);
+    if (redo.length > 0) {
+      const bFwd = el('button', 'ps-hd-act ps-fx-nav', '▶'); bFwd.type = 'button'; bFwd.title = '취소한 누적 효과 다시 적용';
+      bFwd.addEventListener('click', () => {
+        if (!ensureReady()) return;
+        const c = getCfg(), st = (c.fxStack || []).slice(), rd = (c.fxRedo || []).slice();
+        if (!rd.length) return;
+        st.push(rd.pop());
+        patchCfg({ fxStack: st, fxRedo: rd }, true);
+        toast('누적 효과 앞으로 (누적 ' + st.length + '개)'); renderActivePanel();
+      });
+      hdBtns.push(bFwd);
+    }
+    wrap.appendChild(makeToolHeader(hdBtns));
 
     const tabBar = el('div', 'ps-sub-tabs cols-6');
     [['blur','흐림6'],['distort','왜곡9'],['light','빛4'],['blend','합성4'],['focus','포커스'],['brush','부분칠']].forEach(([id, lb]) => {
@@ -1278,7 +1324,7 @@ window.ProStudio = (function () {
     const grid = el('div', 'ps-btn-grid cols-5'), items = [{ id: 'none', name: '없음' }].concat((grp && Array.isArray(grp.items)) ? grp.items : []);
     items.forEach((it) => {
       const b = el('button', 'ps-chip slim' + (fx.type === it.id ? ' active' : ''), it.name); b.type = 'button';
-      b.addEventListener('click', () => { if (!ensureReady()) return; const nextType = (fx.type === it.id ? 'none' : it.id); patchCfg({ fx: Object.assign({}, fx, { type: nextType, amt: nextType === 'none' ? 0 : Math.max(25, fx.amt || 50) }) }, true); renderActivePanel(); });
+      b.addEventListener('click', () => { if (!ensureReady()) return; const nextType = (fx.type === it.id ? 'none' : it.id); patchCfg({ fx: Object.assign({}, fx, { type: nextType, amt: nextType === 'none' ? 0 : Math.max(25, fx.amt || 50) }) }, true); if (nextType === 'pageCurl') toast('3D구부림 뒤쪽 투명 적용 · 투명 저장은 01 포맷 [PNG] 선택'); renderActivePanel(); });
       grid.appendChild(b);
     });
     wrap.appendChild(grid);
@@ -1317,10 +1363,10 @@ window.ProStudio = (function () {
 
   function applyOneTouchTitle(preset) {
     if (!ensureReady() || !hooks || !hooks.addRichTitle) return;
-    const autoCol = recommendTextColor(hooks.getBaseCanvas ? hooks.getBaseCanvas() : null);
+    const keepCol = (hooks && hooks.getCurrentTextColor && hooks.getCurrentTextColor()) || '#ef4444';
     loadFontLazy(preset.fam).then(() => {
-      hooks.addRichTitle({ text: preset.text, fontFamily: preset.fam, color: autoCol, bold: !!preset.bold, bgStyle: preset.bgStyle || 'stroke', shadow: !!preset.shadow, fontSize: preset.size || 22 });
-      toast('타이틀 추가됨 · 좌상단 [T]로 자유 편집');
+      hooks.addRichTitle({ text: preset.text, fontFamily: preset.fam, color: keepCol, bold: !!preset.bold, bgStyle: preset.bgStyle || 'stroke', shadow: !!preset.shadow, fontSize: preset.size || 22 });
+      toast('글꼴 문구 추가됨 · 좌상단 [T]로 자유 편집');
     });
   }
 
@@ -1386,14 +1432,17 @@ window.ProStudio = (function () {
 
     const recBox = el('div', 'ps-sub-box');
     const groups = getTitleGroups(), tTabs = el('div', 'ps-sub-tabs cols-6');
-    groups.forEach((g) => { const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name); b.type = 'button'; b.addEventListener('click', () => { subState.titleCat = g.id; renderActivePanel(); }); tTabs.appendChild(b); });
-    recBox.appendChild(tTabs);
-    const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
-    const curItems = (curG && curG.items) || [];
-    curItems.forEach((it) => loadFontLazy(it.fam));
     const tGrid = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid');
-    curItems.forEach((it) => { const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
-    recBox.appendChild(tGrid); wrap.appendChild(recBox);
+    const renderFontCards = () => {
+      tTabs.querySelectorAll('.ps-sub-tab').forEach((tb) => tb.classList.toggle('active', tb.dataset.tcat === subState.titleCat));
+      tGrid.textContent = '';
+      const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
+      const curItems = (curG && curG.items) || [];
+      curItems.forEach((it) => loadFontLazy(it.fam));
+      curItems.forEach((it) => { const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
+    };
+    groups.forEach((g) => { const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name); b.type = 'button'; b.dataset.tcat = g.id; b.addEventListener('click', () => { subState.titleCat = g.id; renderFontCards(); }); tTabs.appendChild(b); });
+    recBox.append(tTabs, tGrid); renderFontCards(); wrap.appendChild(recBox);
 
     const phrases = listPhrases();
     const mpBox = el('div', 'ps-my-phrases-box'), mpHead = el('div', 'ps-mp-head');

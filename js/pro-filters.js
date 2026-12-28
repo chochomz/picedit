@@ -95,7 +95,9 @@ window.ProFilters = (function () {
       decor: 'none', curlCorner: 'br', decorAmt: 35,
       adj: defaultAdj(),
       geo: { rot90: 0, fineRot: 0, flipH: false, flipV: false, aspect: 'orig', cropRect: { x: 0, y: 0, w: 1, h: 1 } },
-      fx: { type: 'none', amt: 50, angle: 0, cx: 0.5, cy: 0.5, radius: 0.35, doubleExpUrl: '', brushMode: 'none', brushAmt: 55, brushStrokes: [] }
+      fx: { type: 'none', amt: 50, angle: 0, cx: 0.5, cy: 0.5, radius: 0.35, doubleExpUrl: '', brushMode: 'none', brushAmt: 55, brushStrokes: [] },
+      fxStack: [],
+      fxRedo: []
     };
   }
 
@@ -128,6 +130,9 @@ window.ProFilters = (function () {
           pts: Array.isArray(st.pts) ? st.pts.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : []
         }))
       : [];
+    const cloneFxList = (arr) => (Array.isArray(arr) ? arr.filter((x) => x && x.type && x.type !== 'none').slice(0, 6).map((x) => Object.assign({}, x)) : []);
+    out.fxStack = cloneFxList(cfg.fxStack);
+    out.fxRedo = cloneFxList(cfg.fxRedo);
     return out;
   }
 

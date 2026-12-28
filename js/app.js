@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.7.2';
+  window.__PICBOX_VER = '2.7.4';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -30,7 +30,13 @@
   let previewTimer = null, previewSeq = 0, pvBatchSeq = 0, editorLoadSeq = 0;
   let isInitCropCallback = false, suppressNextCropMark = false, isRestoringSpec = false;
   let customLockRatio = 413 / 531, syncingCustom = false, syncingOvUI = false, openDd = null, isComposing = false, savedRichRange = null;
-  let editOrigSnap = null, pendingTypingStyle = null, wordEmojiCat = 0;
+  let editOrigSnap = null, pendingTypingStyle = null, wordEmojiCat = 0, clearedStage04Snap = null;
+  function disposeClearedStage04() {
+    if (!clearedStage04Snap) return;
+    const list = clearedStage04Snap.removedBgSheets || [];
+    clearedStage04Snap = null;
+    list.forEach((ph) => { if (ph && state.photos.indexOf(ph) < 0) revokePhotoUrls(ph); });
+  }
 
   const getPresets = () => (Array.isArray(window.AppPresets) && window.AppPresets.length ? window.AppPresets : [{ id: 'daily', name: '일상 고화질', cm: '1080px', w: 1080, h: 0, mmW: 0, mmH: 0, isId: false, mode: 'all' }]);
   const getPreset = () => { const list = getPresets(); return list.find((p) => p.id === state.presetId) || list[0]; };
@@ -244,7 +250,9 @@
       if ((node.tagName === 'DIV' || node.tagName === 'P') && !isFirst && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) pushSeg('\n', curSt);
       const nextSt = Object.assign({}, curSt);
       if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.01, Math.min(0.30, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
-      if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = node.style.fontFamily; if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); if (node.style.textAlign && !node.dataset.align) nextSt.align = node.style.textAlign; }
+      const sanF = (f) => (window.ProStudio && window.ProStudio.sanitizeFontFamily ? window.ProStudio.sanitizeFontFamily(f) : f);
+      if (node.tagName === 'FONT') { const fc = node.getAttribute('face'), cl = node.getAttribute('color'); if (fc && !node.dataset.font) nextSt.fontFamily = sanF(fc); if (cl && !node.dataset.color) { const hx = rgbToHex(cl); if (hx) nextSt.color = hx; } }
+      if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = sanF(node.style.fontFamily); if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); if (node.style.textAlign && !node.dataset.align) nextSt.align = node.style.textAlign; }
       for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], nextSt, i === 0);
     };
     if (rootEl) for (let i = 0; i < rootEl.childNodes.length; i++) walk(rootEl.childNodes[i], fb, i === 0);
@@ -474,16 +482,32 @@
     Array.from(ed.children).forEach((ch) => {
       if (ch.tagName === 'DIV' && ch.textContent && ch.textContent.replace(/\u200B/g, '').length > 0 && ch.lastChild && ch.lastChild.nodeType === 1 && ch.lastChild.tagName === 'BR') ch.removeChild(ch.lastChild);
     });
-    const hasBare = Array.from(ed.childNodes).some((n) => !(n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')));
-    if (!hasBare) return;
     const sel = window.getSelection(), hadSel = sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer);
     let markNode = null, markOff = 0;
     if (hadSel) { markNode = sel.getRangeAt(0).startContainer; markOff = sel.getRangeAt(0).startOffset; }
-    const nodes = Array.from(ed.childNodes); let wrap = null;
-    nodes.forEach((n) => {
-      if (n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')) { n.classList.add('ov-p'); wrap = null; return; }
-      if (!wrap) { wrap = document.createElement('div'); wrap.className = 'ov-p'; wrap.dataset.align = state.ovStyle.align || 'center'; wrap.style.textAlign = wrap.dataset.align; ed.insertBefore(wrap, n); }
-      wrap.appendChild(n);
+    const hasBare = Array.from(ed.childNodes).some((n) => !(n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')));
+    if (hasBare) {
+      const defAl = state.ovStyle.align === 'vertical' ? 'center' : (state.ovStyle.align || 'center');
+      const nodes = Array.from(ed.childNodes); let wrap = null;
+      nodes.forEach((n) => {
+        if (n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')) { n.classList.add('ov-p'); wrap = null; return; }
+        if (!wrap) { wrap = document.createElement('div'); wrap.className = 'ov-p'; wrap.dataset.align = defAl; wrap.style.textAlign = defAl; ed.insertBefore(wrap, n); }
+        wrap.appendChild(n);
+      });
+    }
+    const refSp = ed.querySelector('span[data-font]');
+    const readSpSt = (sp) => (sp && sp.dataset ? { fontFamily: sp.dataset.font || state.ovStyle.fontFamily, color: sp.dataset.color || state.ovStyle.color, bold: sp.dataset.bold === '1', underline: sp.dataset.ul || 'none', sizeRatio: parseFloat(sp.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200) } : { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: (state.ovStyle.fontSize || 20) / 200 });
+    Array.from(ed.children).forEach((div) => {
+      if (!div || (div.tagName !== 'DIV' && div.tagName !== 'P')) return;
+      Array.from(div.childNodes).forEach((ch) => {
+        if (ch.nodeType === 3 && ch.nodeValue && ch.nodeValue.replace(/\u200B/g, '').length > 0) {
+          const near = (ch.previousSibling && ch.previousSibling.tagName === 'SPAN' ? ch.previousSibling : null) || (ch.nextSibling && ch.nextSibling.tagName === 'SPAN' ? ch.nextSibling : null) || div.querySelector('span[data-font]') || refSp;
+          const sp = createStyledSpan(ch.nodeValue, readSpSt(near), false);
+          const wasCaret = (markNode === ch);
+          div.replaceChild(sp, ch);
+          if (wasCaret && sp.firstChild) markNode = sp.firstChild;
+        }
+      });
     });
     if (hadSel && markNode && ed.contains(markNode)) { try { const nr = document.createRange(); nr.setStart(markNode, Math.min(markOff, markNode.nodeType === 3 ? markNode.length : markNode.childNodes.length)); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); } catch (_) {} }
   }
@@ -656,8 +680,11 @@
   function commitInlineEditToItem() {
     if (!state.inlineEditId || !window.OverlayEditor) return;
     const ed = $('ovRichEditor'), it = window.OverlayEditor.getSelected(); if (!ed || !it || it.id !== state.inlineEditId) return;
-    const runs = extractRunsFromRichEl(ed, { fontFamily: it.kind === 'text' ? (it.fontFamily || state.ovStyle.fontFamily) : (it.textFontFamily || state.ovStyle.fontFamily), color: it.kind === 'text' ? (it.color || '#ffffff') : (it.textColor || '#ffffff'), bold: it.kind === 'text' ? !!it.bold : (it.textBold !== undefined ? !!it.textBold : false), align: state.ovStyle.align || 'center', sizeRatio: it.kind === 'text' ? (it.fontRatio || 0.10) : (it.textSizeRatio || 0.08) });
-    if (it.kind === 'text') window.OverlayEditor.updateItem(it.id, { runs }, false); else window.OverlayEditor.updateItem(it.id, { innerRuns: runs }, false);
+    const curRuns = it.kind === 'text' ? it.runs : it.innerRuns;
+    const firstF = (Array.isArray(curRuns) && curRuns[0] && curRuns[0].fontFamily) || (it.kind === 'text' ? (it.fontFamily || state.ovStyle.fontFamily) : (it.textFontFamily || state.ovStyle.fontFamily));
+    const runs = extractRunsFromRichEl(ed, { fontFamily: firstF, color: it.kind === 'text' ? (it.color || '#ffffff') : (it.textColor || '#ffffff'), bold: it.kind === 'text' ? !!it.bold : (it.textBold !== undefined ? !!it.textBold : false), align: state.ovStyle.align === 'vertical' ? 'center' : (state.ovStyle.align || 'center'), sizeRatio: it.kind === 'text' ? (it.fontRatio || 0.10) : (it.textSizeRatio || 0.08) });
+    const nextFam = (runs[0] && runs[0].fontFamily) || firstF;
+    if (it.kind === 'text') window.OverlayEditor.updateItem(it.id, { runs, fontFamily: nextFam }, false); else window.OverlayEditor.updateItem(it.id, { innerRuns: runs, textFontFamily: nextFam }, false);
   }
   function cancelInlineEdit() {
     const snap = editOrigSnap;
@@ -745,7 +772,7 @@
     const ag = $('ovWordAlignGroup');
     if (ag) ag.querySelectorAll('.ov-wb-al').forEach((b) => b.classList.toggle('active', b.dataset.align === (st.align || 'center')));
     const ed = $('ovRichEditor');
-    if (ed) { ed.style.textAlign = st.align || 'center'; ed.style.setProperty('--word-lh', String(lhClamped)); }
+    if (ed) { ed.style.textAlign = (st.align === 'vertical' ? 'center' : (st.align || 'center')); ed.style.setProperty('--word-lh', String(lhClamped)); }
     syncEditorAutoContrast(st.color || '#ef4444');
   }
   function exitWordEditMode(clearEditor) {
@@ -789,7 +816,7 @@
     const hasBorder = ph && (window.ProEffects ? window.ProEffects.hasBorderActive(ph.frameBorder) : (ph.frameBorder && ph.frameBorder.style && ph.frameBorder.style !== 'none'));
     const hasFlt = ph && computeEdited04(ph), sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null, hasAny = list.length > 0 || hasBorder || hasFlt;
     if ($('btnOvCompare')) { $('btnOvCompare').disabled = !ph || !hasAny; $('btnOvCompare').classList.toggle('on', !!(window.OverlayEditor && window.OverlayEditor.getCompareOrig && window.OverlayEditor.getCompareOrig())); }
-    if ($('btnOvUndo')) $('btnOvUndo').disabled = !(window.OverlayEditor && window.OverlayEditor.canUndo());
+    if ($('btnOvUndo')) $('btnOvUndo').disabled = !((clearedStage04Snap && state.editIdx < 0) || (window.OverlayEditor && window.OverlayEditor.canUndo()));
     if ($('btnOvRedo')) $('btnOvRedo').disabled = !(window.OverlayEditor && window.OverlayEditor.canRedo && window.OverlayEditor.canRedo());
     if ($('btnOvDel')) $('btnOvDel').disabled = !sel; if ($('btnOvClear')) $('btnOvClear').disabled = !hasAny;
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = state.inlineEditId ? '✓ 확인' : '+ 추가'; $('btnOvAddText').classList.toggle('is-check', !!state.inlineEditId); }
@@ -1708,7 +1735,7 @@
   }
 
   window.addEventListener('app:logout', () => {
-    closeAllAccordions(); closeFontModal(); closePvZoomModal(); clearTimeout(previewTimer);
+    disposeClearedStage04(); closeAllAccordions(); closeFontModal(); closePvZoomModal(); clearTimeout(previewTimer);
     previewSeq++; pvBatchSeq++; editorLoadSeq++;
     state.photos.forEach(revokePhotoUrls); state.photos = [];
     state.activeIdx = -1; state.editIdx = -1; state.editIdx03 = -1; state.pvViewIdx = -1; exitWordEditMode(true);
@@ -1765,24 +1792,28 @@
         if (window.ProStudio) {
           const clearStage04 = () => {
             if (!isUnlocked()) return;
-            closeInlineEdit(false); exitWordEditMode(true);
-            let removedBg = 0;
+            saveCurrentCropData(); closeInlineEdit(false); exitWordEditMode(true);
+            const prevPh = getEditPhoto();
+            disposeClearedStage04();
+            const removedBgSheets = [];
             for (let i = state.photos.length - 1; i >= 0; i--) {
               if (state.photos[i] && state.photos[i].isBgSheet) {
-                revokePhotoUrls(state.photos.splice(i, 1)[0]); removedBg++;
+                removedBgSheets.unshift(state.photos.splice(i, 1)[0]);
                 if (state.editIdx03 > i) state.editIdx03--;
                 if (state.activeIdx > i) state.activeIdx--;
               }
             }
+            if (prevPh || removedBgSheets.length) clearedStage04Snap = { prevPhoto: prevPh, removedBgSheets };
             if (state.activeIdx >= state.photos.length) state.activeIdx = state.photos.length - 1;
             state.editIdx = -1;
             if (window.OverlayEditor) { window.OverlayEditor.setBaseCanvas(null); window.OverlayEditor.loadState([], { style: 'none', color: '#ffffff', width: 12 }, defFilter()); }
             if (window.ProStudio && window.ProStudio.pruneUnusedBlobUrls) window.ProStudio.pruneUnusedBlobUrls();
             syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); updateCardSummaries();
-            toast(removedBg ? '04 배경과 창을 깨끗하게 비웠습니다' : '04 편집창을 비웠습니다');
+            toast(clearedStage04Snap ? '04 창을 비웠습니다 · 상단 [되돌리기]로 복구 가능' : '04 편집창을 비웠습니다');
           };
           const applyBackgroundSheet = ({ blob, w, h, name, isTransparent }) => {
             if (!isUnlocked() || !blob) return;
+            disposeClearedStage04();
             let switchedPng = false;
             if (isTransparent && state.fmt !== 'png') {
               state.fmt = 'png'; switchedPng = true;
@@ -1871,6 +1902,7 @@
             duplicateSelected: () => { if (window.OverlayEditor.duplicateSelected()) toast('개체 복제 완료'); },
             reorderSelected: (d) => { window.OverlayEditor.reorderSelected(d); },
             getCurrentTextInput: () => ($('ovRichEditor') ? $('ovRichEditor').textContent : ''),
+            getCurrentTextColor: () => state.ovStyle.color || '#ef4444',
             getRichPhrasePayload: () => {
               const ed = $('ovRichEditor');
               if (ed && ed.textContent.trim()) {
@@ -1896,11 +1928,13 @@
             },
             getReferencedBlobUrls: () => {
               const s = window.OverlayEditor && window.OverlayEditor.getActiveBlobUrls ? window.OverlayEditor.getActiveBlobUrls() : new Set();
-              state.photos.forEach((p) => {
+              const collect = (p) => {
                 if (!p) return; if (p.safeUrl) s.add(p.safeUrl); if (p.thumbUrl) s.add(p.thumbUrl);
                 if (Array.isArray(p.overlays)) p.overlays.forEach((o) => { if (o && o.imgUrl) s.add(o.imgUrl); if (o && o.fillImgUrl) s.add(o.fillImgUrl); });
                 if (p.filterCfg && p.filterCfg.fx && p.filterCfg.fx.doubleExpUrl) s.add(p.filterCfg.fx.doubleExpUrl);
-              });
+              };
+              state.photos.forEach(collect);
+              if (clearedStage04Snap && Array.isArray(clearedStage04Snap.removedBgSheets)) clearedStage04Snap.removedBgSheets.forEach(collect);
               return s;
             },
             undo: () => window.OverlayEditor.undo(),
@@ -2204,23 +2238,17 @@
     on('btnWordSizeInc', 'click', () => stepWordSize(2));
     on('btnWordLH', 'click', () => { if (!isUnlocked()) return; const entering = state.ovStyle.sizeSliderMode !== 'lh'; state.ovStyle.sizeSliderMode = entering ? 'lh' : ''; if (entering) dismissOvKeyboard(true); syncWordBarUI(); syncTextSizeSliderUI(); if (entering) toast('아래 슬라이더로 줄간격(-8 ~ +2)을 조절하세요'); });
     on('btnOvSelClear', 'click', () => { savedRichRange = null; syncSelPinUI(); try { const ws = window.getSelection && window.getSelection(); if (ws && ws.rangeCount) ws.removeAllRanges(); } catch (_) {} });
-    on('btnOvKbToggle', 'click', () => { if (!isUnlocked()) return; const ed = $('ovRichEditor'); const kbActive = document.body.classList.contains('ov-kb-open') || (ed && document.activeElement === ed); if (kbActive) { dismissOvKeyboard(true); toast('키보드 접음 · 선택 유지된 채 색상·투명도 조절 가능'); } else if (ed) { try { ed.focus({ preventScroll: true }); } catch (_) { ed.focus(); } scrollToRichEditor(); } });
-    const syncOvKbCompact = () => {
+    const syncOvKbState = () => {
       const ae = document.activeElement;
       const inStep4In = !!(ae && ae.closest && ae.closest('.card[data-step="4"] input, .card[data-step="4"] [contenteditable="true"]'));
       const vvH = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 700;
       const winH = window.innerHeight || vvH;
-      const kbOpen = inStep4In && ((winH - vvH > 110) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
-      document.body.classList.toggle('ov-kb-open', kbOpen);
-      if ($('btnOvKbToggle')) { $('btnOvKbToggle').textContent = kbOpen ? '⌨️접기' : '⌨️입력'; $('btnOvKbToggle').classList.toggle('kb-on', kbOpen); }
-      if (kbOpen) { document.documentElement.style.setProperty('--ov-kb-tools-h', Math.max(150, Math.min(340, Math.round(vvH - 185))) + 'px'); }
-      else { document.documentElement.style.removeProperty('--ov-kb-tools-h'); }
-      if (state.openAcc === '4' && window.OverlayEditor && window.OverlayEditor.forceResize) setTimeout(() => { if (state.openAcc === '4') window.OverlayEditor.forceResize(); }, 180);
+      document.body.classList.toggle('ov-kb-open', inStep4In && ((winH - vvH > 110) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)));
     };
-    document.addEventListener('focusin', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('.card[data-step="4"]')) setTimeout(syncOvKbCompact, 60); });
-    document.addEventListener('focusout', () => setTimeout(syncOvKbCompact, 120));
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', syncOvKbCompact);
-    on('ovWordAlignGroup', 'click', (e) => { const b = e.target.closest('.ov-wb-al'); if (!b || !isUnlocked()) return; const nextAl = b.dataset.align || 'center'; state.ovStyle.align = nextAl; const ag = $('ovWordAlignGroup'); if (ag) ag.querySelectorAll('.ov-wb-al').forEach((x) => x.classList.toggle('active', x.dataset.align === nextAl)); const targetEl = getActiveRichTarget(); if (targetEl && targetEl.textContent.trim() && (state.inlineEditId || document.activeElement === targetEl || (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)))) { if (applyAlignToCursorParagraph(targetEl, nextAl)) { if (state.inlineEditId) commitInlineEditToItem(); return; } } syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: nextAl }, true); });
+    document.addEventListener('focusin', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('.card[data-step="4"]')) setTimeout(syncOvKbState, 60); });
+    document.addEventListener('focusout', () => setTimeout(syncOvKbState, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', syncOvKbState);
+    on('ovWordAlignGroup', 'click', (e) => { const b = e.target.closest('.ov-wb-al'); if (!b || !isUnlocked()) return; const prevAl = state.ovStyle.align || 'center', nextAl = b.dataset.align || 'center'; state.ovStyle.align = nextAl; const ag = $('ovWordAlignGroup'); if (ag) ag.querySelectorAll('.ov-wb-al').forEach((x) => x.classList.toggle('active', x.dataset.align === nextAl)); if (nextAl === 'vertical') { syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: 'vertical' }, true); toast('세로정렬 적용 (엔터 무시 · 줄간격으로 세로 간격 조절)'); return; } const targetEl = getActiveRichTarget(); if (prevAl !== 'vertical' && targetEl && targetEl.textContent.trim() && (state.inlineEditId || document.activeElement === targetEl || (savedRichRange && targetEl.contains(savedRichRange.commonAncestorContainer)))) { if (applyAlignToCursorParagraph(targetEl, nextAl)) { if (state.inlineEditId) commitInlineEditToItem(); return; } } syncWordBarUI(); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ align: nextAl }, true); });
     const syncMarksUI = (onM) => { if ($('ovRichEditor')) $('ovRichEditor').classList.toggle('show-marks', !!onM); if ($('btnWordMarks')) { $('btnWordMarks').classList.toggle('active', !!onM); $('btnWordMarks').setAttribute('aria-pressed', onM ? 'true' : 'false'); } };
     let marksOn = true; try { marksOn = (localStorage.getItem('picbox_word_marks') !== '0'); } catch (_) {}
     syncMarksUI(marksOn);
@@ -2325,7 +2353,7 @@
     });
 
     on('btnOvCompare', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(true); const onCmp = window.OverlayEditor.setCompareOrig(!window.OverlayEditor.getCompareOrig()); syncOverlayButtons(); toast(onCmp ? '원본 사진 비교 중 (다시 누르면 편집 복귀)' : '편집 결과로 복귀'); });
-    on('btnOvUndo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.undo(); if (window.ProStudio) window.ProStudio.refresh(); } });
+    on('btnOvUndo', 'click', () => { if (!isUnlocked()) return; if (clearedStage04Snap && state.editIdx < 0) { const snap = clearedStage04Snap; clearedStage04Snap = null; (snap.removedBgSheets || []).forEach((bgPh) => { if (bgPh && state.photos.indexOf(bgPh) < 0) state.photos.push(bgPh); }); const rIdx = snap.prevPhoto ? state.photos.indexOf(snap.prevPhoto) : (state.photos.length - 1); if (rIdx >= 0) { renderSlots(); loadToEditors(rIdx, { only04: !!(state.photos[rIdx] && state.photos[rIdx].isBgSheet) }); toast('비웠던 04 편집창을 그대로 복구했습니다'); } else syncOverlayButtons(); return; } if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.undo(); if (window.ProStudio) window.ProStudio.refresh(); } });
     on('btnOvRedo', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.redo(); if (window.ProStudio) window.ProStudio.refresh(); } });
     on('btnOvDel', 'click', () => { if (ensureEditReady()) { closeInlineEdit(false); window.OverlayEditor.deleteSelected(); } });
     on('btnOvClear', 'click', () => { if (!ensureEditReady()) return; closeInlineEdit(false); window.OverlayEditor.clearAll(); toast('도형·문자·테두리·필터 전체 초기화'); });
