@@ -1,14 +1,65 @@
-/* PicBox Detailed Stats Tracker (v2.9.0) — 기존 방문/저장 카운트와 중복 없음 */
+/* PicBox Detailed Stats Tracker + Owner Separator (v2.9.1) */
 (function () {
   var CACHE_KEY = 'picbox_logos_cache';
   var URL_KEY = 'picbox_stats_url';
   var SEEN_KEY = 'picbox_seen_before';
-  var META_SENT_KEY = 'picbox_meta_sent_v1';
+  var META_SENT_KEY = 'picbox_meta_sent_v2';
+  var OWNER_MODE_KEY = 'picbox_owner_mode'; /* 'separate' | 'exclude' | 'normal' */
   var STATS_RE = /^https:\/\/script\.google\.com\/(?:macros\/s\/|a\/(?:macros\/)?[A-Za-z0-9.-]+\/(?:macros\/)?s\/)[A-Za-z0-9_-]+\/exec(?:[?#][^\s]*)?$/;
+  var WRITE_ACTION_RE = /[?&]action=(?:hit|meta|feat)(?:&|$)/;
 
   var statsUrl = '';
   var urlPromise = null;
   var sentTools = {};
+  var rawFetch = window.fetch ? window.fetch.bind(window) : null;
+
+  function getOwnerMode() {
+    try {
+      var m = localStorage.getItem(OWNER_MODE_KEY);
+      if (m === 'separate' || m === 'exclude' || m === 'normal') return m;
+    } catch (_) {}
+    return 'normal';
+  }
+
+  function rewriteStatsUrl(urlStr) {
+    if (typeof urlStr !== 'string' || !STATS_RE.test(urlStr) || !WRITE_ACTION_RE.test(urlStr)) {
+      return { skip: false, url: urlStr };
+    }
+    var mode = getOwnerMode();
+    if (mode === 'exclude') return { skip: true, url: urlStr };
+    if (mode === 'separate' && !/[?&]owner=/.test(urlStr)) {
+      return { skip: false, url: urlStr + (urlStr.indexOf('?') >= 0 ? '&' : '?') + 'owner=1' };
+    }
+    return { skip: false, url: urlStr };
+  }
+
+  /* app.js에서 보내는 기본 hit 요청도 내 기기면 자동으로 owner=1 분리 또는 제외 */
+  if (rawFetch) {
+    window.fetch = function (input, init) {
+      try {
+        var u = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rw = rewriteStatsUrl(u);
+        if (rw.skip) {
+          return Promise.resolve(new Response('', { status: 200 }));
+        }
+        if (rw.url !== u) {
+          input = (typeof input === 'string') ? rw.url : new Request(rw.url, input);
+        }
+      } catch (_) {}
+      return rawFetch(input, init);
+    };
+  }
+  if (navigator.sendBeacon) {
+    var rawBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = function (url, data) {
+      try {
+        var rw = rewriteStatsUrl(String(url || ''));
+        if (rw.skip) return true;
+        url = rw.url;
+      } catch (_) {}
+      return rawBeacon(url, data);
+    };
+  }
 
   function cleanUrl(u) {
     var s = String(u || '').trim();
@@ -26,7 +77,7 @@
       if (u1) { statsUrl = u1; return Promise.resolve(u1); }
     } catch (_) {}
 
-    urlPromise = fetch('./data/logos_data.json', { cache: 'no-cache' })
+    urlPromise = (rawFetch || fetch)('./data/logos_data.json', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         statsUrl = cleanUrl(j && j.statsUrl);
@@ -37,15 +88,18 @@
   }
 
   function send(action, params) {
+    var mode = getOwnerMode();
+    if (mode === 'exclude' || !rawFetch) return;
     resolveStatsUrl().then(function (base) {
       if (!base) return;
       var q = ['action=' + encodeURIComponent(action)];
+      if (mode === 'separate') q.push('owner=1');
       Object.keys(params || {}).forEach(function (k) {
         if (params[k]) q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
       });
       q.push('t=' + Date.now());
       try {
-        fetch(base + '?' + q.join('&'), {
+        rawFetch(base + '?' + q.join('&'), {
           method: 'GET',
           mode: 'no-cors',
           credentials: 'omit',
@@ -121,7 +175,6 @@
   }
 
   function init() {
-    /* 1) 세션당 1회 접속 환경 메타 전송 */
     var already = false;
     try { already = sessionStorage.getItem(META_SENT_KEY) === '1'; } catch (_) {}
     if (!already) {
@@ -129,7 +182,6 @@
       send('meta', detectMeta());
     }
 
-    /* 2) 저장·공유 버튼 추적 */
     var btnMain = document.getElementById('btnMainSave');
     if (btnMain) btnMain.addEventListener('click', function () {
       if (btnMain.disabled) return;
@@ -149,19 +201,12 @@
       send('feat', { mode: getActiveMode(), fmt: 'pdf', act: 'pdf' });
     });
 
-    /* 3) 빠른 아이콘 추적 (세션당 1회씩) */
-    var quickMap = {
-      btnInstall: 'install',
-      btnLinkShare: 'share',
-      btnSkin: 'skin',
-      btnHelp: 'help'
-    };
+    var quickMap = { btnInstall: 'install', btnLinkShare: 'share', btnSkin: 'skin', btnHelp: 'help' };
     Object.keys(quickMap).forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.addEventListener('click', function () { trackOnce('quick', quickMap[id]); });
     });
 
-    /* 4) 주요 편집 도구 활용 추적 (세션당 1회씩) */
     var fileIn = document.getElementById('fileInput');
     if (fileIn) fileIn.addEventListener('change', function () {
       if (fileIn.files && fileIn.files.length) trackOnce('tool', 'upload');
