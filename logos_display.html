@@ -74,7 +74,7 @@
       <div class="st-box"><div class="st-k">종합 (누적)</div><div id="stTotV" class="st-v">-</div><div id="stTotSub" class="st-sub">고유 - · 저장 -</div></div>
     </div>
     <div id="stBars" class="st-bars" aria-label="최근 7일 접속 추이"></div>
-    <div class="fld" style="margin-bottom:6px;"><label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL</label><div class="row"><input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" /><button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button></div></div>
+    <div class="fld" style="margin-bottom:6px;"><label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL</label><div class="row"><input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" /><button type="button" id="btnTestStats" class="btn sm">연동 테스트</button><button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button></div></div>
     <div id="stStatus" class="sub" style="margin:0;">연동 URL을 저장하면 전체 사용자 통계가 실시간 표시됩니다.</div>
   </section>
   <section class="card">
@@ -136,7 +136,7 @@
   async function deriveAesKey(secret) { const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']); return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: hexToBytes(ADMIN_SALT_HEX), iterations: 60000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 
   let failCnt = 0, sessionSecret = '', idleTimer = null, editId = null, pvIdx = 0;
-  let data = { version: '2.5.7', intervalMin: 5, updatedAt: '', items: [] };
+  let data = { version: '2.8.0', intervalMin: 5, updatedAt: '', items: [] };
   const STATS_URL_KEY = 'picbox_stats_url';
   function readLock() { let v = 0; try { v = Math.max(v, Number(localStorage.getItem(LOCK_KEY)) || 0, Number(sessionStorage.getItem(LOCK_KEY)) || 0); } catch (_) {} return v; }
   function writeLock(ts) { try { if (ts) { localStorage.setItem(LOCK_KEY, String(ts)); sessionStorage.setItem(LOCK_KEY, String(ts)); } else { localStorage.removeItem(LOCK_KEY); sessionStorage.removeItem(LOCK_KEY); } } catch (_) {} }
@@ -176,20 +176,52 @@
   function cancelEdit() { editId = null; $('inText').value = ''; $('inRef').value = ''; $('formTitle').textContent = '말씀 등록 / 수정'; $('btnSaveItem').textContent = '+ 말씀 추가'; $('btnCancelEdit').classList.add('hidden'); }
   function utf8ToBase64(str) { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
   function renderStatsBars(daily) { const box = $('stBars'); if (!box) return; box.textContent = ''; const list = Array.isArray(daily) ? daily : [], maxV = Math.max(1, ...list.map((x) => Number(x.v) || 0)); list.forEach((d) => { const col = document.createElement('div'); col.className = 'st-col'; const bn = document.createElement('span'); bn.className = 'st-bn'; bn.textContent = String(d.v || 0); const bar = document.createElement('div'); bar.className = 'st-bar'; bar.style.height = Math.max(6, Math.round(((Number(d.v) || 0) / maxV) * 48)) + 'px'; const bd = document.createElement('span'); bd.className = 'st-bd'; bd.textContent = String(d.d || '').slice(5); col.append(bn, bar, bd); box.appendChild(col); }); }
-  async function loadStatsDashboard() {
-    const url = (($('inStatsUrl') && $('inStatsUrl').value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || '').trim();
-    if ($('inStatsUrl') && !$('inStatsUrl').value && url) $('inStatsUrl').value = url;
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) { if ($('stStatus')) $('stStatus').textContent = '구글 Apps Script URL 미설정 · 이 기기 로컬 기록만 표시 가능'; try { const ls = JSON.parse(localStorage.getItem('picbox_local_stats') || 'null'); if (ls) { const td = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dRec = (ls.days && ls.days[td]) || { v: 0, s: 0 }; if ($('stDayV')) $('stDayV').textContent = String(dRec.v); if ($('stDaySub')) $('stDaySub').textContent = '로컬저장 ' + dRec.s; if ($('stTotV')) $('stTotV').textContent = String(ls.totalV || 0); if ($('stTotSub')) $('stTotSub').textContent = '로컬저장 ' + (ls.totalS || 0); } } catch (_) {} return; }
-    if ($('stStatus')) $('stStatus').textContent = '통계 불러오는 중…';
-    try { const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=summary&t=' + Date.now(), { redirect: 'follow' }); if (!res.ok) throw new Error('HTTP ' + res.status); const j = await res.json(); if (!j || !j.ok) throw new Error('응답 형식 오류'); $('stDayV').textContent = String(j.today.v || 0); $('stDaySub').textContent = '고유 ' + (j.today.u || 0) + ' · 저장 ' + (j.today.s || 0); $('stWeekV').textContent = String(j.week.v || 0); $('stWeekSub').textContent = '고유 ' + (j.week.u || 0) + ' · 저장 ' + (j.week.s || 0); $('stTotV').textContent = String(j.total.v || 0); $('stTotSub').textContent = '고유 ' + (j.total.u || 0) + ' · 저장 ' + (j.total.s || 0); renderStatsBars(j.daily || []); $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')'; } catch (err) { if ($('stStatus')) $('stStatus').textContent = '통계 조회 실패: ' + err.message; }
+  const STATS_URL_RE = /^https:\/\/script\.google\.com\/(?:macros\/s\/|a\/(?:macros\/)?[A-Za-z0-9.-]+\/(?:macros\/)?s\/)[A-Za-z0-9_-]+\/exec(?:[?#][^\s]*)?$/;
+  const cleanStatsUrl = (raw) => { const s = String(raw || '').trim(); return STATS_URL_RE.test(s) ? s.split(/[?#]/)[0] : ''; };
+  function renderLocalStatsFallback() {
+    try {
+      const ls = JSON.parse(localStorage.getItem('picbox_local_stats') || 'null'); if (!ls) return false;
+      const nowK = Date.now() + 9 * 3600000, td = new Date(nowK).toISOString().slice(0, 10);
+      const days = ls.days || {}, dRec = days[td] || { v: 0, s: 0 };
+      let wV = 0, wS = 0; const daily = [];
+      for (let i = 6; i >= 0; i--) { const dk = new Date(nowK - i * 86400000).toISOString().slice(0, 10), r = days[dk] || { v: 0, s: 0 }; wV += (Number(r.v) || 0); wS += (Number(r.s) || 0); daily.push({ d: dk, v: Number(r.v) || 0 }); }
+      if ($('stDayV')) $('stDayV').textContent = String(dRec.v || 0); if ($('stDaySub')) $('stDaySub').textContent = '로컬저장 ' + (dRec.s || 0);
+      if ($('stWeekV')) $('stWeekV').textContent = String(wV); if ($('stWeekSub')) $('stWeekSub').textContent = '로컬저장 ' + wS;
+      if ($('stTotV')) $('stTotV').textContent = String(ls.totalV || 0); if ($('stTotSub')) $('stTotSub').textContent = '로컬저장 ' + (ls.totalS || 0);
+      renderStatsBars(daily); return true;
+    } catch (_) { return false; }
   }
-  function buildPayload() { data.version = '2.5.7'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = ($('inStatsUrl') && $('inStatsUrl').value || '').trim(); if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(su)) data.statsUrl = su; else if (!su) delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
+  async function loadStatsDashboard() {
+    const rawU = (($('inStatsUrl') && $('inStatsUrl').value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || '').trim();
+    const url = cleanStatsUrl(rawU);
+    if ($('inStatsUrl') && !$('inStatsUrl').value && url) $('inStatsUrl').value = url;
+    if (!url) { renderLocalStatsFallback(); if ($('stStatus')) $('stStatus').textContent = rawU ? 'URL 형식 오류 — /exec로 끝나는 구글 Apps Script 웹앱 주소를 확인하세요 (현재 이 기기 로컬 기록 표시)' : '구글 Apps Script URL 미설정 — 이 기기 로컬 기록만 표시 중'; return; }
+    if ($('stStatus')) $('stStatus').textContent = '통계 불러오는 중…';
+    try {
+      const res = await fetch(url + '?action=summary&t=' + Date.now(), { redirect: 'follow', cache: 'no-store', credentials: 'omit' });
+      if (!res.ok) throw new Error(res.status === 403 ? 'HTTP 403 (배포 권한을 [모든 사용자]로 변경하세요)' : ('HTTP ' + res.status));
+      const rawTxt = await res.text(); let j = null;
+      try { j = JSON.parse(rawTxt); } catch (_) { throw new Error('JSON이 아닌 HTML 응답 — Apps Script 배포 권한을 [모든 사용자(Anyone)]로 재배포하세요'); }
+      if (!j || !j.ok) throw new Error('응답 형식 오류 (ok:true 누락)');
+      $('stDayV').textContent = String((j.today && j.today.v) || 0); $('stDaySub').textContent = '고유 ' + ((j.today && j.today.u) || 0) + ' · 저장 ' + ((j.today && j.today.s) || 0);
+      $('stWeekV').textContent = String((j.week && j.week.v) || 0); $('stWeekSub').textContent = '고유 ' + ((j.week && j.week.u) || 0) + ' · 저장 ' + ((j.week && j.week.s) || 0);
+      $('stTotV').textContent = String((j.total && j.total.v) || 0); $('stTotSub').textContent = '고유 ' + ((j.total && j.total.u) || 0) + ' · 저장 ' + ((j.total && j.total.s) || 0);
+      renderStatsBars(j.daily || []);
+      const warnSrv = !data.statsUrl ? ' · ⚠ [GitHub 웹 즉시반영]을 눌러야 다른 사용자도 집계됩니다' : '';
+      $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')' + warnSrv;
+    } catch (err) {
+      renderLocalStatsFallback();
+      if ($('stStatus')) $('stStatus').textContent = '구글 조회 실패(이 기기 로컬 표시): ' + err.message;
+    }
+  }
+  function buildPayload() { data.version = '2.8.0'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = cleanStatsUrl(($('inStatsUrl') && $('inStatsUrl').value) || ''); if (su) data.statsUrl = su; else delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
 
   $('loginForm').addEventListener('submit', async (e) => { e.preventDefault(); const now = Date.now(), until = readLock(); if (until > now) { toast('잠금 상태 · ' + Math.ceil((until - now) / 1000) + '초 후 재시도'); return; } const em = ($('inEmail').value || '').trim().toLowerCase(), pw = ($('inPass').value || '').trim(); $('btnLogin').disabled = true; $('btnLogin').textContent = '암호 검증 중…'; try { const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000); if (constTimeEq(h, ADMIN_HASH_HEX)) { failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw; $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden'); touchIdle(); await loadData(); toast('보안 인증 완료'); } else { failCnt++; if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); } else toast('이메일 또는 보안 암호키 불일치 (' + failCnt + '/5)'); } } finally { $('btnLogin').disabled = false; $('btnLogin').textContent = '보안 로그인'; } });
   $('btnLogout').addEventListener('click', () => doLogout('안전하게 로그아웃 되었습니다'));
   if ($('btnDelGhPat')) $('btnDelGhPat').addEventListener('click', () => { try { localStorage.removeItem(ENC_PAT_KEY); } catch (_) {} $('ghPat').value = ''; toast('저장된 GitHub 토큰을 완전 삭제했습니다'); });
   if ($('btnStatsReload')) $('btnStatsReload').addEventListener('click', loadStatsDashboard);
-  if ($('btnSaveStatsUrl')) $('btnSaveStatsUrl').addEventListener('click', () => { const u = ($('inStatsUrl').value || '').trim(); if (u && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)) { toast('https://script.google.com/macros/s/.../exec 형식의 URL을 입력하세요'); return; } try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {} toast('통계 URL 저장 완료'); loadStatsDashboard(); });
+  if ($('btnSaveStatsUrl')) $('btnSaveStatsUrl').addEventListener('click', () => { const raw = ($('inStatsUrl').value || '').trim(), u = cleanStatsUrl(raw); if (raw && !u) { toast('https://script.google.com/macros/s/.../exec 형식의 URL을 입력하세요'); return; } $('inStatsUrl').value = u; try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {} toast(u ? '저장 완료! 전 사용자 집계 시 아래 [GitHub 웹 즉시반영]을 꼭 눌러주세요' : '통계 URL 제거됨'); loadStatsDashboard(); });
+  if ($('btnTestStats')) $('btnTestStats').addEventListener('click', async () => { const u = cleanStatsUrl($('inStatsUrl').value); if (!u) { toast('먼저 올바른 Apps Script 웹앱 URL을 입력하세요'); return; } $('stStatus').textContent = '연동 테스트 중 (hit 1건 전송 → summary 조회)…'; try { await fetch(u + '?action=hit&ev=visit&u=0&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' }); await new Promise((r) => setTimeout(r, 700)); await loadStatsDashboard(); toast('연동 테스트 완료 — 상태 메시지를 확인하세요'); } catch (e) { $('stStatus').textContent = '연동 테스트 실패: ' + e.message; } });
   $('inMin').addEventListener('input', syncMinChips);
   document.querySelectorAll('.chip[data-min]').forEach((b) => b.addEventListener('click', () => { $('inMin').value = b.dataset.min; syncMinChips(); }));
   $('btnTestMist').addEventListener('click', () => showMistPreview(true));

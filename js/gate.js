@@ -197,18 +197,22 @@
   function readStatCookie(nm) { try { const ps = (document.cookie || '').split(';'), pre = nm + '='; for (let i = 0; i < ps.length; i++) { const s = ps[i].trim(); if (s.startsWith(pre)) return decodeURIComponent(s.slice(pre.length)); } } catch (_) {} try { return localStorage.getItem(nm) || ''; } catch (_) { return ''; } }
   function writeStatCookie(nm, val) { try { const sec = location.protocol === 'https:' ? '; Secure' : ''; document.cookie = nm + '=' + encodeURIComponent(val) + '; path=/; max-age=86400; SameSite=Lax' + sec; } catch (_) {} try { localStorage.setItem(nm, val); } catch (_) {} }
   function saveLocalStat(ev, today) { try { const st = JSON.parse(localStorage.getItem(STATS_LOCAL_KEY) || 'null') || { totalV: 0, totalS: 0, days: {} }, d = st.days[today] || { v: 0, s: 0 }; if (ev === 'save') { d.s++; st.totalS++; } else { d.v++; st.totalV++; } st.days[today] = d; const ks = Object.keys(st.days).sort(); while (ks.length > 14) delete st.days[ks.shift()]; localStorage.setItem(STATS_LOCAL_KEY, JSON.stringify(st)); } catch (_) {} }
-  const STATS_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+  const STATS_URL_RE = /^https:\/\/script\.google\.com\/(?:macros\/s\/|a\/(?:macros\/)?[A-Za-z0-9.-]+\/(?:macros\/)?s\/)[A-Za-z0-9_-]+\/exec(?:[?#][^\s]*)?$/;
+  const cleanStatsUrl = (raw) => { const s = String(raw || '').trim(); return STATS_URL_RE.test(s) ? s.split(/[?#]/)[0] : ''; };
   async function resolveStatsEndpoint() {
     if (_resolvedStatsUrl) return _resolvedStatsUrl;
-    try { const c = (localStorage.getItem(STATS_URL_KEY) || '').trim(); if (STATS_URL_RE.test(c)) { _resolvedStatsUrl = c; return c; } } catch (_) {}
-    try { const lc = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); if (lc && STATS_URL_RE.test((lc.statsUrl || '').trim())) { _resolvedStatsUrl = lc.statsUrl.trim(); return _resolvedStatsUrl; } } catch (_) {}
-    try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (j && STATS_URL_RE.test((j.statsUrl || '').trim())) { _resolvedStatsUrl = j.statsUrl.trim(); try { localStorage.setItem(STATS_URL_KEY, _resolvedStatsUrl); } catch (_) {} return _resolvedStatsUrl; } } } catch (_) {}
+    try { const r = await fetch('./data/logos_data.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); const cu = cleanStatsUrl(j && j.statsUrl); if (cu) { _resolvedStatsUrl = cu; try { localStorage.setItem(STATS_URL_KEY, cu); } catch (_) {} return cu; } } } catch (_) {}
+    try { const lc = JSON.parse(localStorage.getItem('picbox_logos_cache') || 'null'); const cu = cleanStatsUrl(lc && lc.statsUrl); if (cu) { _resolvedStatsUrl = cu; return cu; } } catch (_) {}
+    try { const cu = cleanStatsUrl(localStorage.getItem(STATS_URL_KEY)); if (cu) { _resolvedStatsUrl = cu; return cu; } } catch (_) {}
     return '';
   }
   async function trackStatsEvent(ev) {
     const kind = ev === 'save' ? 'save' : 'visit', today = getTodayKst(); saveLocalStat(kind, today);
     let uniq = 0; if (kind === 'visit' && readStatCookie(STATS_DAY_KEY) !== today) { uniq = 1; writeStatCookie(STATS_DAY_KEY, today); }
-    try { const ep = await resolveStatsEndpoint(); if (!ep) return; fetch(ep + (ep.includes('?') ? '&' : '?') + 'action=hit&ev=' + kind + '&u=' + uniq + '&t=' + Date.now(), { method: 'GET', mode: 'no-cors', keepalive: true }).catch(() => {}); } catch (_) {}
+    try {
+      const ep = await resolveStatsEndpoint(); if (!ep) return;
+      fetch(ep + '?action=hit&ev=' + kind + '&u=' + uniq + '&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' }).catch(() => {});
+    } catch (_) {}
   }
   Object.defineProperty(window, 'AppGate', { value: Object.freeze({ isUnlocked: () => _ok && !_blocked, toast: showToast, hardRefresh: hardRefreshClearCache, trackEvent: trackStatsEvent }), writable: false, configurable: false });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _deferredPrompt = e; });
@@ -235,7 +239,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.7.9', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.8.0', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
@@ -352,7 +356,7 @@
 
     const btnHelp = document.getElementById('btnHelp'), helpModal = document.getElementById('helpOverlayModal'), helpFrame = document.getElementById('helpFrame');
     const closeHelpOverlay = () => { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); };
-    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.7.9'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
+    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.8.0'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
     window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
     window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행'); setTimeout(() => { hardRefreshClearCache(); }, 120); } });
