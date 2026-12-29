@@ -4,21 +4,24 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
-<title>PicBox · 말씀 디스플레이 관리자</title>
+<title>PicBox · 말씀 및 종합 통계 관리자</title>
 <style>
-  :root { --bg:#eef3ef; --card:#ffffff; --bd:#c8d8cb; --txt:#1c2b21; --sub:#5c7062; --acc:#3b7a45; --acc-lt:#e8f3ea; --danger:#dc2626; }
+  :root {
+    --bg:#eef3ef; --card:#ffffff; --bd:#c8d8cb; --txt:#1c2b21; --sub:#5c7062;
+    --acc:#3b7a45; --acc-lt:#e8f3ea; --acc-2:#0ea5e9; --acc-3:#f59e0b; --acc-4:#8b5cf6; --danger:#dc2626;
+  }
   * { box-sizing:border-box; }
   body { margin:0; padding:16px; background:var(--bg); color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif; font-size:13.5px; line-height:1.45; }
   .hidden { display:none !important; }
-  .wrap { max-width:640px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  .card { background:var(--card); border:1.5px solid var(--bd); border-radius:12px; padding:16px; box-shadow:0 4px 16px rgba(15,23,42,.05); }
+  .wrap { max-width:780px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1.5px solid var(--bd); border-radius:14px; padding:16px; box-shadow:0 4px 16px rgba(15,23,42,.05); }
   .login-box { max-width:380px; margin:10vh auto 0; }
   h1 { margin:0 0 6px; font-size:18px; color:var(--acc); }
-  h2 { margin:0 0 10px; font-size:15px; color:var(--acc); display:flex; align-items:center; justify-content:space-between; }
+  h2 { margin:0 0 10px; font-size:15px; color:var(--acc); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
   .sub { margin:0 0 14px; font-size:12px; color:var(--sub); }
   .fld { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
   .fld label { font-size:12px; font-weight:700; color:var(--sub); }
-  .in, textarea { width:100%; padding:9px 11px; border:1.5px solid var(--bd); border-radius:8px; font-size:15px; font-family:inherit; background:#fbfdfb; color:var(--txt); outline:none; }
+  .in, textarea { width:100%; padding:9px 11px; border:1.5px solid var(--bd); border-radius:8px; font-size:14.5px; font-family:inherit; background:#fbfdfb; color:var(--txt); outline:none; }
   .in:focus, textarea:focus { border-color:var(--acc); background:#fff; }
   textarea { min-height:76px; resize:vertical; }
   .row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
@@ -27,8 +30,10 @@
   .btn.del { border-color:#fca5a5; color:var(--danger); background:#fef2f2; }
   .btn.sm { height:28px; padding:0 9px; font-size:11.5px; }
   .btn:disabled { opacity:.45; cursor:not-allowed; }
-  .chip { height:28px; padding:0 9px; border:1px solid var(--bd); border-radius:99px; background:#fff; color:var(--sub); font-size:11.5px; font-weight:700; cursor:pointer; }
+  .chip { height:28px; padding:0 10px; border:1px solid var(--bd); border-radius:99px; background:#fff; color:var(--sub); font-size:11.5px; font-weight:700; cursor:pointer; }
   .chip.active { background:var(--acc); border-color:var(--acc); color:#fff; }
+
+  /* 말씀 목록 */
   .v-item { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid var(--bd); border-radius:9px; background:#f9fcf9; margin-bottom:7px; }
   .v-num { flex:0 0 26px; height:26px; border-radius:99px; background:var(--acc); color:#fff; font-size:12px; font-weight:900; display:inline-flex; align-items:center; justify-content:center; }
   .v-body { flex:1; min-width:0; }
@@ -42,43 +47,216 @@
   .toast { position:fixed; top:14px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,.92); color:#fff; padding:7px 14px; border-radius:99px; font-size:12px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; z-index:99; }
   .toast.show { opacity:1; }
   .code-out { width:100%; font-family:monospace; font-size:11.5px; background:#0f172a; color:#a7f3d0; padding:8px; border-radius:7px; word-break:break-all; }
-  .st-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
-  .st-box { padding:10px 8px; border-radius:9px; background:var(--acc-lt); border:1px solid var(--bd); text-align:center; }
-  .st-k { font-size:11px; font-weight:800; color:var(--sub); margin-bottom:4px; }
-  .st-v { font-size:20px; font-weight:900; color:var(--acc); line-height:1.1; }
-  .st-sub { font-size:10.5px; color:var(--sub); margin-top:3px; }
-  .st-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; align-items:end; height:86px; padding:8px 6px 4px; border-radius:9px; background:#f8fbf8; border:1px solid var(--bd); margin-bottom:10px; }
-  .st-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
-  .st-bar { width:72%; min-height:4px; border-radius:4px 4px 0 0; background:var(--acc); transition:height .25s ease; }
-  .st-bn { font-size:9.5px; font-weight:800; color:var(--acc); }
-  .st-bd { font-size:9px; color:var(--sub); }
+
+  /* ===== 종합 통계 대시보드 ===== */
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+  .kpi-box { padding:11px 8px; border-radius:10px; background:linear-gradient(180deg,#f2f8f3 0%,#e7f3e9 100%); border:1px solid var(--bd); text-align:center; }
+  .kpi-k { font-size:11px; font-weight:800; color:var(--sub); margin-bottom:4px; }
+  .kpi-v { font-size:22px; font-weight:900; color:var(--acc); line-height:1.1; }
+  .kpi-sub { font-size:10.5px; color:var(--sub); margin-top:4px; }
+  .kpi-rate { display:inline-block; margin-top:4px; padding:1px 6px; border-radius:99px; background:#fff; border:1px solid var(--bd); font-size:10px; font-weight:800; color:var(--acc); }
+
+  .chart-panel { border:1px solid var(--bd); border-radius:11px; background:#fafdfa; padding:12px; margin-bottom:10px; }
+  .chart-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .chart-title { font-size:12.5px; font-weight:900; color:var(--txt); display:flex; align-items:center; gap:6px; }
+  .chart-badge { font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:99px; background:var(--acc-lt); color:var(--acc); }
+  .chart-legend { display:flex; align-items:center; gap:10px; font-size:11px; color:var(--sub); font-weight:700; }
+  .lg-dot { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:4px; vertical-align:middle; }
+  .svg-wrap { width:100%; overflow:hidden; }
+  .svg-wrap svg { width:100%; height:auto; display:block; }
+
+  .range-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:10px; background:var(--acc-lt); border:1px solid var(--bd); margin:12px 0 10px; }
+  .range-lbl { font-size:12px; font-weight:900; color:var(--acc); }
+
+  /* 24시간 & 요일 막대 그래프 */
+  .hour-bars { display:grid; grid-template-columns:repeat(24,1fr); gap:2px; align-items:end; height:92px; padding-top:14px; }
+  .h-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
+  .h-bar { width:100%; min-height:2px; border-radius:3px 3px 0 0; background:#7cb685; transition:height .25s; }
+  .h-bar.peak { background:var(--acc); }
+  .h-num { font-size:8.5px; font-weight:800; color:var(--acc); height:11px; }
+  .h-lbl { font-size:8.5px; color:var(--sub); }
+
+  .dow-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; align-items:end; height:94px; padding-top:12px; }
+  .d-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:3px; }
+  .d-bar { width:62%; min-height:4px; border-radius:5px 5px 0 0; background:var(--acc); transition:height .25s; }
+  .d-bar.wknd { background:var(--acc-3); }
+  .d-num { font-size:10.5px; font-weight:800; color:var(--txt); }
+  .d-lbl { font-size:10.5px; font-weight:700; color:var(--sub); }
+
+  /* 상세 2열 그리드 */
+  .det-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:10px; }
+  .det-card { border:1px solid var(--bd); border-radius:11px; background:#fafdfa; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .det-empty { text-align:center; padding:18px 8px; font-size:11.5px; color:var(--sub); }
+
+  /* 도넛 차트 */
+  .donut-wrap { display:flex; align-items:center; gap:14px; }
+  .donut-svg { flex:0 0 104px; width:104px; height:104px; }
+  .donut-leg { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
+  .dl-row { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11.5px; }
+  .dl-name { display:flex; align-items:center; gap:6px; font-weight:700; min-width:0; }
+  .dl-val { font-weight:800; color:var(--txt); white-space:nowrap; }
+  .dl-pct { font-size:10.5px; color:var(--sub); font-weight:600; margin-left:3px; }
+
+  /* 가로 비율 막대 그래프 */
+  .hbar-list { display:flex; flex-direction:column; gap:7px; }
+  .hb-item { display:flex; flex-direction:column; gap:3px; }
+  .hb-top { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; }
+  .hb-k { font-weight:700; color:var(--txt); }
+  .hb-v { font-weight:800; color:var(--acc); }
+  .hb-track { height:8px; border-radius:99px; background:#e5efe7; overflow:hidden; }
+  .hb-fill { height:100%; border-radius:99px; transition:width .3s ease; }
+
+  @media (max-width:620px) {
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .det-grid { grid-template-columns:1fr; }
+    .donut-wrap { gap:10px; }
+    .donut-svg { flex:0 0 92px; width:92px; height:92px; }
+  }
 </style>
 </head>
 <body>
 <div id="toast" class="toast" aria-live="polite"></div>
+
 <section id="loginSec" class="card login-box">
-  <h1>PicBox 말씀 관리자</h1>
+  <h1>PicBox 관리자</h1>
   <p class="sub">DB 없는 고보안 PBKDF2-SHA256 이메일 인증 (5회 오류 시 5분 잠금)</p>
   <form id="loginForm" autocomplete="off">
     <div class="fld"><label for="inEmail">관리자 이메일 ID</label><input type="email" id="inEmail" class="in" placeholder="example@gmail.com" required /></div>
     <div class="fld"><label for="inPass">보안 암호키</label><input type="password" id="inPass" class="in" placeholder="보안 암호키 입력" required /></div>
-    <div class="row" style="justify-content:space-between;margin-top:12px;"><a href="./index.html" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;">메인으로</a><button type="submit" id="btnLogin" class="btn pri" style="flex:1;">보안 로그인</button></div>
+    <div class="row" style="justify-content:space-between;margin-top:12px;">
+      <a href="./index.html" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;">메인으로</a>
+      <button type="submit" id="btnLogin" class="btn pri" style="flex:1;">보안 로그인</button>
+    </div>
   </form>
 </section>
+
 <main id="adminSec" class="wrap hidden">
+  <!-- ===== 1. 종합 통계 대시보드 ===== -->
   <section class="card" id="statsCard">
-    <h2><span>PicBox 사용 통계 (일간 · 주간 · 누적)</span><button type="button" id="btnStatsReload" class="btn sm">새로고침</button></h2>
-    <div class="st-grid">
-      <div class="st-box"><div class="st-k">오늘 (1일)</div><div id="stDayV" class="st-v">-</div><div id="stDaySub" class="st-sub">고유 - · 저장 -</div></div>
-      <div class="st-box"><div class="st-k">주간 (최근 7일)</div><div id="stWeekV" class="st-v">-</div><div id="stWeekSub" class="st-sub">고유 - · 저장 -</div></div>
-      <div class="st-box"><div class="st-k">종합 (누적)</div><div id="stTotV" class="st-v">-</div><div id="stTotSub" class="st-sub">고유 - · 저장 -</div></div>
+    <h2>
+      <span>PicBox 종합 사용 통계 대시보드</span>
+      <div class="row">
+        <button type="button" id="btnExportCsv" class="btn sm">엑셀(CSV) 저장</button>
+        <button type="button" id="btnStatsReload" class="btn sm pri">새로고침</button>
+      </div>
+    </h2>
+
+    <!-- KPI 4카드 -->
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="kpi-k">오늘 (1일)</div><div id="stDayV" class="kpi-v">-</div><div id="stDaySub" class="kpi-sub">고유 - · 저장 -</div><span id="stDayRate" class="kpi-rate">저장률 -</span></div>
+      <div class="kpi-box"><div class="kpi-k">주간 (최근 7일)</div><div id="stWeekV" class="kpi-v">-</div><div id="stWeekSub" class="kpi-sub">고유 - · 저장 -</div><span id="stWeekRate" class="kpi-rate">저장률 -</span></div>
+      <div class="kpi-box"><div class="kpi-k">월간 (최근 30일)</div><div id="stMonV" class="kpi-v">-</div><div id="stMonSub" class="kpi-sub">고유 - · 저장 -</div><span id="stMonRate" class="kpi-rate">저장률 -</span></div>
+      <div class="kpi-box"><div class="kpi-k">종합 (누적)</div><div id="stTotV" class="kpi-v">-</div><div id="stTotSub" class="kpi-sub">고유 - · 저장 -</div><span id="stTotRate" class="kpi-rate">저장률 -</span></div>
     </div>
-    <div id="stBars" class="st-bars" aria-label="최근 7일 접속 추이"></div>
-    <div class="fld" style="margin-bottom:6px;"><label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL</label><div class="row"><input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" /><button type="button" id="btnTestStats" class="btn sm">연동 테스트</button><button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button></div></div>
+
+    <!-- 일별 추이 SVG 복합 그래프 -->
+    <div class="chart-panel">
+      <div class="chart-hd">
+        <div class="chart-title">일별 접속 · 고유 · 저장 추이</div>
+        <div class="row">
+          <div class="chart-legend">
+            <span><i class="lg-dot" style="background:#3b7a45;"></i>방문</span>
+            <span><i class="lg-dot" style="background:#0ea5e9;"></i>고유</span>
+            <span><i class="lg-dot" style="background:#f59e0b;"></i>저장</span>
+          </div>
+          <button type="button" class="chip active" data-trend="7">최근 7일</button>
+          <button type="button" class="chip" data-trend="30">최근 30일</button>
+        </div>
+      </div>
+      <div id="stTrendSvg" class="svg-wrap" aria-label="일별 접속 추이 그래프"></div>
+    </div>
+
+    <!-- 상세 통계 기간 선택 바 -->
+    <div class="range-bar">
+      <span class="range-lbl">상세 분석 기간</span>
+      <div class="row" id="detRangeBtns">
+        <button type="button" class="chip" data-dr="day">오늘</button>
+        <button type="button" class="chip active" data-dr="week">최근 7일</button>
+        <button type="button" class="chip" data-dr="month">최근 30일</button>
+        <button type="button" class="chip" data-dr="all">전체 누적</button>
+      </div>
+    </div>
+
+    <!-- 시간대별(24시간) & 요일별 그래프 -->
+    <div class="chart-panel">
+      <div class="chart-hd">
+        <div class="chart-title">시간대별 접속 분포 (0시~23시 KST) <span id="stHourPeak" class="chart-badge">-</span></div>
+      </div>
+      <div id="stHourBars" class="hour-bars" aria-label="시간대별 접속 그래프"></div>
+    </div>
+
+    <div class="chart-panel">
+      <div class="chart-hd">
+        <div class="chart-title">요일별 접속 분포 <span id="stDowPeak" class="chart-badge">-</span></div>
+      </div>
+      <div id="stDowBars" class="dow-bars" aria-label="요일별 접속 그래프"></div>
+    </div>
+
+    <!-- 2열 상세 그래프 그리드 (도넛 2종 + 가로막대 7종) -->
+    <div class="det-grid">
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">기기 비율 (OS)</span><span id="cntDev" class="chart-badge">0건</span></div>
+        <div id="chDev"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">신규 vs 재방문</span><span id="cntRet" class="chart-badge">0건</span></div>
+        <div id="chRet"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">접속 환경 (브라우저 · 앱)</span><span id="cntEnv" class="chart-badge">0건</span></div>
+        <div id="chEnv"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">유입 경로</span><span id="cntRef" class="chart-badge">0건</span></div>
+        <div id="chRef"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">촬영 모드 인기 순위</span><span id="cntMode" class="chart-badge">0건</span></div>
+        <div id="chMode"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">저장 포맷 비율</span><span id="cntFmt" class="chart-badge">0건</span></div>
+        <div id="chFmt"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">저장 · 공유 방식</span><span id="cntAct" class="chart-badge">0건</span></div>
+        <div id="chAct"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">화면 크기 분포</span><span id="cntScr" class="chart-badge">0건</span></div>
+        <div id="chScr"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">편집 · 꾸미기 도구 활용</span><span id="cntTool" class="chart-badge">0건</span></div>
+        <div id="chTool"></div>
+      </div>
+      <div class="det-card">
+        <div class="chart-hd" style="margin:0;"><span class="chart-title">상단 빠른 기능 클릭</span><span id="cntQuick" class="chart-badge">0건</span></div>
+        <div id="chQuick"></div>
+      </div>
+    </div>
+
+    <!-- Apps Script URL 연동 설정 -->
+    <div class="fld" style="margin-bottom:6px;">
+      <label for="inStatsUrl">구글 Apps Script 통계 웹앱 URL</label>
+      <div class="row">
+        <input type="url" id="inStatsUrl" class="in" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;" />
+        <button type="button" id="btnTestStats" class="btn sm">연동 테스트</button>
+        <button type="button" id="btnSaveStatsUrl" class="btn sm pri">URL 저장</button>
+      </div>
+    </div>
     <div id="stStatus" class="sub" style="margin:0;">연동 URL을 저장하면 전체 사용자 통계가 실시간 표시됩니다.</div>
   </section>
+
+  <!-- ===== 2. 말씀 디스플레이 설정 ===== -->
   <section class="card">
-    <h2><span>말씀 디스플레이 설정</span><div class="row"><a href="./index.html" class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center;">메인 보기</a><button type="button" id="btnLogout" class="btn sm del">나가기</button></div></h2>
+    <h2>
+      <span>말씀 디스플레이 설정</span>
+      <div class="row">
+        <a href="./index.html" class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center;">메인 보기</a>
+        <button type="button" id="btnLogout" class="btn sm del">나가기</button>
+      </div>
+    </h2>
     <div class="row" style="margin-bottom:8px;">
       <label for="inMin" style="font-weight:800;font-size:12.5px;">전환 시간(분)</label>
       <input type="number" id="inMin" class="in" min="0.1" max="1440" step="0.1" value="5" style="width:86px;height:32px;text-align:center;" />
@@ -91,69 +269,462 @@
     </div>
     <div class="pv-box"><p id="pvMist" class="pv-txt">미리보기 대기 중</p></div>
   </section>
+
+  <!-- ===== 3. 말씀 등록 / 수정 ===== -->
   <section class="card">
     <h2 id="formTitle">말씀 등록 / 수정</h2>
     <div class="fld"><label for="inText">말씀 내용</label><textarea id="inText" placeholder="표시할 말씀 본문을 입력하세요"></textarea></div>
     <div class="fld"><label for="inRef">장절 (예: 요한복음 3:16)</label><input type="text" id="inRef" class="in" placeholder="요한복음 3:16" /></div>
     <div class="row"><button type="button" id="btnSaveItem" class="btn pri">+ 말씀 추가</button><button type="button" id="btnCancelEdit" class="btn hidden">수정 취소</button></div>
   </section>
-  <section class="card"><h2><span>등록된 말씀 목록</span><span id="cntLbl" style="font-size:12px;color:var(--sub);">0개</span></h2><div id="verseList"></div></section>
+
+  <section class="card">
+    <h2><span>등록된 말씀 목록</span><span id="cntLbl" style="font-size:12px;color:var(--sub);">0개</span></h2>
+    <div id="verseList"></div>
+  </section>
+
   <section class="card">
     <h2>저장 및 전 사용자 반영</h2>
-    <div class="row" style="margin-bottom:10px;"><button type="button" id="btnSaveLocal" class="btn pri">1. 이 기기 즉시반영</button><button type="button" id="btnSaveJson" class="btn">2. logos_data.json 저장</button></div>
+    <div class="row" style="margin-bottom:10px;">
+      <button type="button" id="btnSaveLocal" class="btn pri">1. 이 기기 즉시반영</button>
+      <button type="button" id="btnSaveJson" class="btn">2. logos_data.json 저장</button>
+    </div>
     <details>
       <summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:var(--acc);">3. GitHub API 원클릭 웹 전체반영 (전 사용자 동기화)</summary>
       <div style="margin-top:10px;">
-        <div class="row" style="margin-bottom:8px;"><input type="text" id="ghRepo" class="in" value="chochomz/picedit" placeholder="owner/repo" style="flex:1;" /><input type="text" id="ghBranch" class="in" value="main" placeholder="branch" style="width:96px;" /></div>
+        <div class="row" style="margin-bottom:8px;">
+          <input type="text" id="ghRepo" class="in" value="chochomz/picedit" placeholder="owner/repo" style="flex:1;" />
+          <input type="text" id="ghBranch" class="in" value="main" placeholder="branch" style="width:96px;" />
+        </div>
         <div class="fld"><label for="ghPat">GitHub Fine-grained PAT (data/logos_data.json 쓰기 권한)</label><input type="password" id="ghPat" class="in" placeholder="github_pat_..." /></div>
-        <div class="row"><label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="ghEncSave" checked />이 기기에 AES-256 암호화 보관</label><button type="button" id="btnDelGhPat" class="btn sm del">저장 토큰 삭제</button><button type="button" id="btnGhPush" class="btn pri" style="margin-left:auto;">GitHub 웹 즉시반영</button></div>
+        <div class="row">
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="ghEncSave" checked />이 기기에 AES-256 암호화 보관</label>
+          <button type="button" id="btnDelGhPat" class="btn sm del">저장 토큰 삭제</button>
+          <button type="button" id="btnGhPush" class="btn pri" style="margin-left:auto;">GitHub 웹 즉시반영</button>
+        </div>
       </div>
     </details>
   </section>
+
   <section class="card">
     <details>
       <summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:var(--sub);">보안 이메일/암호키 변경용 해시 생성기</summary>
-      <div style="margin-top:10px;"><div class="fld"><label>새 이메일 ID</label><input type="email" id="newEmail" class="in" /></div><div class="fld"><label>새 보안 암호키</label><input type="password" id="newPass" class="in" /></div><button type="button" id="btnGenHash" class="btn sm pri">새 PBKDF2 해시 생성</button><div id="newHashOut" class="code-out hidden" style="margin-top:8px;"></div></div>
+      <div style="margin-top:10px;">
+        <div class="fld"><label>새 이메일 ID</label><input type="email" id="newEmail" class="in" /></div>
+        <div class="fld"><label>새 보안 암호키</label><input type="password" id="newPass" class="in" /></div>
+        <button type="button" id="btnGenHash" class="btn sm pri">새 PBKDF2 해시 생성</button>
+        <div id="newHashOut" class="code-out hidden" style="margin-top:8px;"></div>
+      </div>
     </details>
   </section>
 </main>
+
 <script>
 (function () {
   if (window.top !== window.self) { document.body.textContent = '프레임 내부 실행이 제한됩니다.'; return; }
-  const ADMIN_SALT_HEX = '36d56c16478e2e626567d8cf76296da2', ADMIN_HASH_HEX = '74750f7d7291944b5561a8b1d3d502df3dda40f6440e0de1d4d78175375ff2c2';
-  const LOCK_KEY = 'picbox_logos_lock', CACHE_KEY = 'picbox_logos_cache', ENC_PAT_KEY = 'picbox_gh_pat_enc', IDLE_MS = 1800000, LOCK_MS = 300000;
+  const ADMIN_SALT_HEX = '36d56c16478e2e626567d8cf76296da2';
+  const ADMIN_HASH_HEX = '74750f7d7291944b5561a8b1d3d502df3dda40f6440e0de1d4d78175375ff2c2';
+  const LOCK_KEY = 'picbox_logos_lock', CACHE_KEY = 'picbox_logos_cache', ENC_PAT_KEY = 'picbox_gh_pat_enc', STATS_URL_KEY = 'picbox_stats_url';
+  const IDLE_MS = 1800000, LOCK_MS = 300000;
   const $ = (id) => document.getElementById(id);
   const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
   const cleanRef = (r) => String(r || '').trim().replace(/^\(+|\)+$/g, '');
+
+  /* === PBKDF2-SHA256 보안 모듈 (기존 동일) === */
   const PRIMES64 = (function () { const a = []; for (let n = 2; a.length < 64; n++) { let ok = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { ok = false; break; } if (ok) a.push(n); } return a; })();
-  const H_INIT = PRIMES64.slice(0, 8).map((p) => Math.floor((Math.sqrt(p) % 1) * 4294967296) >>> 0), K_ROUND = PRIMES64.map((p) => Math.floor((Math.cbrt(p) % 1) * 4294967296) >>> 0);
+  const H_INIT = PRIMES64.slice(0, 8).map((p) => Math.floor((Math.sqrt(p) % 1) * 4294967296) >>> 0);
+  const K_ROUND = PRIMES64.map((p) => Math.floor((Math.cbrt(p) % 1) * 4294967296) >>> 0);
   const rotr = (x, n) => (x >>> n) | (x << (32 - n));
   function sha256Bytes(msg) { const len = msg.length, bitLen = len * 8, padLen = ((len + 9 + 63) & ~63), buf = new Uint8Array(padLen); buf.set(msg, 0); buf[len] = 0x80; const dv = new DataView(buf.buffer); dv.setUint32(padLen - 8, Math.floor(bitLen / 4294967296), false); dv.setUint32(padLen - 4, bitLen >>> 0, false); const h = H_INIT.slice(), w = new Uint32Array(64); for (let off = 0; off < padLen; off += 64) { for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false); for (let i = 16; i < 64; i++) { const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0; } let [a, b, c, d, e, f, g, hh] = h; for (let i = 0; i < 64; i++) { const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K_ROUND[i] + w[i]) >>> 0, S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + maj) >>> 0; hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0; } h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0; h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0; } const out = new Uint8Array(32), odv = new DataView(out.buffer); for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i], false); return out; }
   function hmacSha256(key, data) { const k = key.length > 64 ? sha256Bytes(key) : key, ipad = new Uint8Array(64 + data.length), opad = new Uint8Array(96); for (let i = 0; i < 64; i++) { const b = i < k.length ? k[i] : 0; ipad[i] = b ^ 0x36; opad[i] = b ^ 0x5c; } ipad.set(data, 64); opad.set(sha256Bytes(ipad), 64); return sha256Bytes(opad); }
-  const hexToBytes = (h) => new Uint8Array((h.match(/.{2}/g) || []).map((x) => parseInt(x, 16))), bytesToHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  const hexToBytes = (h) => new Uint8Array((h.match(/.{2}/g) || []).map((x) => parseInt(x, 16)));
+  const bytesToHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
   function constTimeEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
   async function pbkdf2Hex(secret, saltHex, iter) { const salt = hexToBytes(saltHex), enc = new TextEncoder().encode(secret); if (window.crypto && window.crypto.subtle) { try { const km = await crypto.subtle.importKey('raw', enc, 'PBKDF2', false, ['deriveBits']); return bytesToHex(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, km, 256))); } catch (_) {} } const sb = new Uint8Array(salt.length + 4); sb.set(salt, 0); sb[salt.length + 3] = 1; let u = hmacSha256(enc, sb); const t = u.slice(); for (let i = 1; i < iter; i++) { u = hmacSha256(enc, u); for (let j = 0; j < 32; j++) t[j] ^= u[j]; } return bytesToHex(t); }
   async function deriveAesKey(secret) { const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']); return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: hexToBytes(ADMIN_SALT_HEX), iterations: 60000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 
   let failCnt = 0, sessionSecret = '', idleTimer = null, editId = null, pvIdx = 0;
-  let data = { version: '2.8.0', intervalMin: 5, updatedAt: '', items: [] };
-  const STATS_URL_KEY = 'picbox_stats_url';
+  let data = { version: '2.9.0', intervalMin: 5, updatedAt: '', items: [] };
+  let lastStats = null, trendDays = 7, detRange = 'week';
+
   function readLock() { let v = 0; try { v = Math.max(v, Number(localStorage.getItem(LOCK_KEY)) || 0, Number(sessionStorage.getItem(LOCK_KEY)) || 0); } catch (_) {} return v; }
   function writeLock(ts) { try { if (ts) { localStorage.setItem(LOCK_KEY, String(ts)); sessionStorage.setItem(LOCK_KEY, String(ts)); } else { localStorage.removeItem(LOCK_KEY); sessionStorage.removeItem(LOCK_KEY); } } catch (_) {} }
   function touchIdle() { clearTimeout(idleTimer); if (!sessionSecret) return; idleTimer = setTimeout(() => { doLogout('30분 무활동으로 자동 로그아웃 되었습니다'); }, IDLE_MS); }
   function doLogout(msg) { sessionSecret = ''; clearTimeout(idleTimer); $('adminSec').classList.add('hidden'); $('loginSec').classList.remove('hidden'); $('inPass').value = ''; $('ghPat').value = ''; if (msg) toast(msg); }
   ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, touchIdle, { passive: true }));
 
+  /* === 차트 라벨 & 색상 팔레트 === */
+  const PALETTE = ['#3b7a45', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444', '#64748b'];
+  const LABELS = {
+    dev: { ios: '아이폰 (iOS)', android: '안드로이드', pc: 'PC / 맥', other: '기타 기기' },
+    ret: { new: '신규 방문', return: '재방문' },
+    env: { pwa: '홈화면 앱(PWA)', kakao: '카카오톡 인앱', safari: '사파리', chrome: '크롬', samsung: '삼성인터넷', naver: '네이버앱', other: '기타 브라우저' },
+    ref: { direct: '직접 접속', pwa: '홈 아이콘', kakao: '카톡 링크공유', search: '검색 유입', external: '외부 링크', internal: '내부 이동' },
+    mode: { id: '증명사진', portrait: '인물', object: '사물·기계', landscape: '풍경' },
+    fmt: { jpg: 'JPG', png: 'PNG', gif: 'GIF', pdf: 'PDF', zip: 'ZIP 묶음' },
+    act: { save: '바로 저장하기', kakao: '카톡 · 공유', pdf: 'PDF 파일저장', zip: 'ZIP 파일저장' },
+    scr: { sm: '소형 모바일 (~390px)', md: '일반 모바일 (391~767)', tb: '태블릿 (768~1023)', pc: '데스크톱 (1024+)' },
+    tool: { upload: '사진 불러오기', crop: '03 사진 맞추기', shape: '도형 넣기', text: '문자 넣기', mask: '모자이크·흐림', studio: '필터·테두리' },
+    quick: { install: '홈추가', share: '링크공유', skin: '색상테마', help: '도움말' }
+  };
+  const DOW_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach((k) => el.setAttribute(k, String(attrs[k])));
+    return el;
+  }
+
+  function calcRate(v, s) {
+    const vn = Number(v) || 0, sn = Number(s) || 0;
+    return vn > 0 ? Math.round((sn / vn) * 100) + '%' : '0%';
+  }
+
+  function setKpi(prefix, obj) {
+    const v = (obj && obj.v) || 0, u = (obj && obj.u) || 0, s = (obj && obj.s) || 0;
+    $(prefix + 'V').textContent = v.toLocaleString();
+    $(prefix + 'Sub').textContent = '고유 ' + u.toLocaleString() + ' · 저장 ' + s.toLocaleString();
+    $(prefix + 'Rate').textContent = '저장률 ' + calcRate(v, s);
+  }
+
+  /* 1) 일별 복합 추이 SVG 그래프 (막대=방문, 선=고유·저장) */
+  function renderTrendSvg() {
+    const wrap = $('stTrendSvg');
+    wrap.textContent = '';
+    const src = lastStats ? (trendDays === 30 ? (lastStats.daily30 || lastStats.daily || []) : (lastStats.daily || [])) : [];
+    if (!src.length) {
+      const p = document.createElement('div'); p.className = 'det-empty'; p.textContent = '표시할 일별 데이터가 없습니다.';
+      wrap.appendChild(p); return;
+    }
+    const W = 680, H = 185, padL = 32, padR = 14, padT = 22, padB = 26;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const maxV = Math.max(1, ...src.map((d) => Math.max(Number(d.v) || 0, Number(d.u) || 0, Number(d.s) || 0)));
+    const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H });
+
+    /* 가로 가이드선 */
+    for (let g = 0; g <= 4; g++) {
+      const y = padT + (plotH * g) / 4;
+      const val = Math.round(maxV * (1 - g / 4));
+      svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#dce8de', 'stroke-width': 1 }));
+      const t = svgEl('text', { x: padL - 5, y: y + 3, 'text-anchor': 'end', 'font-size': 9.5, fill: '#6b7f70' });
+      t.textContent = String(val);
+      svg.appendChild(t);
+    }
+
+    const n = src.length;
+    const step = plotW / n;
+    const barW = Math.max(6, Math.min(34, step * 0.56));
+    const ptsU = [], ptsS = [];
+
+    src.forEach((d, i) => {
+      const cx = padL + step * i + step / 2;
+      const v = Number(d.v) || 0, u = Number(d.u) || 0, s = Number(d.s) || 0;
+      const bh = (v / maxV) * plotH;
+      const by = padT + plotH - bh;
+      svg.appendChild(svgEl('rect', { x: (cx - barW / 2).toFixed(1), y: by.toFixed(1), width: barW.toFixed(1), height: Math.max(1.5, bh).toFixed(1), rx: 3, fill: '#3b7a45', opacity: '0.82' }));
+
+      if (n <= 10 || v === maxV) {
+        const tv = svgEl('text', { x: cx.toFixed(1), y: Math.max(11, by - 4).toFixed(1), 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 'bold', fill: '#2c5e34' });
+        tv.textContent = String(v);
+        svg.appendChild(tv);
+      }
+
+      const showLbl = (n <= 10) || (i === 0) || (i === n - 1) || (i % 5 === 0);
+      if (showLbl) {
+        const td = svgEl('text', { x: cx.toFixed(1), y: H - 8, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#5c7062' });
+        td.textContent = String(d.d || '').slice(5);
+        svg.appendChild(td);
+      }
+
+      ptsU.push([cx, padT + plotH - (u / maxV) * plotH, u]);
+      ptsS.push([cx, padT + plotH - (s / maxV) * plotH, s]);
+    });
+
+    function drawLine(pts, color) {
+      if (pts.length < 2) return;
+      const dStr = pts.map((p, idx) => (idx === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      svg.appendChild(svgEl('path', { d: dStr, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      if (pts.length <= 15) {
+        pts.forEach((p) => svg.appendChild(svgEl('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 3.2, fill: '#fff', stroke: color, 'stroke-width': 2 })));
+      }
+    }
+    drawLine(ptsU, '#0ea5e9');
+    drawLine(ptsS, '#f59e0b');
+    wrap.appendChild(svg);
+  }
+
+  /* 2) 24시간 시간대별 그래프 */
+  function renderHourBars(map) {
+    const box = $('stHourBars');
+    box.textContent = '';
+    const arr = [];
+    let maxV = 0, peakH = -1, tot = 0;
+    for (let h = 0; h < 24; h++) {
+      const k = String(h).padStart(2, '0');
+      const v = Number((map && map[k]) || 0);
+      arr.push({ h, v });
+      tot += v;
+      if (v > maxV) { maxV = v; peakH = h; }
+    }
+    $('stHourPeak').textContent = tot > 0 ? ('최다 ' + peakH + '시 (' + maxV + '건)') : '데이터 대기 중';
+    const scale = Math.max(1, maxV);
+    arr.forEach((it) => {
+      const col = document.createElement('div'); col.className = 'h-col'; col.title = it.h + '시: ' + it.v + '건';
+      const num = document.createElement('span'); num.className = 'h-num'; num.textContent = it.v > 0 && (it.v === maxV || it.h % 3 === 0) ? String(it.v) : '';
+      const bar = document.createElement('div'); bar.className = 'h-bar' + (it.v > 0 && it.v === maxV ? ' peak' : '');
+      bar.style.height = Math.max(2, Math.round((it.v / scale) * 56)) + 'px';
+      const lbl = document.createElement('span'); lbl.className = 'h-lbl'; lbl.textContent = (it.h % 3 === 0) ? String(it.h) : '';
+      col.append(num, bar, lbl);
+      box.appendChild(col);
+    });
+  }
+
+  /* 3) 요일별 그래프 */
+  function renderDowBars(map) {
+    const box = $('stDowBars');
+    box.textContent = '';
+    const arr = [];
+    let maxV = 0, peakD = -1, tot = 0;
+    for (let d = 0; d < 7; d++) {
+      const v = Number((map && map[String(d)]) || 0);
+      arr.push({ d, v });
+      tot += v;
+      if (v > maxV) { maxV = v; peakD = d; }
+    }
+    $('stDowPeak').textContent = tot > 0 ? ('최다 ' + DOW_NAMES[peakD] + '요일 (' + maxV + '건)') : '데이터 대기 중';
+    const scale = Math.max(1, maxV);
+    arr.forEach((it) => {
+      const col = document.createElement('div'); col.className = 'd-col';
+      const num = document.createElement('span'); num.className = 'd-num'; num.textContent = String(it.v);
+      const bar = document.createElement('div'); bar.className = 'd-bar' + (it.d === 0 || it.d === 6 ? ' wknd' : '');
+      bar.style.height = Math.max(4, Math.round((it.v / scale) * 56)) + 'px';
+      const lbl = document.createElement('span'); lbl.className = 'd-lbl'; lbl.textContent = DOW_NAMES[it.d];
+      col.append(num, bar, lbl);
+      box.appendChild(col);
+    });
+  }
+
+  /* 4) SVG 도넛 차트 */
+  function renderDonut(boxId, cntId, map, labelMap) {
+    const box = $(boxId); box.textContent = '';
+    const entries = Object.keys(map || {})
+      .map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 }))
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v);
+    const total = entries.reduce((s, x) => s + x.v, 0);
+    $(cntId).textContent = total.toLocaleString() + '건';
+    if (!total) {
+      const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음';
+      box.appendChild(e); return;
+    }
+
+    const wrap = document.createElement('div'); wrap.className = 'donut-wrap';
+    const svg = svgEl('svg', { viewBox: '0 0 100 100', class: 'donut-svg' });
+    const r = 36, cx = 50, cy = 50, circ = 2 * Math.PI * r;
+    svg.appendChild(svgEl('circle', { cx, cy, r, fill: 'none', stroke: '#e5efe7', 'stroke-width': 15 }));
+
+    let acc = 0;
+    entries.forEach((it, idx) => {
+      const frac = it.v / total;
+      const dash = frac * circ;
+      const seg = svgEl('circle', {
+        cx, cy, r, fill: 'none',
+        stroke: PALETTE[idx % PALETTE.length],
+        'stroke-width': 15,
+        'stroke-dasharray': dash.toFixed(2) + ' ' + circ.toFixed(2),
+        'stroke-dashoffset': (-acc * circ).toFixed(2),
+        transform: 'rotate(-90 50 50)'
+      });
+      svg.appendChild(seg);
+      acc += frac;
+    });
+
+    const t1 = svgEl('text', { x: 50, y: 48, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold', fill: '#1c2b21' });
+    t1.textContent = String(total);
+    const t2 = svgEl('text', { x: 50, y: 61, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#5c7062' });
+    t2.textContent = '합계';
+    svg.append(t1, t2);
+
+    const leg = document.createElement('div'); leg.className = 'donut-leg';
+    entries.forEach((it, idx) => {
+      const row = document.createElement('div'); row.className = 'dl-row';
+      const nm = document.createElement('span'); nm.className = 'dl-name';
+      const dot = document.createElement('i'); dot.className = 'lg-dot'; dot.style.background = PALETTE[idx % PALETTE.length];
+      nm.append(dot, document.createTextNode(it.label));
+      const vl = document.createElement('span'); vl.className = 'dl-val';
+      const pct = Math.round((it.v / total) * 100);
+      vl.textContent = it.v.toLocaleString();
+      const ps = document.createElement('span'); ps.className = 'dl-pct'; ps.textContent = '(' + pct + '%)';
+      vl.appendChild(ps);
+      row.append(nm, vl);
+      leg.appendChild(row);
+    });
+
+    wrap.append(svg, leg);
+    box.appendChild(wrap);
+  }
+
+  /* 5) 가로 비율 막대 그래프 */
+  function renderHBars(boxId, cntId, map, labelMap, colorIdx) {
+    const box = $(boxId); box.textContent = '';
+    const entries = Object.keys(map || {})
+      .map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 }))
+      .filter((x) => x.v > 0)
+      .sort((a, b) => b.v - a.v);
+    const total = entries.reduce((s, x) => s + x.v, 0);
+    $(cntId).textContent = total.toLocaleString() + '건';
+    if (!total) {
+      const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음';
+      box.appendChild(e); return;
+    }
+
+    const list = document.createElement('div'); list.className = 'hbar-list';
+    entries.forEach((it, idx) => {
+      const pct = Math.round((it.v / total) * 100);
+      const item = document.createElement('div'); item.className = 'hb-item';
+      const top = document.createElement('div'); top.className = 'hb-top';
+      const kEl = document.createElement('span'); kEl.className = 'hb-k'; kEl.textContent = it.label;
+      const vEl = document.createElement('span'); vEl.className = 'hb-v'; vEl.textContent = it.v.toLocaleString() + ' (' + pct + '%)';
+      top.append(kEl, vEl);
+      const trk = document.createElement('div'); trk.className = 'hb-track';
+      const fill = document.createElement('div'); fill.className = 'hb-fill';
+      fill.style.width = Math.max(4, pct) + '%';
+      fill.style.background = PALETTE[(colorIdx + idx) % PALETTE.length];
+      trk.appendChild(fill);
+      item.append(top, trk);
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+  }
+
+  function renderAllDetails() {
+    const det = (lastStats && lastStats.details && lastStats.details[detRange]) || {};
+    renderHourBars(det.hour || {});
+    renderDowBars(det.dow || {});
+    renderDonut('chDev', 'cntDev', det.dev, LABELS.dev);
+    renderDonut('chRet', 'cntRet', det.ret, LABELS.ret);
+    renderHBars('chEnv', 'cntEnv', det.env, LABELS.env, 0);
+    renderHBars('chRef', 'cntRef', det.ref, LABELS.ref, 1);
+    renderHBars('chMode', 'cntMode', det.mode, LABELS.mode, 2);
+    renderHBars('chFmt', 'cntFmt', det.fmt, LABELS.fmt, 3);
+    renderHBars('chAct', 'cntAct', det.act, LABELS.act, 4);
+    renderHBars('chScr', 'cntScr', det.scr, LABELS.scr, 5);
+    renderHBars('chTool', 'cntTool', det.tool, LABELS.tool, 0);
+    renderHBars('chQuick', 'cntQuick', det.quick, LABELS.quick, 1);
+  }
+
+  /* === 데이터 로드 & 통계 조회 === */
+  const STATS_URL_RE = /^https:\/\/script\.google\.com\/(?:macros\/s\/|a\/(?:macros\/)?[A-Za-z0-9.-]+\/(?:macros\/)?s\/)[A-Za-z0-9_-]+\/exec(?:[?#][^\s]*)?$/;
+  const cleanStatsUrl = (raw) => { const s = String(raw || '').trim(); return STATS_URL_RE.test(s) ? s.split(/[?#]/)[0] : ''; };
+
+  function renderLocalStatsFallback() {
+    try {
+      const ls = JSON.parse(localStorage.getItem('picbox_local_stats') || 'null'); if (!ls) return false;
+      const nowK = Date.now() + 9 * 3600000, td = new Date(nowK).toISOString().slice(0, 10);
+      const days = ls.days || {}, dRec = days[td] || { v: 0, s: 0 };
+      let wV = 0, wS = 0, mV = 0, mS = 0; const daily = [], daily30 = [];
+      for (let i = 29; i >= 0; i--) {
+        const dk = new Date(nowK - i * 86400000).toISOString().slice(0, 10), r = days[dk] || { v: 0, s: 0 };
+        const ent = { d: dk, v: Number(r.v) || 0, u: 0, s: Number(r.s) || 0 };
+        daily30.push(ent); mV += ent.v; mS += ent.s;
+        if (i <= 6) { daily.push(ent); wV += ent.v; wS += ent.s; }
+      }
+      lastStats = {
+        today: { v: dRec.v || 0, u: 0, s: dRec.s || 0 },
+        week: { v: wV, u: 0, s: wS },
+        month: { v: mV, u: 0, s: mS },
+        total: { v: ls.totalV || 0, u: 0, s: ls.totalS || 0 },
+        daily, daily30, details: {}
+      };
+      setKpi('stDay', lastStats.today); setKpi('stWeek', lastStats.week); setKpi('stMon', lastStats.month); setKpi('stTot', lastStats.total);
+      renderTrendSvg(); renderAllDetails();
+      return true;
+    } catch (_) { return false; }
+  }
+
+  async function loadStatsDashboard() {
+    const rawU = (($('inStatsUrl') && $('inStatsUrl').value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || '').trim();
+    const url = cleanStatsUrl(rawU);
+    if ($('inStatsUrl') && !$('inStatsUrl').value && url) $('inStatsUrl').value = url;
+    if (!url) {
+      renderLocalStatsFallback();
+      $('stStatus').textContent = rawU ? 'URL 형식 오류 — /exec로 끝나는 구글 Apps Script 웹앱 주소를 확인하세요' : '구글 Apps Script URL 미설정 — 로컬 기록 표시 중';
+      return;
+    }
+    $('stStatus').textContent = '통계 불러오는 중…';
+    try {
+      const res = await fetch(url + '?action=summary&t=' + Date.now(), { redirect: 'follow', cache: 'no-store', credentials: 'omit' });
+      if (!res.ok) throw new Error(res.status === 403 ? 'HTTP 403 (배포 권한을 [모든 사용자]로 변경하세요)' : ('HTTP ' + res.status));
+      const rawTxt = await res.text(); let j = null;
+      try { j = JSON.parse(rawTxt); } catch (_) { throw new Error('JSON이 아닌 HTML 응답 — 배포 권한을 [모든 사용자]로 재배포하세요'); }
+      if (!j || !j.ok) throw new Error('응답 형식 오류 (ok:true 누락)');
+      lastStats = j;
+      setKpi('stDay', j.today);
+      setKpi('stWeek', j.week);
+      setKpi('stMon', j.month || j.week);
+      setKpi('stTot', j.total);
+      renderTrendSvg();
+      renderAllDetails();
+      const verHint = !j.details ? ' · ⚠ 상세 통계를 보려면 새 Code.gs를 [새 버전]으로 배포하세요' : '';
+      const warnSrv = !data.statsUrl ? ' · ⚠ [GitHub 웹 즉시반영]을 눌러야 다른 사용자도 집계됩니다' : '';
+      $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')' + verHint + warnSrv;
+    } catch (err) {
+      renderLocalStatsFallback();
+      $('stStatus').textContent = '구글 조회 실패(로컬 표시): ' + err.message;
+    }
+  }
+
+  /* CSV(엑셀) 다운로드 */
+  function exportStatsCsv() {
+    if (!lastStats) { toast('먼저 통계를 불러와 주세요'); return; }
+    const lines = ['\uFEFF구분,항목,방문/건수,고유,저장'];
+    lines.push(['요약', '오늘(1일)', lastStats.today.v || 0, lastStats.today.u || 0, lastStats.today.s || 0].join(','));
+    lines.push(['요약', '주간(7일)', lastStats.week.v || 0, lastStats.week.u || 0, lastStats.week.s || 0].join(','));
+    if (lastStats.month) lines.push(['요약', '월간(30일)', lastStats.month.v || 0, lastStats.month.u || 0, lastStats.month.s || 0].join(','));
+    lines.push(['요약', '종합(누적)', lastStats.total.v || 0, lastStats.total.u || 0, lastStats.total.s || 0].join(','));
+    lines.push('');
+    lines.push('일자,방문,고유,저장');
+    (lastStats.daily30 || lastStats.daily || []).forEach((d) => lines.push([d.d, d.v || 0, d.u || 0, d.s || 0].join(',')));
+
+    const det = (lastStats.details && lastStats.details[detRange]) || {};
+    lines.push('');
+    lines.push('상세분류(' + detRange + '),항목,건수');
+    Object.keys(det).forEach((cat) => {
+      const m = det[cat] || {};
+      Object.keys(m).forEach((k) => {
+        const lbl = (LABELS[cat] && LABELS[cat][k]) || (cat === 'dow' ? DOW_NAMES[Number(k)] + '요일' : (cat === 'hour' ? k + '시' : k));
+        lines.push([cat, '"' + String(lbl).replace(/"/g, '""') + '"', m[k]].join(','));
+      });
+    });
+
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'picbox_stats_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    toast('엑셀(CSV) 통계 파일 다운로드 완료');
+  }
+
+  /* === 말씀 관리 로직 (기존 동일) === */
   async function loadData() {
     let srv = null, loc = null;
     try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) srv = await r.json(); } catch (_) {}
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && Array.isArray(c.items) && c.items.length) loc = c; } catch (_) {}
     let loaded = srv; if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) loaded = loc;
-    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.5.7', intervalMin: 5, items: [] }, loaded);
-    else data = { version: '2.5.7', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
+    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.9.0', intervalMin: 5, items: [] }, loaded);
+    else data = { version: '2.9.0', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
     $('inMin').value = String(Math.max(0.1, Number(data.intervalMin) || 5)); syncMinChips(); renderList(); showMistPreview(false);
     const initSu = data.statsUrl || localStorage.getItem(STATS_URL_KEY) || ''; if ($('inStatsUrl')) $('inStatsUrl').value = initSu; loadStatsDashboard();
-    if (window.crypto && window.crypto.subtle && sessionSecret) { try { const raw = JSON.parse(localStorage.getItem(ENC_PAT_KEY) || 'null'); if (raw && raw.iv && raw.ct) { const key = await deriveAesKey(sessionSecret), pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: hexToBytes(raw.iv) }, key, hexToBytes(raw.ct)); $('ghPat').value = new TextDecoder().decode(pt); } } catch (_) {} }
+    if (window.crypto && window.crypto.subtle && sessionSecret) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ENC_PAT_KEY) || 'null');
+        if (raw && raw.iv && raw.ct) {
+          const key = await deriveAesKey(sessionSecret);
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: hexToBytes(raw.iv) }, key, hexToBytes(raw.ct));
+          $('ghPat').value = new TextDecoder().decode(pt);
+        }
+      } catch (_) {}
+    }
   }
   function syncMinChips() { const v = Number($('inMin').value) || 5; document.querySelectorAll('.chip[data-min]').forEach((b) => b.classList.toggle('active', Math.abs(Number(b.dataset.min) - v) < 0.01)); }
   function showMistPreview(animate) { const el = $('pvMist'); if (!el) return; if (!data.items.length) { el.textContent = '등록된 말씀이 없습니다'; return; } const pick = () => { if (data.items.length > 1) { let n = pvIdx; while (n === pvIdx) n = Math.floor(Math.random() * data.items.length); pvIdx = n; } else pvIdx = 0; const it = data.items[pvIdx], rc = cleanRef(it.ref); el.textContent = it.text + (rc ? ' (' + rc + ')' : ''); }; if (!animate) { pick(); return; } el.classList.add('mist-out'); setTimeout(() => { pick(); el.classList.remove('mist-out'); el.classList.add('mist-in'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('mist-in'))); }, 1350); }
@@ -175,62 +746,113 @@
   }
   function cancelEdit() { editId = null; $('inText').value = ''; $('inRef').value = ''; $('formTitle').textContent = '말씀 등록 / 수정'; $('btnSaveItem').textContent = '+ 말씀 추가'; $('btnCancelEdit').classList.add('hidden'); }
   function utf8ToBase64(str) { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
-  function renderStatsBars(daily) { const box = $('stBars'); if (!box) return; box.textContent = ''; const list = Array.isArray(daily) ? daily : [], maxV = Math.max(1, ...list.map((x) => Number(x.v) || 0)); list.forEach((d) => { const col = document.createElement('div'); col.className = 'st-col'; const bn = document.createElement('span'); bn.className = 'st-bn'; bn.textContent = String(d.v || 0); const bar = document.createElement('div'); bar.className = 'st-bar'; bar.style.height = Math.max(6, Math.round(((Number(d.v) || 0) / maxV) * 48)) + 'px'; const bd = document.createElement('span'); bd.className = 'st-bd'; bd.textContent = String(d.d || '').slice(5); col.append(bn, bar, bd); box.appendChild(col); }); }
-  const STATS_URL_RE = /^https:\/\/script\.google\.com\/(?:macros\/s\/|a\/(?:macros\/)?[A-Za-z0-9.-]+\/(?:macros\/)?s\/)[A-Za-z0-9_-]+\/exec(?:[?#][^\s]*)?$/;
-  const cleanStatsUrl = (raw) => { const s = String(raw || '').trim(); return STATS_URL_RE.test(s) ? s.split(/[?#]/)[0] : ''; };
-  function renderLocalStatsFallback() {
-    try {
-      const ls = JSON.parse(localStorage.getItem('picbox_local_stats') || 'null'); if (!ls) return false;
-      const nowK = Date.now() + 9 * 3600000, td = new Date(nowK).toISOString().slice(0, 10);
-      const days = ls.days || {}, dRec = days[td] || { v: 0, s: 0 };
-      let wV = 0, wS = 0; const daily = [];
-      for (let i = 6; i >= 0; i--) { const dk = new Date(nowK - i * 86400000).toISOString().slice(0, 10), r = days[dk] || { v: 0, s: 0 }; wV += (Number(r.v) || 0); wS += (Number(r.s) || 0); daily.push({ d: dk, v: Number(r.v) || 0 }); }
-      if ($('stDayV')) $('stDayV').textContent = String(dRec.v || 0); if ($('stDaySub')) $('stDaySub').textContent = '로컬저장 ' + (dRec.s || 0);
-      if ($('stWeekV')) $('stWeekV').textContent = String(wV); if ($('stWeekSub')) $('stWeekSub').textContent = '로컬저장 ' + wS;
-      if ($('stTotV')) $('stTotV').textContent = String(ls.totalV || 0); if ($('stTotSub')) $('stTotSub').textContent = '로컬저장 ' + (ls.totalS || 0);
-      renderStatsBars(daily); return true;
-    } catch (_) { return false; }
-  }
-  async function loadStatsDashboard() {
-    const rawU = (($('inStatsUrl') && $('inStatsUrl').value) || data.statsUrl || localStorage.getItem(STATS_URL_KEY) || '').trim();
-    const url = cleanStatsUrl(rawU);
-    if ($('inStatsUrl') && !$('inStatsUrl').value && url) $('inStatsUrl').value = url;
-    if (!url) { renderLocalStatsFallback(); if ($('stStatus')) $('stStatus').textContent = rawU ? 'URL 형식 오류 — /exec로 끝나는 구글 Apps Script 웹앱 주소를 확인하세요 (현재 이 기기 로컬 기록 표시)' : '구글 Apps Script URL 미설정 — 이 기기 로컬 기록만 표시 중'; return; }
-    if ($('stStatus')) $('stStatus').textContent = '통계 불러오는 중…';
-    try {
-      const res = await fetch(url + '?action=summary&t=' + Date.now(), { redirect: 'follow', cache: 'no-store', credentials: 'omit' });
-      if (!res.ok) throw new Error(res.status === 403 ? 'HTTP 403 (배포 권한을 [모든 사용자]로 변경하세요)' : ('HTTP ' + res.status));
-      const rawTxt = await res.text(); let j = null;
-      try { j = JSON.parse(rawTxt); } catch (_) { throw new Error('JSON이 아닌 HTML 응답 — Apps Script 배포 권한을 [모든 사용자(Anyone)]로 재배포하세요'); }
-      if (!j || !j.ok) throw new Error('응답 형식 오류 (ok:true 누락)');
-      $('stDayV').textContent = String((j.today && j.today.v) || 0); $('stDaySub').textContent = '고유 ' + ((j.today && j.today.u) || 0) + ' · 저장 ' + ((j.today && j.today.s) || 0);
-      $('stWeekV').textContent = String((j.week && j.week.v) || 0); $('stWeekSub').textContent = '고유 ' + ((j.week && j.week.u) || 0) + ' · 저장 ' + ((j.week && j.week.s) || 0);
-      $('stTotV').textContent = String((j.total && j.total.v) || 0); $('stTotSub').textContent = '고유 ' + ((j.total && j.total.u) || 0) + ' · 저장 ' + ((j.total && j.total.s) || 0);
-      renderStatsBars(j.daily || []);
-      const warnSrv = !data.statsUrl ? ' · ⚠ [GitHub 웹 즉시반영]을 눌러야 다른 사용자도 집계됩니다' : '';
-      $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')' + warnSrv;
-    } catch (err) {
-      renderLocalStatsFallback();
-      if ($('stStatus')) $('stStatus').textContent = '구글 조회 실패(이 기기 로컬 표시): ' + err.message;
-    }
-  }
-  function buildPayload() { data.version = '2.8.0'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = cleanStatsUrl(($('inStatsUrl') && $('inStatsUrl').value) || ''); if (su) data.statsUrl = su; else delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
+  function buildPayload() { data.version = '2.9.0'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = cleanStatsUrl(($('inStatsUrl') && $('inStatsUrl').value) || ''); if (su) data.statsUrl = su; else delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
 
-  $('loginForm').addEventListener('submit', async (e) => { e.preventDefault(); const now = Date.now(), until = readLock(); if (until > now) { toast('잠금 상태 · ' + Math.ceil((until - now) / 1000) + '초 후 재시도'); return; } const em = ($('inEmail').value || '').trim().toLowerCase(), pw = ($('inPass').value || '').trim(); $('btnLogin').disabled = true; $('btnLogin').textContent = '암호 검증 중…'; try { const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000); if (constTimeEq(h, ADMIN_HASH_HEX)) { failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw; $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden'); touchIdle(); await loadData(); toast('보안 인증 완료'); } else { failCnt++; if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); } else toast('이메일 또는 보안 암호키 불일치 (' + failCnt + '/5)'); } } finally { $('btnLogin').disabled = false; $('btnLogin').textContent = '보안 로그인'; } });
+  /* === 이벤트 바인딩 === */
+  document.querySelectorAll('.chip[data-trend]').forEach((b) => b.addEventListener('click', () => {
+    trendDays = Number(b.dataset.trend) === 30 ? 30 : 7;
+    document.querySelectorAll('.chip[data-trend]').forEach((x) => x.classList.toggle('active', x === b));
+    renderTrendSvg();
+  }));
+  document.querySelectorAll('#detRangeBtns .chip[data-dr]').forEach((b) => b.addEventListener('click', () => {
+    detRange = b.dataset.dr || 'week';
+    document.querySelectorAll('#detRangeBtns .chip[data-dr]').forEach((x) => x.classList.toggle('active', x === b));
+    renderAllDetails();
+  }));
+  $('btnExportCsv').addEventListener('click', exportStatsCsv);
+  $('btnStatsReload').addEventListener('click', loadStatsDashboard);
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const now = Date.now(), until = readLock();
+    if (until > now) { toast('잠금 상태 · ' + Math.ceil((until - now) / 1000) + '초 후 재시도'); return; }
+    const em = ($('inEmail').value || '').trim().toLowerCase(), pw = ($('inPass').value || '').trim();
+    $('btnLogin').disabled = true; $('btnLogin').textContent = '암호 검증 중…';
+    try {
+      const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000);
+      if (constTimeEq(h, ADMIN_HASH_HEX)) {
+        failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw;
+        $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden');
+        touchIdle(); await loadData(); toast('보안 인증 완료');
+      } else {
+        failCnt++;
+        if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); }
+        else toast('이메일 또는 보안 암호키 불일치 (' + failCnt + '/5)');
+      }
+    } finally { $('btnLogin').disabled = false; $('btnLogin').textContent = '보안 로그인'; }
+  });
   $('btnLogout').addEventListener('click', () => doLogout('안전하게 로그아웃 되었습니다'));
-  if ($('btnDelGhPat')) $('btnDelGhPat').addEventListener('click', () => { try { localStorage.removeItem(ENC_PAT_KEY); } catch (_) {} $('ghPat').value = ''; toast('저장된 GitHub 토큰을 완전 삭제했습니다'); });
-  if ($('btnStatsReload')) $('btnStatsReload').addEventListener('click', loadStatsDashboard);
-  if ($('btnSaveStatsUrl')) $('btnSaveStatsUrl').addEventListener('click', () => { const raw = ($('inStatsUrl').value || '').trim(), u = cleanStatsUrl(raw); if (raw && !u) { toast('https://script.google.com/macros/s/.../exec 형식의 URL을 입력하세요'); return; } $('inStatsUrl').value = u; try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {} toast(u ? '저장 완료! 전 사용자 집계 시 아래 [GitHub 웹 즉시반영]을 꼭 눌러주세요' : '통계 URL 제거됨'); loadStatsDashboard(); });
-  if ($('btnTestStats')) $('btnTestStats').addEventListener('click', async () => { const u = cleanStatsUrl($('inStatsUrl').value); if (!u) { toast('먼저 올바른 Apps Script 웹앱 URL을 입력하세요'); return; } $('stStatus').textContent = '연동 테스트 중 (hit 1건 전송 → summary 조회)…'; try { await fetch(u + '?action=hit&ev=visit&u=0&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' }); await new Promise((r) => setTimeout(r, 700)); await loadStatsDashboard(); toast('연동 테스트 완료 — 상태 메시지를 확인하세요'); } catch (e) { $('stStatus').textContent = '연동 테스트 실패: ' + e.message; } });
+  $('btnDelGhPat').addEventListener('click', () => { try { localStorage.removeItem(ENC_PAT_KEY); } catch (_) {} $('ghPat').value = ''; toast('저장된 GitHub 토큰을 완전 삭제했습니다'); });
+  $('btnSaveStatsUrl').addEventListener('click', () => {
+    const raw = ($('inStatsUrl').value || '').trim(), u = cleanStatsUrl(raw);
+    if (raw && !u) { toast('https://script.google.com/macros/s/.../exec 형식의 URL을 입력하세요'); return; }
+    $('inStatsUrl').value = u;
+    try { if (u) localStorage.setItem(STATS_URL_KEY, u); else localStorage.removeItem(STATS_URL_KEY); data.statsUrl = u; localStorage.setItem(CACHE_KEY, buildPayload()); } catch (_) {}
+    toast(u ? '저장 완료! 전 사용자 집계 시 아래 [GitHub 웹 즉시반영]을 꼭 눌러주세요' : '통계 URL 제거됨');
+    loadStatsDashboard();
+  });
+  $('btnTestStats').addEventListener('click', async () => {
+    const u = cleanStatsUrl($('inStatsUrl').value);
+    if (!u) { toast('먼저 올바른 Apps Script 웹앱 URL을 입력하세요'); return; }
+    $('stStatus').textContent = '연동 테스트 중 (hit + 상세 샘플 전송 → 조회)…';
+    try {
+      await fetch(u + '?action=hit&ev=visit&u=0&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+      await new Promise((r) => setTimeout(r, 800));
+      await loadStatsDashboard();
+      toast('연동 테스트 완료 — 상태 메시지를 확인하세요');
+    } catch (e) { $('stStatus').textContent = '연동 테스트 실패: ' + e.message; }
+  });
+
   $('inMin').addEventListener('input', syncMinChips);
   document.querySelectorAll('.chip[data-min]').forEach((b) => b.addEventListener('click', () => { $('inMin').value = b.dataset.min; syncMinChips(); }));
   $('btnTestMist').addEventListener('click', () => showMistPreview(true));
   $('btnCancelEdit').addEventListener('click', cancelEdit);
-  $('btnSaveItem').addEventListener('click', () => { const text = ($('inText').value || '').trim(), ref = cleanRef($('inRef').value); if (!text) { toast('말씀 내용을 입력해 주세요'); $('inText').focus(); return; } if (editId !== null) { const target = data.items.find((x) => x.id === editId); if (target) { target.text = text; target.ref = ref; } cancelEdit(); toast('수정 완료'); } else { data.items.push({ id: Date.now(), text, ref }); $('inText').value = ''; $('inRef').value = ''; toast('말씀 추가 완료'); } renderList(); showMistPreview(false); });
+  $('btnSaveItem').addEventListener('click', () => {
+    const text = ($('inText').value || '').trim(), ref = cleanRef($('inRef').value);
+    if (!text) { toast('말씀 내용을 입력해 주세요'); $('inText').focus(); return; }
+    if (editId !== null) { const target = data.items.find((x) => x.id === editId); if (target) { target.text = text; target.ref = ref; } cancelEdit(); toast('수정 완료'); }
+    else { data.items.push({ id: Date.now(), text, ref }); $('inText').value = ''; $('inRef').value = ''; toast('말씀 추가 완료'); }
+    renderList(); showMistPreview(false);
+  });
   $('btnSaveLocal').addEventListener('click', () => { try { localStorage.setItem(CACHE_KEY, buildPayload()); toast('이 기기 메인화면에 즉시 반영되었습니다'); } catch (_) { toast('로컬 저장 오류'); } });
-  $('btnSaveJson').addEventListener('click', async () => { const json = buildPayload(); try { localStorage.setItem(CACHE_KEY, json); } catch (_) {} if (window.showSaveFilePicker) { try { const fh = await window.showSaveFilePicker({ suggestedName: 'logos_data.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] }); const w = await fh.createWritable(); await w.write(json); await w.close(); toast('data/logos_data.json 저장 완료'); return; } catch (e) { if (e && e.name === 'AbortError') return; } } const url = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'logos_data.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2500); toast('logos_data.json 다운로드 완료'); });
-  $('btnGhPush').addEventListener('click', async () => { const repo = ($('ghRepo').value || '').trim(), branch = ($('ghBranch').value || 'main').trim(), pat = ($('ghPat').value || '').trim(); if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]+$/.test(branch) || !pat) { toast('저장소, 브랜치, PAT 형식을 확인해 주세요'); return; } const json = buildPayload(); try { localStorage.setItem(CACHE_KEY, json); } catch (_) {} if ($('ghEncSave').checked && window.crypto && window.crypto.subtle && sessionSecret) { try { const iv = crypto.getRandomValues(new Uint8Array(12)), key = await deriveAesKey(sessionSecret), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pat)); localStorage.setItem(ENC_PAT_KEY, JSON.stringify({ iv: bytesToHex(iv), ct: bytesToHex(new Uint8Array(ct)) })); } catch (_) {} } $('btnGhPush').disabled = true; $('btnGhPush').textContent = 'GitHub 반영 중…'; try { const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/data/logos_data.json', hdrs = { Authorization: 'Bearer ' + pat, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }; let sha = undefined; const g = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers: hdrs }); if (g.ok) { const gj = await g.json(); sha = gj.sha; } const p = await fetch(apiUrl, { method: 'PUT', headers: hdrs, body: JSON.stringify({ message: 'Update logos_data.json via PicBox Admin', content: utf8ToBase64(json), branch, sha }) }); if (!p.ok) throw new Error('HTTP ' + p.status); toast('GitHub 웹 반영 완료!'); } catch (err) { toast('GitHub 반영 실패: ' + err.message); } finally { $('btnGhPush').disabled = false; $('btnGhPush').textContent = 'GitHub 웹 즉시반영'; } });
-  $('btnGenHash').addEventListener('click', async () => { const em = ($('newEmail').value || '').trim().toLowerCase(), pw = ($('newPass').value || '').trim(); if (!em || pw.length < 4) { toast('새 이메일과 4자 이상 암호키를 입력하세요'); return; } const s = new Uint8Array(16); crypto.getRandomValues(s); const sHex = bytesToHex(s), hHex = await pbkdf2Hex(em + '::' + pw, sHex, 100000), box = $('newHashOut'); box.classList.remove('hidden'); box.textContent = "ADMIN_SALT_HEX = '" + sHex + "';\nADMIN_HASH_HEX = '" + hHex + "';"; toast('새 보안 해시 생성 완료'); });
+  $('btnSaveJson').addEventListener('click', async () => {
+    const json = buildPayload(); try { localStorage.setItem(CACHE_KEY, json); } catch (_) {}
+    if (window.showSaveFilePicker) { try { const fh = await window.showSaveFilePicker({ suggestedName: 'logos_data.json', types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] }); const w = await fh.createWritable(); await w.write(json); await w.close(); toast('data/logos_data.json 저장 완료'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a');
+    a.href = url; a.download = 'logos_data.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500); toast('logos_data.json 다운로드 완료');
+  });
+  $('btnGhPush').addEventListener('click', async () => {
+    const repo = ($('ghRepo').value || '').trim(), branch = ($('ghBranch').value || 'main').trim(), pat = ($('ghPat').value || '').trim();
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[A-Za-z0-9_.\/-]+$/.test(branch) || !pat) { toast('저장소, 브랜치, PAT 형식을 확인해 주세요'); return; }
+    const json = buildPayload(); try { localStorage.setItem(CACHE_KEY, json); } catch (_) {}
+    if ($('ghEncSave').checked && window.crypto && window.crypto.subtle && sessionSecret) {
+      try {
+        const iv = crypto.getRandomValues(new Uint8Array(12)), key = await deriveAesKey(sessionSecret);
+        const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pat));
+        localStorage.setItem(ENC_PAT_KEY, JSON.stringify({ iv: bytesToHex(iv), ct: bytesToHex(new Uint8Array(ct)) }));
+      } catch (_) {}
+    }
+    $('btnGhPush').disabled = true; $('btnGhPush').textContent = 'GitHub 반영 중…';
+    try {
+      const apiUrl = 'https://api.github.com/repos/' + repo + '/contents/data/logos_data.json';
+      const hdrs = { Authorization: 'Bearer ' + pat, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
+      let sha = undefined;
+      const g = await fetch(apiUrl + '?ref=' + encodeURIComponent(branch), { headers: hdrs });
+      if (g.ok) { const gj = await g.json(); sha = gj.sha; }
+      const p = await fetch(apiUrl, { method: 'PUT', headers: hdrs, body: JSON.stringify({ message: 'Update logos_data.json via PicBox Admin', content: utf8ToBase64(json), branch, sha }) });
+      if (!p.ok) throw new Error('HTTP ' + p.status);
+      toast('GitHub 웹 반영 완료!');
+    } catch (err) { toast('GitHub 반영 실패: ' + err.message); }
+    finally { $('btnGhPush').disabled = false; $('btnGhPush').textContent = 'GitHub 웹 즉시반영'; }
+  });
+  $('btnGenHash').addEventListener('click', async () => {
+    const em = ($('newEmail').value || '').trim().toLowerCase(), pw = ($('newPass').value || '').trim();
+    if (!em || pw.length < 4) { toast('새 이메일과 4자 이상 암호키를 입력하세요'); return; }
+    const s = new Uint8Array(16); crypto.getRandomValues(s);
+    const sHex = bytesToHex(s), hHex = await pbkdf2Hex(em + '::' + pw, sHex, 100000), box = $('newHashOut');
+    box.classList.remove('hidden'); box.textContent = "ADMIN_SALT_HEX = '" + sHex + "';\nADMIN_HASH_HEX = '" + hHex + "';";
+    toast('새 보안 해시 생성 완료');
+  });
 })();
 </script>
 </body>
