@@ -33,6 +33,18 @@
   .chip { height:28px; padding:0 10px; border:1px solid var(--bd); border-radius:99px; background:#fff; color:var(--sub); font-size:11.5px; font-weight:700; cursor:pointer; }
   .chip.active { background:var(--acc); border-color:var(--acc); color:#fff; }
 
+  /* 대상 전환 탭 (일반 / 내 기록 / 합산) */
+  .scope-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; padding:4px; border-radius:11px; background:#e7f0e9; border:1px solid var(--bd); }
+  .scope-tab { border:none; border-radius:8px; padding:8px 6px; background:transparent; color:var(--sub); font-size:12px; font-weight:800; cursor:pointer; transition:all .15s; display:flex; align-items:center; justify-content:center; gap:5px; }
+  .scope-tab.active { background:#fff; color:var(--acc); box-shadow:0 2px 6px rgba(15,23,42,.08); }
+  .scope-tab.owner-on.active { color:#7c3aed; }
+  .scope-cnt { font-size:10.5px; padding:1px 6px; border-radius:99px; background:rgba(59,122,69,.12); color:inherit; }
+
+  /* 내 기기 분리 설정 바 */
+  .owner-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:9px 11px; border-radius:10px; background:#f5f3ff; border:1px solid #ddd6fe; margin-bottom:10px; }
+  .owner-bar-lbl { font-size:11.5px; font-weight:800; color:#5b21b6; }
+  .owner-bar .chip.active { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+
   /* 말씀 목록 */
   .v-item { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px 11px; border:1px solid var(--bd); border-radius:9px; background:#f9fcf9; margin-bottom:7px; }
   .v-num { flex:0 0 26px; height:26px; border-radius:99px; background:var(--acc); color:#fff; font-size:12px; font-weight:900; display:inline-flex; align-items:center; justify-content:center; }
@@ -51,6 +63,8 @@
   /* ===== 종합 통계 대시보드 ===== */
   .kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
   .kpi-box { padding:11px 8px; border-radius:10px; background:linear-gradient(180deg,#f2f8f3 0%,#e7f3e9 100%); border:1px solid var(--bd); text-align:center; }
+  .owner-theme .kpi-box { background:linear-gradient(180deg,#f7f5ff 0%,#ede9fe 100%); border-color:#ddd6fe; }
+  .owner-theme .kpi-v, .owner-theme .kpi-rate { color:#6d28d9; }
   .kpi-k { font-size:11px; font-weight:800; color:var(--sub); margin-bottom:4px; }
   .kpi-v { font-size:22px; font-weight:900; color:var(--acc); line-height:1.1; }
   .kpi-sub { font-size:10.5px; color:var(--sub); margin-top:4px; }
@@ -68,7 +82,6 @@
   .range-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 10px; border-radius:10px; background:var(--acc-lt); border:1px solid var(--bd); margin:12px 0 10px; }
   .range-lbl { font-size:12px; font-weight:900; color:var(--acc); }
 
-  /* 24시간 & 요일 막대 그래프 */
   .hour-bars { display:grid; grid-template-columns:repeat(24,1fr); gap:2px; align-items:end; height:92px; padding-top:14px; }
   .h-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
   .h-bar { width:100%; min-height:2px; border-radius:3px 3px 0 0; background:#7cb685; transition:height .25s; }
@@ -83,12 +96,10 @@
   .d-num { font-size:10.5px; font-weight:800; color:var(--txt); }
   .d-lbl { font-size:10.5px; font-weight:700; color:var(--sub); }
 
-  /* 상세 2열 그리드 */
   .det-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:10px; }
   .det-card { border:1px solid var(--bd); border-radius:11px; background:#fafdfa; padding:12px; display:flex; flex-direction:column; gap:8px; }
   .det-empty { text-align:center; padding:18px 8px; font-size:11.5px; color:var(--sub); }
 
-  /* 도넛 차트 */
   .donut-wrap { display:flex; align-items:center; gap:14px; }
   .donut-svg { flex:0 0 104px; width:104px; height:104px; }
   .donut-leg { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
@@ -97,7 +108,6 @@
   .dl-val { font-weight:800; color:var(--txt); white-space:nowrap; }
   .dl-pct { font-size:10.5px; color:var(--sub); font-weight:600; margin-left:3px; }
 
-  /* 가로 비율 막대 그래프 */
   .hbar-list { display:flex; flex-direction:column; gap:7px; }
   .hb-item { display:flex; flex-direction:column; gap:3px; }
   .hb-top { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; }
@@ -109,6 +119,7 @@
   @media (max-width:620px) {
     .kpi-grid { grid-template-columns:repeat(2,1fr); }
     .det-grid { grid-template-columns:1fr; }
+    .scope-tab { font-size:11px; flex-direction:column; gap:2px; padding:6px 4px; }
     .donut-wrap { gap:10px; }
     .donut-svg { flex:0 0 92px; width:92px; height:92px; }
   }
@@ -140,6 +151,19 @@
         <button type="button" id="btnStatsReload" class="btn sm pri">새로고침</button>
       </div>
     </h2>
+
+    <!-- 일반 사용자 / 내 사용 기록 / 전체 합산 전환 탭 -->
+    <div class="scope-tabs" id="scopeTabs" role="tablist" aria-label="통계 대상 선택">
+      <button type="button" class="scope-tab active" data-scope="user" role="tab" aria-selected="true">
+        <span>👤 일반 사용자</span><span id="scUserCnt" class="scope-cnt">0</span>
+      </button>
+      <button type="button" class="scope-tab owner-on" data-scope="owner" role="tab" aria-selected="false">
+        <span>🛠 내 사용 기록</span><span id="scOwnerCnt" class="scope-cnt">0</span>
+      </button>
+      <button type="button" class="scope-tab" data-scope="all" role="tab" aria-selected="false">
+        <span>📊 전체 합산</span><span id="scAllCnt" class="scope-cnt">0</span>
+      </button>
+    </div>
 
     <!-- KPI 4카드 -->
     <div class="kpi-grid">
@@ -192,7 +216,7 @@
       <div id="stDowBars" class="dow-bars" aria-label="요일별 접속 그래프"></div>
     </div>
 
-    <!-- 2열 상세 그래프 그리드 (도넛 2종 + 가로막대 7종) -->
+    <!-- 2열 상세 그래프 그리드 (도넛 2종 + 가로막대 8종) -->
     <div class="det-grid">
       <div class="det-card">
         <div class="chart-hd" style="margin:0;"><span class="chart-title">기기 비율 (OS)</span><span id="cntDev" class="chart-badge">0건</span></div>
@@ -233,6 +257,16 @@
       <div class="det-card">
         <div class="chart-hd" style="margin:0;"><span class="chart-title">상단 빠른 기능 클릭</span><span id="cntQuick" class="chart-badge">0건</span></div>
         <div id="chQuick"></div>
+      </div>
+    </div>
+
+    <!-- 이 기기(관리자 본인) 통계 처리 모드 설정 -->
+    <div class="owner-bar">
+      <span class="owner-bar-lbl">🛠 이 기기(내 접속) 통계 처리</span>
+      <div class="row" id="ownerModeBtns">
+        <button type="button" class="chip active" data-om="separate">내 기록 따로관리</button>
+        <button type="button" class="chip" data-om="exclude">완전 제외</button>
+        <button type="button" class="chip" data-om="normal">일반 포함</button>
       </div>
     </div>
 
@@ -325,6 +359,7 @@
   const ADMIN_SALT_HEX = '36d56c16478e2e626567d8cf76296da2';
   const ADMIN_HASH_HEX = '74750f7d7291944b5561a8b1d3d502df3dda40f6440e0de1d4d78175375ff2c2';
   const LOCK_KEY = 'picbox_logos_lock', CACHE_KEY = 'picbox_logos_cache', ENC_PAT_KEY = 'picbox_gh_pat_enc', STATS_URL_KEY = 'picbox_stats_url';
+  const OWNER_MODE_KEY = 'picbox_owner_mode';
   const IDLE_MS = 1800000, LOCK_MS = 300000;
   const $ = (id) => document.getElementById(id);
   const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600); };
@@ -344,14 +379,76 @@
   async function deriveAesKey(secret) { const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']); return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: hexToBytes(ADMIN_SALT_HEX), iterations: 60000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 
   let failCnt = 0, sessionSecret = '', idleTimer = null, editId = null, pvIdx = 0;
-  let data = { version: '2.9.0', intervalMin: 5, updatedAt: '', items: [] };
-  let lastStats = null, trendDays = 7, detRange = 'week';
+  let data = { version: '2.9.1', intervalMin: 5, updatedAt: '', items: [] };
+  let rawResp = null, viewScope = 'user', trendDays = 7, detRange = 'week';
 
   function readLock() { let v = 0; try { v = Math.max(v, Number(localStorage.getItem(LOCK_KEY)) || 0, Number(sessionStorage.getItem(LOCK_KEY)) || 0); } catch (_) {} return v; }
   function writeLock(ts) { try { if (ts) { localStorage.setItem(LOCK_KEY, String(ts)); sessionStorage.setItem(LOCK_KEY, String(ts)); } else { localStorage.removeItem(LOCK_KEY); sessionStorage.removeItem(LOCK_KEY); } } catch (_) {} }
   function touchIdle() { clearTimeout(idleTimer); if (!sessionSecret) return; idleTimer = setTimeout(() => { doLogout('30분 무활동으로 자동 로그아웃 되었습니다'); }, IDLE_MS); }
   function doLogout(msg) { sessionSecret = ''; clearTimeout(idleTimer); $('adminSec').classList.add('hidden'); $('loginSec').classList.remove('hidden'); $('inPass').value = ''; $('ghPat').value = ''; if (msg) toast(msg); }
   ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, touchIdle, { passive: true }));
+
+  function syncOwnerModeUI() {
+    let m = 'separate';
+    try { m = localStorage.getItem(OWNER_MODE_KEY) || 'separate'; } catch (_) {}
+    document.querySelectorAll('#ownerModeBtns .chip').forEach((b) => b.classList.toggle('active', b.dataset.om === m));
+  }
+
+  /* === 일반 + 관리자 합산 데이터 조합 === */
+  function emptySummary() {
+    return { today: { v: 0, u: 0, s: 0 }, week: { v: 0, u: 0, s: 0 }, month: { v: 0, u: 0, s: 0 }, total: { v: 0, u: 0, s: 0 }, daily: [], daily30: [], details: {} };
+  }
+  function addTriple(a, b) {
+    return { v: ((a && a.v) || 0) + ((b && b.v) || 0), u: ((a && a.u) || 0) + ((b && b.u) || 0), s: ((a && a.s) || 0) + ((b && b.s) || 0) };
+  }
+  function mergeDaily(arrA, arrB) {
+    const map = {}, order = [];
+    (arrA || []).forEach((x) => { map[x.d] = { d: x.d, v: x.v || 0, u: x.u || 0, s: x.s || 0 }; order.push(x.d); });
+    (arrB || []).forEach((x) => {
+      if (!map[x.d]) { map[x.d] = { d: x.d, v: 0, u: 0, s: 0 }; order.push(x.d); }
+      map[x.d].v += x.v || 0; map[x.d].u += x.u || 0; map[x.d].s += x.s || 0;
+    });
+    return order.map((d) => map[d]);
+  }
+  function mergeDetails(detA, detB) {
+    const out = {};
+    ['day', 'week', 'month', 'all'].forEach((rk) => {
+      out[rk] = {};
+      [detA && detA[rk], detB && detB[rk]].forEach((src) => {
+        if (!src) return;
+        Object.keys(src).forEach((cat) => {
+          if (!out[rk][cat]) out[rk][cat] = {};
+          const cm = src[cat] || {};
+          Object.keys(cm).forEach((k) => { out[rk][cat][k] = (out[rk][cat][k] || 0) + (Number(cm[k]) || 0); });
+        });
+      });
+    });
+    return out;
+  }
+  function getActiveStats() {
+    if (!rawResp) return null;
+    const u = {
+      today: rawResp.today || { v: 0, u: 0, s: 0 },
+      week: rawResp.week || { v: 0, u: 0, s: 0 },
+      month: rawResp.month || rawResp.week || { v: 0, u: 0, s: 0 },
+      total: rawResp.total || { v: 0, u: 0, s: 0 },
+      daily: rawResp.daily || [],
+      daily30: rawResp.daily30 || rawResp.daily || [],
+      details: rawResp.details || {}
+    };
+    const o = rawResp.owner || emptySummary();
+    if (viewScope === 'user') return u;
+    if (viewScope === 'owner') return o;
+    return {
+      today: addTriple(u.today, o.today),
+      week: addTriple(u.week, o.week),
+      month: addTriple(u.month, o.month),
+      total: addTriple(u.total, o.total),
+      daily: mergeDaily(u.daily, o.daily),
+      daily30: mergeDaily(u.daily30, o.daily30),
+      details: mergeDetails(u.details, o.details)
+    };
+  }
 
   /* === 차트 라벨 & 색상 팔레트 === */
   const PALETTE = ['#3b7a45', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#ef4444', '#64748b'];
@@ -374,12 +471,10 @@
     Object.keys(attrs || {}).forEach((k) => el.setAttribute(k, String(attrs[k])));
     return el;
   }
-
   function calcRate(v, s) {
     const vn = Number(v) || 0, sn = Number(s) || 0;
     return vn > 0 ? Math.round((sn / vn) * 100) + '%' : '0%';
   }
-
   function setKpi(prefix, obj) {
     const v = (obj && obj.v) || 0, u = (obj && obj.u) || 0, s = (obj && obj.s) || 0;
     $(prefix + 'V').textContent = v.toLocaleString();
@@ -387,11 +482,9 @@
     $(prefix + 'Rate').textContent = '저장률 ' + calcRate(v, s);
   }
 
-  /* 1) 일별 복합 추이 SVG 그래프 (막대=방문, 선=고유·저장) */
-  function renderTrendSvg() {
-    const wrap = $('stTrendSvg');
-    wrap.textContent = '';
-    const src = lastStats ? (trendDays === 30 ? (lastStats.daily30 || lastStats.daily || []) : (lastStats.daily || [])) : [];
+  function renderTrendSvg(st) {
+    const wrap = $('stTrendSvg'); wrap.textContent = '';
+    const src = st ? (trendDays === 30 ? (st.daily30 || st.daily || []) : (st.daily || [])) : [];
     if (!src.length) {
       const p = document.createElement('div'); p.className = 'det-empty'; p.textContent = '표시할 일별 데이터가 없습니다.';
       wrap.appendChild(p); return;
@@ -399,72 +492,53 @@
     const W = 680, H = 185, padL = 32, padR = 14, padT = 22, padB = 26;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const maxV = Math.max(1, ...src.map((d) => Math.max(Number(d.v) || 0, Number(d.u) || 0, Number(d.s) || 0)));
+    const barColor = (viewScope === 'owner') ? '#7c3aed' : '#3b7a45';
     const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H });
 
-    /* 가로 가이드선 */
     for (let g = 0; g <= 4; g++) {
       const y = padT + (plotH * g) / 4;
       const val = Math.round(maxV * (1 - g / 4));
       svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#dce8de', 'stroke-width': 1 }));
       const t = svgEl('text', { x: padL - 5, y: y + 3, 'text-anchor': 'end', 'font-size': 9.5, fill: '#6b7f70' });
-      t.textContent = String(val);
-      svg.appendChild(t);
+      t.textContent = String(val); svg.appendChild(t);
     }
 
-    const n = src.length;
-    const step = plotW / n;
-    const barW = Math.max(6, Math.min(34, step * 0.56));
+    const n = src.length, step = plotW / n, barW = Math.max(6, Math.min(34, step * 0.56));
     const ptsU = [], ptsS = [];
-
     src.forEach((d, i) => {
       const cx = padL + step * i + step / 2;
       const v = Number(d.v) || 0, u = Number(d.u) || 0, s = Number(d.s) || 0;
-      const bh = (v / maxV) * plotH;
-      const by = padT + plotH - bh;
-      svg.appendChild(svgEl('rect', { x: (cx - barW / 2).toFixed(1), y: by.toFixed(1), width: barW.toFixed(1), height: Math.max(1.5, bh).toFixed(1), rx: 3, fill: '#3b7a45', opacity: '0.82' }));
-
+      const bh = (v / maxV) * plotH, by = padT + plotH - bh;
+      svg.appendChild(svgEl('rect', { x: (cx - barW / 2).toFixed(1), y: by.toFixed(1), width: barW.toFixed(1), height: Math.max(1.5, bh).toFixed(1), rx: 3, fill: barColor, opacity: '0.82' }));
       if (n <= 10 || v === maxV) {
-        const tv = svgEl('text', { x: cx.toFixed(1), y: Math.max(11, by - 4).toFixed(1), 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 'bold', fill: '#2c5e34' });
-        tv.textContent = String(v);
-        svg.appendChild(tv);
+        const tv = svgEl('text', { x: cx.toFixed(1), y: Math.max(11, by - 4).toFixed(1), 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 'bold', fill: barColor });
+        tv.textContent = String(v); svg.appendChild(tv);
       }
-
-      const showLbl = (n <= 10) || (i === 0) || (i === n - 1) || (i % 5 === 0);
-      if (showLbl) {
+      if ((n <= 10) || (i === 0) || (i === n - 1) || (i % 5 === 0)) {
         const td = svgEl('text', { x: cx.toFixed(1), y: H - 8, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#5c7062' });
-        td.textContent = String(d.d || '').slice(5);
-        svg.appendChild(td);
+        td.textContent = String(d.d || '').slice(5); svg.appendChild(td);
       }
-
-      ptsU.push([cx, padT + plotH - (u / maxV) * plotH, u]);
-      ptsS.push([cx, padT + plotH - (s / maxV) * plotH, s]);
+      ptsU.push([cx, padT + plotH - (u / maxV) * plotH]);
+      ptsS.push([cx, padT + plotH - (s / maxV) * plotH]);
     });
 
     function drawLine(pts, color) {
       if (pts.length < 2) return;
       const dStr = pts.map((p, idx) => (idx === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
       svg.appendChild(svgEl('path', { d: dStr, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-      if (pts.length <= 15) {
-        pts.forEach((p) => svg.appendChild(svgEl('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 3.2, fill: '#fff', stroke: color, 'stroke-width': 2 })));
-      }
+      if (pts.length <= 15) pts.forEach((p) => svg.appendChild(svgEl('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 3.2, fill: '#fff', stroke: color, 'stroke-width': 2 })));
     }
     drawLine(ptsU, '#0ea5e9');
     drawLine(ptsS, '#f59e0b');
     wrap.appendChild(svg);
   }
 
-  /* 2) 24시간 시간대별 그래프 */
   function renderHourBars(map) {
-    const box = $('stHourBars');
-    box.textContent = '';
-    const arr = [];
-    let maxV = 0, peakH = -1, tot = 0;
+    const box = $('stHourBars'); box.textContent = '';
+    const arr = []; let maxV = 0, peakH = -1, tot = 0;
     for (let h = 0; h < 24; h++) {
-      const k = String(h).padStart(2, '0');
-      const v = Number((map && map[k]) || 0);
-      arr.push({ h, v });
-      tot += v;
-      if (v > maxV) { maxV = v; peakH = h; }
+      const k = String(h).padStart(2, '0'), v = Number((map && map[k]) || 0);
+      arr.push({ h, v }); tot += v; if (v > maxV) { maxV = v; peakH = h; }
     }
     $('stHourPeak').textContent = tot > 0 ? ('최다 ' + peakH + '시 (' + maxV + '건)') : '데이터 대기 중';
     const scale = Math.max(1, maxV);
@@ -474,22 +548,16 @@
       const bar = document.createElement('div'); bar.className = 'h-bar' + (it.v > 0 && it.v === maxV ? ' peak' : '');
       bar.style.height = Math.max(2, Math.round((it.v / scale) * 56)) + 'px';
       const lbl = document.createElement('span'); lbl.className = 'h-lbl'; lbl.textContent = (it.h % 3 === 0) ? String(it.h) : '';
-      col.append(num, bar, lbl);
-      box.appendChild(col);
+      col.append(num, bar, lbl); box.appendChild(col);
     });
   }
 
-  /* 3) 요일별 그래프 */
   function renderDowBars(map) {
-    const box = $('stDowBars');
-    box.textContent = '';
-    const arr = [];
-    let maxV = 0, peakD = -1, tot = 0;
+    const box = $('stDowBars'); box.textContent = '';
+    const arr = []; let maxV = 0, peakD = -1, tot = 0;
     for (let d = 0; d < 7; d++) {
       const v = Number((map && map[String(d)]) || 0);
-      arr.push({ d, v });
-      tot += v;
-      if (v > maxV) { maxV = v; peakD = d; }
+      arr.push({ d, v }); tot += v; if (v > maxV) { maxV = v; peakD = d; }
     }
     $('stDowPeak').textContent = tot > 0 ? ('최다 ' + DOW_NAMES[peakD] + '요일 (' + maxV + '건)') : '데이터 대기 중';
     const scale = Math.max(1, maxV);
@@ -499,24 +567,16 @@
       const bar = document.createElement('div'); bar.className = 'd-bar' + (it.d === 0 || it.d === 6 ? ' wknd' : '');
       bar.style.height = Math.max(4, Math.round((it.v / scale) * 56)) + 'px';
       const lbl = document.createElement('span'); lbl.className = 'd-lbl'; lbl.textContent = DOW_NAMES[it.d];
-      col.append(num, bar, lbl);
-      box.appendChild(col);
+      col.append(num, bar, lbl); box.appendChild(col);
     });
   }
 
-  /* 4) SVG 도넛 차트 */
   function renderDonut(boxId, cntId, map, labelMap) {
     const box = $(boxId); box.textContent = '';
-    const entries = Object.keys(map || {})
-      .map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 }))
-      .filter((x) => x.v > 0)
-      .sort((a, b) => b.v - a.v);
+    const entries = Object.keys(map || {}).map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     const total = entries.reduce((s, x) => s + x.v, 0);
     $(cntId).textContent = total.toLocaleString() + '건';
-    if (!total) {
-      const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음';
-      box.appendChild(e); return;
-    }
+    if (!total) { const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음'; box.appendChild(e); return; }
 
     const wrap = document.createElement('div'); wrap.className = 'donut-wrap';
     const svg = svgEl('svg', { viewBox: '0 0 100 100', class: 'donut-svg' });
@@ -525,24 +585,18 @@
 
     let acc = 0;
     entries.forEach((it, idx) => {
-      const frac = it.v / total;
-      const dash = frac * circ;
-      const seg = svgEl('circle', {
-        cx, cy, r, fill: 'none',
-        stroke: PALETTE[idx % PALETTE.length],
-        'stroke-width': 15,
+      const frac = it.v / total, dash = frac * circ;
+      svg.appendChild(svgEl('circle', {
+        cx, cy, r, fill: 'none', stroke: PALETTE[idx % PALETTE.length], 'stroke-width': 15,
         'stroke-dasharray': dash.toFixed(2) + ' ' + circ.toFixed(2),
         'stroke-dashoffset': (-acc * circ).toFixed(2),
         transform: 'rotate(-90 50 50)'
-      });
-      svg.appendChild(seg);
+      }));
       acc += frac;
     });
 
-    const t1 = svgEl('text', { x: 50, y: 48, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold', fill: '#1c2b21' });
-    t1.textContent = String(total);
-    const t2 = svgEl('text', { x: 50, y: 61, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#5c7062' });
-    t2.textContent = '합계';
+    const t1 = svgEl('text', { x: 50, y: 48, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold', fill: '#1c2b21' }); t1.textContent = String(total);
+    const t2 = svgEl('text', { x: 50, y: 61, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#5c7062' }); t2.textContent = '합계';
     svg.append(t1, t2);
 
     const leg = document.createElement('div'); leg.className = 'donut-leg';
@@ -551,32 +605,19 @@
       const nm = document.createElement('span'); nm.className = 'dl-name';
       const dot = document.createElement('i'); dot.className = 'lg-dot'; dot.style.background = PALETTE[idx % PALETTE.length];
       nm.append(dot, document.createTextNode(it.label));
-      const vl = document.createElement('span'); vl.className = 'dl-val';
-      const pct = Math.round((it.v / total) * 100);
-      vl.textContent = it.v.toLocaleString();
-      const ps = document.createElement('span'); ps.className = 'dl-pct'; ps.textContent = '(' + pct + '%)';
-      vl.appendChild(ps);
-      row.append(nm, vl);
-      leg.appendChild(row);
+      const vl = document.createElement('span'); vl.className = 'dl-val'; vl.textContent = it.v.toLocaleString();
+      const ps = document.createElement('span'); ps.className = 'dl-pct'; ps.textContent = '(' + Math.round((it.v / total) * 100) + '%)';
+      vl.appendChild(ps); row.append(nm, vl); leg.appendChild(row);
     });
-
-    wrap.append(svg, leg);
-    box.appendChild(wrap);
+    wrap.append(svg, leg); box.appendChild(wrap);
   }
 
-  /* 5) 가로 비율 막대 그래프 */
   function renderHBars(boxId, cntId, map, labelMap, colorIdx) {
     const box = $(boxId); box.textContent = '';
-    const entries = Object.keys(map || {})
-      .map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 }))
-      .filter((x) => x.v > 0)
-      .sort((a, b) => b.v - a.v);
+    const entries = Object.keys(map || {}).map((k) => ({ k, label: (labelMap && labelMap[k]) || k, v: Number(map[k]) || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     const total = entries.reduce((s, x) => s + x.v, 0);
     $(cntId).textContent = total.toLocaleString() + '건';
-    if (!total) {
-      const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음';
-      box.appendChild(e); return;
-    }
+    if (!total) { const e = document.createElement('div'); e.className = 'det-empty'; e.textContent = '아직 수집된 데이터 없음'; box.appendChild(e); return; }
 
     const list = document.createElement('div'); list.className = 'hbar-list';
     entries.forEach((it, idx) => {
@@ -588,17 +629,29 @@
       top.append(kEl, vEl);
       const trk = document.createElement('div'); trk.className = 'hb-track';
       const fill = document.createElement('div'); fill.className = 'hb-fill';
-      fill.style.width = Math.max(4, pct) + '%';
-      fill.style.background = PALETTE[(colorIdx + idx) % PALETTE.length];
-      trk.appendChild(fill);
-      item.append(top, trk);
-      list.appendChild(item);
+      fill.style.width = Math.max(4, pct) + '%'; fill.style.background = PALETTE[(colorIdx + idx) % PALETTE.length];
+      trk.appendChild(fill); item.append(top, trk); list.appendChild(item);
     });
     box.appendChild(list);
   }
 
-  function renderAllDetails() {
-    const det = (lastStats && lastStats.details && lastStats.details[detRange]) || {};
+  function renderDashboard() {
+    $('statsCard').classList.toggle('owner-theme', viewScope === 'owner');
+    const uTot = (rawResp && rawResp.total && rawResp.total.v) || 0;
+    const oTot = (rawResp && rawResp.owner && rawResp.owner.total && rawResp.owner.total.v) || 0;
+    $('scUserCnt').textContent = uTot.toLocaleString();
+    $('scOwnerCnt').textContent = oTot.toLocaleString();
+    $('scAllCnt').textContent = (uTot + oTot).toLocaleString();
+
+    const st = getActiveStats();
+    if (!st) return;
+    setKpi('stDay', st.today);
+    setKpi('stWeek', st.week);
+    setKpi('stMon', st.month);
+    setKpi('stTot', st.total);
+    renderTrendSvg(st);
+
+    const det = (st.details && st.details[detRange]) || {};
     renderHourBars(det.hour || {});
     renderDowBars(det.dow || {});
     renderDonut('chDev', 'cntDev', det.dev, LABELS.dev);
@@ -629,15 +682,12 @@
         daily30.push(ent); mV += ent.v; mS += ent.s;
         if (i <= 6) { daily.push(ent); wV += ent.v; wS += ent.s; }
       }
-      lastStats = {
-        today: { v: dRec.v || 0, u: 0, s: dRec.s || 0 },
-        week: { v: wV, u: 0, s: wS },
-        month: { v: mV, u: 0, s: mS },
-        total: { v: ls.totalV || 0, u: 0, s: ls.totalS || 0 },
-        daily, daily30, details: {}
+      rawResp = {
+        today: { v: dRec.v || 0, u: 0, s: dRec.s || 0 }, week: { v: wV, u: 0, s: wS },
+        month: { v: mV, u: 0, s: mS }, total: { v: ls.totalV || 0, u: 0, s: ls.totalS || 0 },
+        daily, daily30, details: {}, owner: emptySummary()
       };
-      setKpi('stDay', lastStats.today); setKpi('stWeek', lastStats.week); setKpi('stMon', lastStats.month); setKpi('stTot', lastStats.total);
-      renderTrendSvg(); renderAllDetails();
+      renderDashboard();
       return true;
     } catch (_) { return false; }
   }
@@ -658,14 +708,9 @@
       const rawTxt = await res.text(); let j = null;
       try { j = JSON.parse(rawTxt); } catch (_) { throw new Error('JSON이 아닌 HTML 응답 — 배포 권한을 [모든 사용자]로 재배포하세요'); }
       if (!j || !j.ok) throw new Error('응답 형식 오류 (ok:true 누락)');
-      lastStats = j;
-      setKpi('stDay', j.today);
-      setKpi('stWeek', j.week);
-      setKpi('stMon', j.month || j.week);
-      setKpi('stTot', j.total);
-      renderTrendSvg();
-      renderAllDetails();
-      const verHint = !j.details ? ' · ⚠ 상세 통계를 보려면 새 Code.gs를 [새 버전]으로 배포하세요' : '';
+      rawResp = j;
+      renderDashboard();
+      const verHint = !j.owner ? ' · ⚠ 관리자 분리 통계를 보려면 최신 Code.gs를 [새 버전]으로 배포하세요' : '';
       const warnSrv = !data.statsUrl ? ' · ⚠ [GitHub 웹 즉시반영]을 눌러야 다른 사용자도 집계됩니다' : '';
       $('stStatus').textContent = '실시간 구글 시트 연동 완료 (' + new Date().toLocaleTimeString() + ')' + verHint + warnSrv;
     } catch (err) {
@@ -674,21 +719,20 @@
     }
   }
 
-  /* CSV(엑셀) 다운로드 */
   function exportStatsCsv() {
-    if (!lastStats) { toast('먼저 통계를 불러와 주세요'); return; }
-    const lines = ['\uFEFF구분,항목,방문/건수,고유,저장'];
-    lines.push(['요약', '오늘(1일)', lastStats.today.v || 0, lastStats.today.u || 0, lastStats.today.s || 0].join(','));
-    lines.push(['요약', '주간(7일)', lastStats.week.v || 0, lastStats.week.u || 0, lastStats.week.s || 0].join(','));
-    if (lastStats.month) lines.push(['요약', '월간(30일)', lastStats.month.v || 0, lastStats.month.u || 0, lastStats.month.s || 0].join(','));
-    lines.push(['요약', '종합(누적)', lastStats.total.v || 0, lastStats.total.u || 0, lastStats.total.s || 0].join(','));
-    lines.push('');
-    lines.push('일자,방문,고유,저장');
-    (lastStats.daily30 || lastStats.daily || []).forEach((d) => lines.push([d.d, d.v || 0, d.u || 0, d.s || 0].join(',')));
+    const st = getActiveStats();
+    if (!st) { toast('먼저 통계를 불러와 주세요'); return; }
+    const scopeLbl = viewScope === 'owner' ? '내사용기록' : (viewScope === 'all' ? '전체합산' : '일반사용자');
+    const lines = ['\uFEFF대상(' + scopeLbl + '),항목,방문/건수,고유,저장'];
+    lines.push(['요약', '오늘(1일)', st.today.v || 0, st.today.u || 0, st.today.s || 0].join(','));
+    lines.push(['요약', '주간(7일)', st.week.v || 0, st.week.u || 0, st.week.s || 0].join(','));
+    lines.push(['요약', '월간(30일)', st.month.v || 0, st.month.u || 0, st.month.s || 0].join(','));
+    lines.push(['요약', '종합(누적)', st.total.v || 0, st.total.u || 0, st.total.s || 0].join(','));
+    lines.push(''); lines.push('일자,방문,고유,저장');
+    (st.daily30 || st.daily || []).forEach((d) => lines.push([d.d, d.v || 0, d.u || 0, d.s || 0].join(',')));
 
-    const det = (lastStats.details && lastStats.details[detRange]) || {};
-    lines.push('');
-    lines.push('상세분류(' + detRange + '),항목,건수');
+    const det = (st.details && st.details[detRange]) || {};
+    lines.push(''); lines.push('상세분류(' + detRange + '),항목,건수');
     Object.keys(det).forEach((cat) => {
       const m = det[cat] || {};
       Object.keys(m).forEach((k) => {
@@ -699,10 +743,10 @@
 
     const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'picbox_stats_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.href = url; a.download = 'picbox_stats_' + viewScope + '_' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2500);
-    toast('엑셀(CSV) 통계 파일 다운로드 완료');
+    toast(scopeLbl + ' 엑셀(CSV) 다운로드 완료');
   }
 
   /* === 말씀 관리 로직 (기존 동일) === */
@@ -711,9 +755,10 @@
     try { const r = await fetch('./data/logos_data.json', { cache: 'no-cache' }); if (r.ok) srv = await r.json(); } catch (_) {}
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && Array.isArray(c.items) && c.items.length) loc = c; } catch (_) {}
     let loaded = srv; if (loc && (!srv || (Date.parse(loc.updatedAt || '') || 0) >= (Date.parse(srv.updatedAt || '') || 0))) loaded = loc;
-    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.9.0', intervalMin: 5, items: [] }, loaded);
-    else data = { version: '2.9.0', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
+    if (loaded && Array.isArray(loaded.items)) data = Object.assign({ version: '2.9.1', intervalMin: 5, items: [] }, loaded);
+    else data = { version: '2.9.1', intervalMin: 5, items: [{ id: 1, text: '하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라', ref: '요한복음 3:16' }] };
     $('inMin').value = String(Math.max(0.1, Number(data.intervalMin) || 5)); syncMinChips(); renderList(); showMistPreview(false);
+    syncOwnerModeUI();
     const initSu = data.statsUrl || localStorage.getItem(STATS_URL_KEY) || ''; if ($('inStatsUrl')) $('inStatsUrl').value = initSu; loadStatsDashboard();
     if (window.crypto && window.crypto.subtle && sessionSecret) {
       try {
@@ -746,18 +791,33 @@
   }
   function cancelEdit() { editId = null; $('inText').value = ''; $('inRef').value = ''; $('formTitle').textContent = '말씀 등록 / 수정'; $('btnSaveItem').textContent = '+ 말씀 추가'; $('btnCancelEdit').classList.add('hidden'); }
   function utf8ToBase64(str) { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
-  function buildPayload() { data.version = '2.9.0'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = cleanStatsUrl(($('inStatsUrl') && $('inStatsUrl').value) || ''); if (su) data.statsUrl = su; else delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
+  function buildPayload() { data.version = '2.9.1'; data.intervalMin = Math.max(0.1, Math.min(1440, parseFloat($('inMin').value) || 5)); const su = cleanStatsUrl(($('inStatsUrl') && $('inStatsUrl').value) || ''); if (su) data.statsUrl = su; else delete data.statsUrl; data.updatedAt = new Date().toISOString(); return JSON.stringify(data, null, 2); }
 
   /* === 이벤트 바인딩 === */
+  document.querySelectorAll('#scopeTabs .scope-tab').forEach((b) => b.addEventListener('click', () => {
+    viewScope = b.dataset.scope || 'user';
+    document.querySelectorAll('#scopeTabs .scope-tab').forEach((x) => {
+      const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    renderDashboard();
+  }));
+  document.querySelectorAll('#ownerModeBtns .chip').forEach((b) => b.addEventListener('click', () => {
+    const m = b.dataset.om || 'separate';
+    try { localStorage.setItem(OWNER_MODE_KEY, m); } catch (_) {}
+    syncOwnerModeUI();
+    const msg = m === 'separate' ? '이 기기의 접속은 [내 사용 기록]으로 완전 분리됩니다'
+      : (m === 'exclude' ? '이 기기의 접속은 통계에서 완전히 제외됩니다' : '이 기기의 접속이 일반 사용자 통계에 포함됩니다');
+    toast(msg);
+  }));
   document.querySelectorAll('.chip[data-trend]').forEach((b) => b.addEventListener('click', () => {
     trendDays = Number(b.dataset.trend) === 30 ? 30 : 7;
     document.querySelectorAll('.chip[data-trend]').forEach((x) => x.classList.toggle('active', x === b));
-    renderTrendSvg();
+    renderTrendSvg(getActiveStats());
   }));
   document.querySelectorAll('#detRangeBtns .chip[data-dr]').forEach((b) => b.addEventListener('click', () => {
     detRange = b.dataset.dr || 'week';
     document.querySelectorAll('#detRangeBtns .chip[data-dr]').forEach((x) => x.classList.toggle('active', x === b));
-    renderAllDetails();
+    renderDashboard();
   }));
   $('btnExportCsv').addEventListener('click', exportStatsCsv);
   $('btnStatsReload').addEventListener('click', loadStatsDashboard);
@@ -771,8 +831,10 @@
       const h = await pbkdf2Hex(em + '::' + pw, ADMIN_SALT_HEX, 100000);
       if (constTimeEq(h, ADMIN_HASH_HEX)) {
         failCnt = 0; writeLock(0); sessionSecret = em + '::' + pw;
+        /* 관리자 로그인 성공 시 이 기기를 자동으로 '내 기록 따로관리'로 등록 */
+        try { if (!localStorage.getItem(OWNER_MODE_KEY)) localStorage.setItem(OWNER_MODE_KEY, 'separate'); } catch (_) {}
         $('loginSec').classList.add('hidden'); $('adminSec').classList.remove('hidden');
-        touchIdle(); await loadData(); toast('보안 인증 완료');
+        touchIdle(); await loadData(); toast('보안 인증 완료 · 내 기기 분리 관리 활성화');
       } else {
         failCnt++;
         if (failCnt >= 5) { writeLock(Date.now() + LOCK_MS); failCnt = 0; toast('5회 오류 · 5분간 로그인 잠금'); }
@@ -793,12 +855,14 @@
   $('btnTestStats').addEventListener('click', async () => {
     const u = cleanStatsUrl($('inStatsUrl').value);
     if (!u) { toast('먼저 올바른 Apps Script 웹앱 URL을 입력하세요'); return; }
-    $('stStatus').textContent = '연동 테스트 중 (hit + 상세 샘플 전송 → 조회)…';
+    /* 일반 사용자 통계를 오염시키지 않도록 기본적으로 owner=1(내 기록)로 테스트 */
+    const sendOwner = (viewScope !== 'user') ? '&owner=1' : ((localStorage.getItem(OWNER_MODE_KEY) || 'separate') !== 'normal' ? '&owner=1' : '');
+    $('stStatus').textContent = '연동 테스트 중 (' + (sendOwner ? '내 사용 기록' : '일반 사용자') + ' 1건 전송 → 조회)…';
     try {
-      await fetch(u + '?action=hit&ev=visit&u=0&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+      await fetch(u + '?action=hit&ev=visit&u=0' + sendOwner + '&t=' + Date.now(), { method: 'GET', mode: 'no-cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' });
       await new Promise((r) => setTimeout(r, 800));
       await loadStatsDashboard();
-      toast('연동 테스트 완료 — 상태 메시지를 확인하세요');
+      toast('연동 테스트 완료 (' + (sendOwner ? '내 사용 기록 탭 확인' : '일반 사용자 탭 확인') + ')');
     } catch (e) { $('stStatus').textContent = '연동 테스트 실패: ' + e.message; }
   });
 
