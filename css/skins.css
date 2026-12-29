@@ -1823,3 +1823,137 @@ body[data-skin-dark="1"] #ovColorPalette .ov-swatch.active {
 .ov-side-layers[data-dir="bottom"] .ov-mag-svg { transform: rotate(0deg); }
 .ov-side-layers[data-dir="top"] .ov-mag-svg { transform: rotate(180deg); }
 /* === PICBOX_V278_END === */
+
+/* === PICBOX_V279_START === */
+/* 1) 8대 기능 은은한 파스텔 8색 팔레트 (라이트/다크 자동 보정) */
+#proToolGrid .ps-tool-btn {
+  --dot-hi-bg: rgba(255,255,255,0.78);
+  --dot-sh: rgba(15,23,42,0.085);
+  --dot-ico-act: #ffffff;
+  position: relative;
+  overflow: visible;
+  transition: transform .12s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn {
+  --dot-hi-bg: rgba(255,255,255,0.075);
+  --dot-sh: rgba(0,0,0,0.44);
+  --dot-ico-act: #0f172a;
+}
+#proToolGrid .ps-tool-btn[data-tool="filter"]  { --dot:#0d9488; --dot-soft:rgba(13,148,136,.095); --dot-hi:rgba(13,148,136,.16); --dot-bd:rgba(13,148,136,.30); --dot-lip:rgba(13,148,136,.28); }
+#proToolGrid .ps-tool-btn[data-tool="adjust"]  { --dot:#2563eb; --dot-soft:rgba(59,130,246,.095); --dot-hi:rgba(59,130,246,.16); --dot-bd:rgba(59,130,246,.30); --dot-lip:rgba(59,130,246,.28); }
+#proToolGrid .ps-tool-btn[data-tool="effect"]  { --dot:#d97706; --dot-soft:rgba(217,119,6,.095);  --dot-hi:rgba(217,119,6,.16);  --dot-bd:rgba(217,119,6,.30);  --dot-lip:rgba(217,119,6,.28); }
+#proToolGrid .ps-tool-btn[data-tool="crop"]    { --dot:#059669; --dot-soft:rgba(16,185,129,.095); --dot-hi:rgba(16,185,129,.16); --dot-bd:rgba(16,185,129,.30); --dot-lip:rgba(16,185,129,.28); }
+#proToolGrid .ps-tool-btn[data-tool="border"]  { --dot:#7c3aed; --dot-soft:rgba(124,58,237,.095); --dot-hi:rgba(124,58,237,.16); --dot-bd:rgba(124,58,237,.30); --dot-lip:rgba(124,58,237,.28); }
+#proToolGrid .ps-tool-btn[data-tool="text"]    { --dot:#0284c7; --dot-soft:rgba(2,132,199,.095);  --dot-hi:rgba(2,132,199,.16);  --dot-bd:rgba(2,132,199,.30);  --dot-lip:rgba(2,132,199,.28); }
+#proToolGrid .ps-tool-btn[data-tool="draw"]    { --dot:#e11d48; --dot-soft:rgba(225,29,72,.095);  --dot-hi:rgba(225,29,72,.16);  --dot-bd:rgba(225,29,72,.30);  --dot-lip:rgba(225,29,72,.28); }
+#proToolGrid .ps-tool-btn[data-tool="sticker"] { --dot:#db2777; --dot-soft:rgba(219,39,119,.095); --dot-hi:rgba(219,39,119,.16); --dot-bd:rgba(219,39,119,.30); --dot-lip:rgba(219,39,119,.28); }
+
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="filter"]  { --dot:#4fd1c5; --dot-soft:rgba(13,148,136,.17); --dot-hi:rgba(13,148,136,.26); --dot-bd:rgba(79,209,197,.42); --dot-lip:rgba(79,209,197,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="adjust"]  { --dot:#7cb2ff; --dot-soft:rgba(59,130,246,.17); --dot-hi:rgba(59,130,246,.26); --dot-bd:rgba(124,178,255,.42); --dot-lip:rgba(124,178,255,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="effect"]  { --dot:#f6c453; --dot-soft:rgba(217,119,6,.17);  --dot-hi:rgba(217,119,6,.26);  --dot-bd:rgba(246,196,83,.42);  --dot-lip:rgba(246,196,83,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="crop"]    { --dot:#5eead4; --dot-soft:rgba(16,185,129,.17); --dot-hi:rgba(16,185,129,.26); --dot-bd:rgba(94,234,212,.42);  --dot-lip:rgba(94,234,212,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="border"]  { --dot:#b79cff; --dot-soft:rgba(124,58,237,.17); --dot-hi:rgba(124,58,237,.26); --dot-bd:rgba(183,156,255,.42); --dot-lip:rgba(183,156,255,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="text"]    { --dot:#67ccf8; --dot-soft:rgba(2,132,199,.17);  --dot-hi:rgba(2,132,199,.26);  --dot-bd:rgba(103,204,248,.42); --dot-lip:rgba(103,204,248,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="draw"]    { --dot:#fb8da0; --dot-soft:rgba(225,29,72,.17);  --dot-hi:rgba(225,29,72,.26);  --dot-bd:rgba(251,141,160,.42); --dot-lip:rgba(251,141,160,.32); }
+body[data-skin-dark="1"] #proToolGrid .ps-tool-btn[data-tool="sticker"] { --dot:#f68ec2; --dot-soft:rgba(219,39,119,.17); --dot-hi:rgba(219,39,119,.26); --dot-bd:rgba(246,142,194,.42); --dot-lip:rgba(246,142,194,.32); }
+
+#proToolGrid .ps-tool-btn .ps-tool-ico { color: var(--dot); opacity: 0.90; }
+#proToolGrid .ps-tool-btn.active .ps-tool-ico { opacity: 1; }
+#proToolGrid .ps-tool-btn.active .ps-tool-lbl { font-weight: 900; color: var(--pb-txt, #0f172a); }
+#proToolGrid .ps-tool-btn.active::after { border-top-color: var(--dot); opacity: 0.9; }
+
+/* 공통 우상단 미세 점(·) : A+E, C+E, D+E에만 적용 (B+E는 배지가 깔끔) */
+body:is([data-skin="pastel"],[data-skin="season"],[data-skin="family"],[data-skin="booth"],[data-skin="t_glass"],[data-skin="t_ceramic"],[data-skin="t_nixie"],[data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"],[data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn::before {
+  content: ""; position: absolute; top: 4.5px; right: 5px; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--dot); opacity: 0.54; pointer-events: none;
+  transition: transform .16s ease, opacity .16s ease;
+}
+body:is([data-skin="pastel"],[data-skin="season"],[data-skin="family"],[data-skin="booth"],[data-skin="t_glass"],[data-skin="t_ceramic"],[data-skin="t_nixie"],[data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"],[data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn.active::before {
+  transform: scale(1.28); opacity: 1;
+}
+
+/* === [A + E] 소프트 글래스 틴트 × 8색 (7종: pastel, season, family, booth, t_glass, t_ceramic, t_nixie) === */
+body:is([data-skin="pastel"],[data-skin="season"],[data-skin="family"],[data-skin="booth"],[data-skin="t_glass"],[data-skin="t_ceramic"],[data-skin="t_nixie"]) #proToolGrid .ps-tool-btn {
+  background: linear-gradient(180deg, var(--dot-hi-bg) 0%, var(--dot-soft) 100%) !important;
+  border: 1.3px solid var(--dot-bd) !important;
+  box-shadow: inset 0 1px 0 var(--dot-hi-bg), 0 2px 6px var(--dot-sh);
+}
+body:is([data-skin="pastel"],[data-skin="season"],[data-skin="family"],[data-skin="booth"],[data-skin="t_glass"],[data-skin="t_ceramic"],[data-skin="t_nixie"]) #proToolGrid .ps-tool-btn.active {
+  background: linear-gradient(180deg, var(--dot-hi) 0%, var(--dot-soft) 100%) !important;
+  border: 1.9px solid var(--dot) !important;
+  box-shadow: inset 0 1px 0 var(--dot-hi-bg), 0 0 0 1px var(--dot-bd), 0 4px 10px var(--dot-sh);
+}
+body:is([data-skin="pastel"],[data-skin="season"],[data-skin="family"],[data-skin="booth"],[data-skin="t_glass"],[data-skin="t_ceramic"],[data-skin="t_nixie"]) #proToolGrid .ps-tool-btn.active .ps-tool-ico {
+  transform: scale(1.07);
+}
+
+/* === [B + E] 아이콘 배지형 × 8색 (8종: minimal, gallery, vintage, t_kraft, t_stitch, t_camleather, t_concrete, t_champagne) === */
+body:is([data-skin="minimal"],[data-skin="gallery"],[data-skin="vintage"],[data-skin="t_kraft"],[data-skin="t_stitch"],[data-skin="t_camleather"],[data-skin="t_concrete"],[data-skin="t_champagne"]) #proToolGrid .ps-tool-btn {
+  background: var(--pb-ctrl-bg, #ffffff) !important;
+  border: 1.3px solid var(--pb-bd, #cbd5e1) !important;
+  box-shadow: 0 1px 4px var(--dot-sh);
+  gap: 3px;
+}
+body:is([data-skin="minimal"],[data-skin="gallery"],[data-skin="vintage"],[data-skin="t_kraft"],[data-skin="t_stitch"],[data-skin="t_camleather"],[data-skin="t_concrete"],[data-skin="t_champagne"]) #proToolGrid .ps-tool-btn .ps-tool-ico {
+  width: 26px; height: 26px; flex: 0 0 26px; padding: 4px;
+  border-radius: 8px; background: var(--dot-soft); color: var(--dot);
+  border: 1px solid var(--dot-bd);
+  transition: background .16s ease, color .16s ease, transform .16s ease;
+}
+body:is([data-skin="minimal"],[data-skin="gallery"],[data-skin="vintage"],[data-skin="t_kraft"],[data-skin="t_stitch"],[data-skin="t_camleather"],[data-skin="t_concrete"],[data-skin="t_champagne"]) #proToolGrid .ps-tool-btn.active {
+  background: var(--dot-soft) !important;
+  border: 1.8px solid var(--dot) !important;
+  box-shadow: 0 3px 10px var(--dot-sh);
+}
+body:is([data-skin="minimal"],[data-skin="gallery"],[data-skin="vintage"],[data-skin="t_kraft"],[data-skin="t_stitch"],[data-skin="t_camleather"],[data-skin="t_concrete"],[data-skin="t_champagne"]) #proToolGrid .ps-tool-btn.active .ps-tool-ico {
+  background: var(--dot); color: var(--dot-ico-act); border-color: var(--dot);
+  transform: translateY(-1px);
+}
+@media (max-width: 360px) {
+  body:is([data-skin="minimal"],[data-skin="gallery"],[data-skin="vintage"],[data-skin="t_kraft"],[data-skin="t_stitch"],[data-skin="t_camleather"],[data-skin="t_concrete"],[data-skin="t_champagne"]) #proToolGrid .ps-tool-btn .ps-tool-ico {
+    width: 22px; height: 22px; flex: 0 0 22px; padding: 3px; border-radius: 6px;
+  }
+}
+
+/* === [C + E] 입체 키캡(택타일) × 8색 (8종: darkroom, t_neumorph, t_brushed, t_carbon, t_titanium, t_stainless, t_diamond, t_copper) === */
+body:is([data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"]) #proToolGrid {
+  gap: 5.5px 4.5px !important; padding-bottom: 4px !important;
+}
+body:is([data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"]) #proToolGrid .ps-tool-btn {
+  background: linear-gradient(180deg, var(--dot-hi-bg) 0%, var(--pb-ctrl-bg, #f3f4f6) 58%) !important;
+  border: 1.2px solid var(--dot-bd) !important;
+  box-shadow: 0 2.5px 0 var(--dot-lip), 0 4px 8px var(--dot-sh), inset 0 1px 0 var(--dot-hi-bg);
+  transform: translateY(0);
+}
+body:is([data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"]) #proToolGrid .ps-tool-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 var(--dot-lip), 0 1px 3px var(--dot-sh);
+}
+body:is([data-skin="darkroom"],[data-skin="t_neumorph"],[data-skin="t_brushed"],[data-skin="t_carbon"],[data-skin="t_titanium"],[data-skin="t_stainless"],[data-skin="t_diamond"],[data-skin="t_copper"]) #proToolGrid .ps-tool-btn.active {
+  background: var(--dot-soft) !important;
+  border: 1.7px solid var(--dot) !important;
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 var(--dot), inset 0 1px 3px var(--dot-sh);
+}
+
+/* === [D + E] 하단 액센트 라인 × 8색 (7종: cinema, darkpro, t_gunmetal, t_pcb, t_segled, t_scope, t_vumeter) === */
+body:is([data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn {
+  background: linear-gradient(180deg, var(--pb-ctrl-bg, #14242c) 0%, var(--dot-soft) 100%) !important;
+  border: 0 !important; border-radius: 9px !important;
+  box-shadow: inset 0 0 0 1px var(--pb-bd, #2c4856);
+  padding-bottom: 8px !important;
+}
+body:is([data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn::after {
+  content: ""; position: absolute; left: 32%; right: 32%; bottom: 3.5px;
+  width: auto; height: 2px; transform: none; border: 0;
+  border-radius: 99px; background: var(--dot); opacity: 0.44;
+  transition: left .18s ease, right .18s ease, opacity .18s ease, height .18s ease;
+}
+body:is([data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn.active {
+  background: var(--pb-ctrl-bg, #14242c) !important;
+  box-shadow: inset 0 0 0 1.7px var(--dot), 0 3px 10px var(--dot-sh);
+}
+body:is([data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[data-skin="t_pcb"],[data-skin="t_segled"],[data-skin="t_scope"],[data-skin="t_vumeter"]) #proToolGrid .ps-tool-btn.active::after {
+  left: 14%; right: 14%; opacity: 1; height: 2.8px;
+}
+/* === PICBOX_V279_END === */
