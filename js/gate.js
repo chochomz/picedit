@@ -104,28 +104,12 @@
     }
     try { sessionStorage.setItem(ENTRY_KEY, '1'); } catch (_) {}
     if (/KAKAOTALK/i.test(navigator.userAgent || '') && location.protocol === 'https:' && ALLOWED_HOSTS.has(host)) {
-      let stayInKt = false;
-      try { stayInKt = sessionStorage.getItem('picbox_kt_stay') === '1'; } catch (_) {}
-      if (!stayInKt) {
-        const extU = new URL(location.href.split('#')[0]);
-        extU.searchParams.delete('_r'); extU.searchParams.set('open', 'pb');
-        const ktUrl = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(extU.toString());
-        try { location.href = ktUrl; } catch (_) {}
-        if (/android/i.test(navigator.userAgent || '')) {
-          setTimeout(() => { try { if (!document.hidden) location.href = 'kakaotalk://inappbrowser/close'; } catch (_) {} }, 550);
-        }
-        setTimeout(() => {
-          if (document.hidden || document.getElementById('kakaoExtOverlay')) return;
-          const ov = document.createElement('div'); ov.id = 'kakaoExtOverlay'; ov.className = 'modal-backdrop kt-ext-backdrop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-          const card = document.createElement('div'); card.className = 'modal-card mail-modal-card kt-ext-card';
-          const h = document.createElement('h3'); h.className = 'modal-title'; h.textContent = '외부 브라우저로 열기';
-          const p = document.createElement('p'); p.className = 'modal-desc mail-modal-desc'; p.textContent = '크롬·사파리·엣지 등 외부 브라우저로 열면 사진 저장과 편집이 더욱 쾌적합니다.';
-          const acts = document.createElement('div'); acts.className = 'mail-modal-actions';
-          const bStay = document.createElement('button'); bStay.type = 'button'; bStay.className = 'mail-btn-cancel'; bStay.textContent = '여기서 계속';
-          bStay.onclick = () => { try { sessionStorage.setItem('picbox_kt_stay', '1'); } catch (_) {} ov.remove(); };
-          const bGo = document.createElement('a'); bGo.className = 'primary-btn mail-btn-send'; bGo.href = ktUrl; bGo.textContent = '🌐 외부 브라우저 열기';
-          acts.append(bStay, bGo); card.append(h, p, acts); ov.appendChild(card); document.body.appendChild(ov);
-        }, 700);
+      const extU = new URL(location.href.split('#')[0]);
+      extU.searchParams.delete('_r'); extU.searchParams.set('open', 'pb');
+      const ktUrl = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(extU.toString());
+      try { location.href = ktUrl; } catch (_) {}
+      if (/android/i.test(navigator.userAgent || '')) {
+        setTimeout(() => { try { if (!document.hidden) location.href = 'kakaotalk://inappbrowser/close'; } catch (_) {} }, 550);
       }
     }
     cleanEntryQueries(); return true;
@@ -251,7 +235,7 @@
     initSecurityGuard();
     if (!enforceEntryGuard()) return;
     let _shareImgDim = { w: 800, h: 420 };
-    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.7.6', location.href).href;
+    const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.7.7', location.href).href;
     (function preloadShareAssets() {
       const kKey = (SHARE_CONFIG.KAKAO_JS_KEY || '').trim(); if (kKey) loadKakaoSdk(kKey).catch(() => {});
       try { const im = new Image(); im.onload = () => { const nw = im.naturalWidth || 800, nh = im.naturalHeight || 420, ratio = Math.max(1, Math.min(2, nw / Math.max(1, nh))); _shareImgDim = { w: 800, h: Math.round(800 / ratio) }; }; im.src = _shareImgAbsUrl; } catch (_) {}
@@ -368,7 +352,7 @@
 
     const btnHelp = document.getElementById('btnHelp'), helpModal = document.getElementById('helpOverlayModal'), helpFrame = document.getElementById('helpFrame');
     const closeHelpOverlay = () => { if (!helpModal) return; helpModal.classList.add('hidden'); helpModal.setAttribute('aria-hidden', 'true'); };
-    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.7.6'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
+    if (btnHelp) btnHelp.addEventListener('click', () => { if (!_ok || _blocked) return; if (helpModal && helpFrame) { if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.7.7'); else { try { helpFrame.contentWindow.postMessage({ type: 'PICBOX_SYNC_THEME' }, location.origin); } catch (_) {} } helpModal.classList.remove('hidden'); helpModal.setAttribute('aria-hidden', 'false'); return; } const w = window.open('./picbox_help.html', '_blank', 'noopener,noreferrer'); if (!w) location.href = './picbox_help.html'; });
     window.addEventListener('message', (ev) => { if (ev.origin !== location.origin) return; if (ev.data && ev.data.type === 'PICBOX_CLOSE_HELP') closeHelpOverlay(); });
     window.addEventListener('app:logout', closeHelpOverlay);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.altKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); showToast('캐시 완전 삭제·새로고침 실행'); setTimeout(() => { hardRefreshClearCache(); }, 120); } });

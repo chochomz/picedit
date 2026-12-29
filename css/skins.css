@@ -1667,19 +1667,15 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
   background: rgba(148, 163, 184, 0.28) !important; border-left: 1px solid rgba(148, 163, 184, 0.34) !important;
 }
 
-/* 1) 04 하부 도구 2단 자연 스크롤 (이중 스크롤 바운드 해제 · 크게⤢ 편리) */
+/* 1) 04 하부 도구 독립 스크롤 복원 + 바닥 바운드 체이닝 허용 */
 .ov-tools-scroll {
-  max-height: none !important; overflow-y: visible !important; overflow-x: hidden !important;
-  overscroll-behavior: auto !important; padding: 5px 0 4px !important;
+  max-height: clamp(250px, 50vh, 480px);
+  max-height: clamp(250px, 50dvh, 480px);
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+  padding: 5px 0 4px;
 }
-.ov-back-top {
-  position: fixed; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 95;
-  height: 30px; padding: 0 11px; border-radius: 99px;
-  border: 1.5px solid var(--pb-acc, #0f766e); background: rgba(15, 23, 42, 0.86); color: #ffffff;
-  font-size: 11px; font-weight: 800; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); cursor: pointer;
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-}
-.ov-back-top:active { transform: scale(.94); }
 
 /* 2) 배경만들기 상단 4열 정밀 정렬: [🖼 배경불러오기][↩️][창 비우기][↪️] */
 .ps-bg-top-row {
@@ -1713,10 +1709,6 @@ body[data-skin-dark="1"] .ov-flow-wrap .ov-add-btn:not(.is-check) {
 /* === PICBOX_V275_END === */
 
 /* === PICBOX_V276_START === */
-/* 1) 카톡 외부 브라우저 열기 폴백 오버레이 */
-.kt-ext-backdrop { z-index: 9990; }
-.kt-ext-card { max-width: 320px; }
-
 /* 2) 로그인 '?' 안내창 배경 스크롤 완전 잠금 & 경계 멈춤 방지 */
 body.modal-open-lock {
   overflow: hidden !important;
@@ -1762,3 +1754,18 @@ body[data-skin="pastel"] .mail-modal-desc.plain-desc {
 body[data-skin="pastel"] .modal-lead-line { color: #0f172a; }
 body[data-skin="pastel"] .modal-sub-line { color: #475569; }
 /* === PICBOX_V276_END === */
+
+/* === PICBOX_V277_START === */
+/* 1-4) (3) 문구 색상 점 선택 테두리 크게·선명하게 (그리기 색상 점 스타일 + 30종 테마 고대비) */
+#ovColorPalette {
+  padding: 4px 3px;
+}
+#ovColorPalette .ov-swatch.active,
+body[data-skin-dark="1"] #ovColorPalette .ov-swatch.active {
+  transform: scale(1.26) !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 0 2.5px var(--tool-acc, var(--pb-acc, #0f766e)), 0 2px 6px rgba(0, 0, 0, 0.30) !important;
+  position: relative;
+  z-index: 2;
+}
+/* === PICBOX_V277_END === */

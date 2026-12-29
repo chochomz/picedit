@@ -590,14 +590,23 @@ window.ProStudio = (function () {
   }
 
   function scrollToPanelStart() {
+    const scroller = document.getElementById('ovToolsScroll');
     const grp = document.getElementById('psLinkedGroup');
-    if (!grp) return;
-    requestAnimationFrame(() => {
+    if (!scroller || !grp) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       try {
-        const gr = grp.getBoundingClientRect(), vh = window.innerHeight || 700;
-        if (gr.top > vh - 110) window.scrollBy({ top: Math.round(gr.top - vh * 0.42), behavior: 'smooth' });
+        const sr = scroller.getBoundingClientRect(), gr = grp.getBoundingClientRect();
+        if (gr.bottom > sr.bottom + 2 || gr.top < sr.top - 2 || scroller.scrollTop > 4) {
+          const targetTop = Math.max(0, scroller.scrollTop + (gr.top - sr.top) - 4);
+          scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
+        }
+        const vh = window.innerHeight || 700;
+        if (sr.bottom > vh - 8) {
+          const lift = Math.min(Math.max(0, sr.top - 10), Math.round(sr.bottom - vh + 22));
+          if (lift > 12) window.scrollBy({ top: lift, behavior: 'smooth' });
+        }
       } catch (_) {}
-    });
+    }));
   }
 
   function setTool(toolId, opt) {
