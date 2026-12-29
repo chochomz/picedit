@@ -1769,3 +1769,57 @@ body[data-skin-dark="1"] #ovColorPalette .ov-swatch.active {
   z-index: 2;
 }
 /* === PICBOX_V277_END === */
+
+/* === PICBOX_V278_START === */
+/* 1) 글자 크기 중앙 숫자 버튼 스타일 */
+.ov-wb-sz-btn {
+  border: 0 !important; background: transparent !important; padding: 0 2px !important;
+  height: 20px; border-radius: 4px; cursor: pointer; touch-action: manipulation;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ov-wb-sz-btn.active {
+  background: var(--tool-soft, rgba(2,132,199,.14)) !important;
+  box-shadow: inset 0 0 0 1px var(--tool-acc, #0284c7);
+  color: var(--tool-txt, #075985) !important;
+}
+
+/* 2) 문자 입력창 빈 상태 3열 안내문구 정돈 */
+#ovRichEditor.ov-rich-ed:empty::before {
+  line-height: 1.44 !important;
+  padding-top: 5px !important;
+  font-size: 10.4px !important;
+}
+
+/* 3) 내 저장 문구 칩 테두리·삭제 영역 1단계 더 부드럽게 */
+.ps-mp-chip, .ps-mp-chip.ps-mp-styled {
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+.ps-mp-chip .ps-mp-del, .ps-mp-chip.ps-mp-styled .ps-mp-del {
+  background: rgba(148, 163, 184, 0.17) !important;
+  border-left-color: rgba(148, 163, 184, 0.24) !important;
+}
+
+/* 4) 빈 테두리 말발굽 자석 버튼 (L1/L2/+와 8px 분리 + 항상 이미지 안쪽으로 굽어짐) */
+.ov-side-layers .ov-slay-btn.is-magnet {
+  display: inline-flex !important; align-items: center; justify-content: center;
+  background: rgba(15, 23, 42, 0.42) !important;
+}
+.ov-side-layers .ov-slay-btn.is-magnet.active {
+  background: rgba(2, 132, 199, 0.84) !important;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.86) !important;
+  transform: scale(1.12) !important;
+}
+.ov-side-layers[data-dir="right"] .ov-slay-btn.is-magnet.has-sep,
+.ov-side-layers[data-dir="left"] .ov-slay-btn.is-magnet.has-sep {
+  margin-top: 8px !important;
+}
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn.is-magnet.has-sep,
+.ov-side-layers[data-dir="top"] .ov-slay-btn.is-magnet.has-sep {
+  margin-left: 8px !important;
+}
+.ov-mag-svg { width: 13px; height: 13px; display: block; pointer-events: none; transition: transform .18s ease; }
+.ov-side-layers[data-dir="right"] .ov-mag-svg { transform: rotate(-90deg); }
+.ov-side-layers[data-dir="left"] .ov-mag-svg { transform: rotate(90deg); }
+.ov-side-layers[data-dir="bottom"] .ov-mag-svg { transform: rotate(0deg); }
+.ov-side-layers[data-dir="top"] .ov-mag-svg { transform: rotate(180deg); }
+/* === PICBOX_V278_END === */

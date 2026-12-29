@@ -32,7 +32,7 @@ window.OverlayEditor = (function () {
   const stickerImgCache = new Map();
   window.addEventListener('app:logout', () => { stickerImgCache.clear(); doubleExpImg = null; lastAutoNumTpl = null; stopBlinkTimer(); });
 
-  let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '';
+  let undoStack = [], redoStack = [], snapLines = [], lastSnapKey = '', snapEnabled = false;
   let rafId = 0, dirty = false, ready = false, resizeObs = null;
   let onChangeCb = null, onSelectCb = null, onInlineEditCb = null, onShapePhotoCb = null;
   let drag = null, liveResizeBadge = '', dupHold = null, dupHoldRaf = 0, pendingPhotoItem = null, lastTap = { time: 0, id: null };
@@ -377,14 +377,22 @@ window.OverlayEditor = (function () {
     }
   }
 
+  function makeMagnetSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ov-mag-svg');
+    const add = (tag, attrs) => { const n = document.createElementNS(ns, tag); Object.keys(attrs).forEach((k) => n.setAttribute(k, String(attrs[k]))); s.appendChild(n); };
+    add('path', { d: 'M7 4v8a5 5 0 0 0 10 0V4', fill: 'none', stroke: '#ef4444', 'stroke-width': 3.4, 'stroke-linecap': 'butt' });
+    add('rect', { x: 5.3, y: 3.2, width: 3.4, height: 3.2, rx: 0.6, fill: '#f1f5f9' });
+    add('rect', { x: 15.3, y: 3.2, width: 3.4, height: 3.2, rx: 0.6, fill: '#f1f5f9' });
+    return s;
+  }
   function syncSideLayerTabs() {
     if (!sideLayerBar) return;
-    const show = !!(ready && baseCanvas && !compareOrig && canvasMode.mode === 'draw' && stageW > 40 && stageH > 40);
+    const show = !!(ready && baseCanvas && !compareOrig && stageW > 40 && stageH > 40);
     sideLayerBar.classList.toggle('hidden', !show);
     if (!show) return;
-    const list = getDrawLayers(false);
-    const activeId = filterCfg.activeDrawLayer || '';
-    const maxLy = window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2;
+    const isDraw = canvasMode.mode === 'draw';
     const vr = getViewImgRect();
     const clL = Math.max(0, vr.x), clR = Math.min(stageW, vr.x + vr.w);
     const clT = Math.max(0, vr.y), clB = Math.min(stageH, vr.y + vr.h);
@@ -411,26 +419,46 @@ window.OverlayEditor = (function () {
       sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y))) + 'px';
     }
     sideLayerBar.textContent = '';
-    list.forEach((ly) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ov-slay-btn' + (ly.id === activeId ? ' active' : '') + (ly.visible === false ? ' muted' : '');
-      btn.textContent = ly.id;
-      btn.title = ly.name + (ly.visible === false ? ' (안보기)' : ' 작업 선택');
-      btn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-      btn.addEventListener('click', (ev) => { ev.stopPropagation(); setActiveDrawLayer(ly.id); });
-      sideLayerBar.appendChild(btn);
-    });
-    if (list.length < maxLy) {
-      const bAdd = document.createElement('button');
-      bAdd.type = 'button';
-      bAdd.className = 'ov-slay-btn is-add';
-      bAdd.textContent = '+';
-      bAdd.title = list.length === 0 ? '레이어 1 추가' : '레이어 2 추가';
-      bAdd.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-      bAdd.addEventListener('click', (ev) => { ev.stopPropagation(); addDrawLayer(); });
-      sideLayerBar.appendChild(bAdd);
+    if (isDraw) {
+      const list = getDrawLayers(false);
+      const activeId = filterCfg.activeDrawLayer || '';
+      const maxLy = window.DrawEngine ? window.DrawEngine.MAX_LAYERS : 2;
+      list.forEach((ly) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ov-slay-btn' + (ly.id === activeId ? ' active' : '') + (ly.visible === false ? ' muted' : '');
+        btn.textContent = ly.id;
+        btn.title = ly.name + (ly.visible === false ? ' (안보기)' : ' 작업 선택');
+        btn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        btn.addEventListener('click', (ev) => { ev.stopPropagation(); setActiveDrawLayer(ly.id); });
+        sideLayerBar.appendChild(btn);
+      });
+      if (list.length < maxLy) {
+        const bAdd = document.createElement('button');
+        bAdd.type = 'button';
+        bAdd.className = 'ov-slay-btn is-add';
+        bAdd.textContent = '+';
+        bAdd.title = list.length === 0 ? '레이어 1 추가' : '레이어 2 추가';
+        bAdd.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        bAdd.addEventListener('click', (ev) => { ev.stopPropagation(); addDrawLayer(); });
+        sideLayerBar.appendChild(bAdd);
+      }
     }
+    const bMag = document.createElement('button');
+    bMag.type = 'button';
+    bMag.className = 'ov-slay-btn is-magnet' + (isDraw ? ' has-sep' : '') + (snapEnabled ? ' active' : '');
+    bMag.title = snapEnabled ? '자석 정렬 ON (클릭 시 해제)' : '자석 정렬 OFF (클릭 시 중앙 흡착)';
+    bMag.setAttribute('aria-pressed', snapEnabled ? 'true' : 'false');
+    bMag.appendChild(makeMagnetSvg());
+    bMag.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    bMag.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      snapEnabled = !snapEnabled;
+      if (!snapEnabled) { snapLines = []; lastSnapKey = ''; }
+      syncSideLayerTabs(); requestDraw();
+      if (onToastCb) onToastCb(snapEnabled ? '자석 정렬 ON (중앙 흡착)' : '자석 정렬 OFF (자유 이동)');
+    });
+    sideLayerBar.appendChild(bMag);
   }
   function initDrawCursorPos() {
     if (!window.DrawEngine || !(stageW > 0 && stageH > 0)) return;
@@ -771,9 +799,11 @@ window.OverlayEditor = (function () {
     }
     return { lines: measured, maxW, totalH, maxFontPx };
   }
-  function drawRichLines(c, m, bgStyle, fallbackColor, align, shadowOn, customBgColor, customBgAlpha, strokePad, shadowAmt) {
+  function drawRichLines(c, m, bgStyle, fallbackColor, align, shadowOn, customBgColor, customBgAlpha, strokePad, shadowAmt, strokeOnFlag) {
     const stMul = (strokePad != null ? Math.max(0, Math.min(300, Number(strokePad))) : 100) / 100;
     const shMul = (shadowAmt != null ? Math.max(0, Math.min(300, Number(shadowAmt))) : 100) / 100;
+    const doStroke = (strokeOnFlag !== undefined ? !!strokeOnFlag : (bgStyle === 'stroke')) && stMul > 0.01;
+    const doShadow = (strokeOnFlag !== undefined ? !!shadowOn : (shadowOn || bgStyle === 'none')) && shMul > 0.01;
     let curY = -m.totalH * 0.5;
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (let li = 0; li < m.lines.length; li++) {
@@ -782,9 +812,9 @@ window.OverlayEditor = (function () {
       for (let si = 0; si < ln.segs.length; si++) {
         const seg = ln.segs[si], col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
         c.save(); c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
-        if ((shadowOn || bgStyle === 'none') && shMul > 0.01) { c.shadowColor = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.68)'; c.shadowBlur = Math.max(0.8, seg.fpx * (shadowOn ? 0.18 : 0.11) * shMul); c.shadowOffsetY = Math.max(0.4, seg.fpx * (shadowOn ? 0.08 : 0.04) * shMul); }
+        if (doShadow) { c.shadowColor = light ? 'rgba(0,0,0,0.64)' : 'rgba(255,255,255,0.70)'; c.shadowBlur = Math.max(0.8, seg.fpx * (shadowOn ? 0.18 : 0.11) * shMul); c.shadowOffsetY = Math.max(0.4, seg.fpx * (shadowOn ? 0.08 : 0.04) * shMul); }
         const emRe = /(?:[\u2600-\u27BF\u2B50\u2B55\u231A-\u23FA\u25AA-\u25FE\u2934-\u2935\u3030\u303D\u3297\u3299]|[\uD83C-\uDBFF][\uDC00-\uDFFF])(?:\uFE0F|\u200D(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])\uFE0F?)*/g;
-        if (bgStyle === 'stroke' && stMul > 0.01) {
+        if (doStroke) {
           let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
           if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${customBgAlpha != null ? customBgAlpha : 0.9})`; }
           c.strokeStyle = stCol; c.lineWidth = Math.max(0.4, seg.fpx * 0.14 * stMul);
@@ -969,7 +999,8 @@ window.OverlayEditor = (function () {
       if (bgs === 'rectBg') { c.fillStyle = bgFill; c.fillRect(-box.w * 0.5, -box.h * 0.5, box.w, box.h); }
       else if (bgs === 'roundBg') { const rr = Math.min(box.h * 0.44, Math.min(16, box.h * 0.24) * Math.max(0.5, Math.min(1.9, box.bgScale || 1))); drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, rr); c.fillStyle = bgFill; c.fill(); }
       else if (bgs === 'pill') { drawRoundRectPath(c, -box.w * 0.5, -box.h * 0.5, box.w, box.h, box.h * 0.5); c.fillStyle = bgFill; c.fill(); }
-      drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha, it.strokePad, it.shadowAmt);
+      const useStroke = it.strokeOn !== undefined ? !!it.strokeOn : (bgs === 'stroke');
+      drawRichLines(c, box.rich, bgs, col, it.align || 'center', !!it.shadow, it.bgColor, bgAlpha, it.strokePad, it.shadowAmt, useStroke);
     } else if (it.kind === 'emoji') {
       const sz = Math.max(18, box.w * 0.86);
       c.font = sz + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.emoji || '😊', 0, sz * 0.04);
@@ -1593,7 +1624,7 @@ window.OverlayEditor = (function () {
     if (drag.kind === 'move') {
       if (Math.abs(vpt.x - drag.startX) > 2 || Math.abs(vpt.y - drag.startY) > 2) drag.moved = true;
       let nx = Math.max(0.03, Math.min(0.97, drag.origX + (vpt.x - drag.startX) / Math.max(1, imgRect.w))), ny = Math.max(0.03, Math.min(0.97, drag.origY + (vpt.y - drag.startY) / Math.max(1, imgRect.h)));
-      const sl = []; if (Math.abs(nx - 0.5) <= SNAP_PX / Math.max(1, imgRect.w)) { nx = 0.5; sl.push('v'); } if (Math.abs(ny - 0.5) <= SNAP_PX / Math.max(1, imgRect.h)) { ny = 0.5; sl.push('h'); }
+      const sl = []; if (snapEnabled) { if (Math.abs(nx - 0.5) <= SNAP_PX / Math.max(1, imgRect.w)) { nx = 0.5; sl.push('v'); } if (Math.abs(ny - 0.5) <= SNAP_PX / Math.max(1, imgRect.h)) { ny = 0.5; sl.push('h'); } }
       snapLines = sl; const key = sl.join('|'); if (key && key !== lastSnapKey && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} } lastSnapKey = key;
       it.x = nx; it.y = ny; requestDraw();
     } else if (drag.kind === 'resize') {
@@ -1798,8 +1829,32 @@ window.OverlayEditor = (function () {
     const runs = Array.isArray(textOrRuns) ? cloneRuns(textOrRuns) : [{ text: String(textOrRuns || ''), fontFamily: fam, color: (style && style.color) || '#ffffff', bold: style && style.bold !== undefined ? !!style.bold : false, sizeRatio: baseRatio }];
     const plain = runs.map((r) => r.text).join(''); if (!plain.trim()) return null;
     pushUndo();
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5, maxWidthRatio: (style && style.maxWidthRatio != null) ? Math.max(0.22, Math.min(0.94, Number(style.maxWidthRatio))) : 0.86, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false, bgStyle: (style && style.bgStyle) || 'stroke', bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, strokePad: (style && style.strokePad != null) ? Number(style.strokePad) : 100, shadowAmt: (style && style.shadowAmt != null) ? Number(style.shadowAmt) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85, lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3, align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100, isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp) };
-    if (ctx && imgRect.w > 40 && imgRect.h > 40) { const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h), maxH = imgRect.h * 0.84; if (box.h > maxH) { const k = Math.max(0.20, maxH / Math.max(1, box.h)); item.fontRatio = Math.max(0.01, item.fontRatio * k); item.runs.forEach((r) => { r.sizeRatio = Math.max(0.01, (r.sizeRatio || item.fontRatio) * k); }); } }
+    const initBg = (style && style.bgStyle) || 'stroke';
+    const initStrokeOn = (style && style.strokeOn !== undefined) ? !!style.strokeOn : (initBg === 'stroke');
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'text', text: plain, runs, x: (style && style.x != null) ? Number(style.x) : 0.5, y: (style && style.y != null) ? Number(style.y) : 0.5, maxWidthRatio: (style && style.maxWidthRatio != null) ? Math.max(0.22, Math.min(0.94, Number(style.maxWidthRatio))) : 0.86, fontRatio: baseRatio, fontFamily: fam, bold: style && style.bold !== undefined ? !!style.bold : false, bgStyle: initBg, strokeOn: initStrokeOn, bgPad: (style && style.bgPad != null) ? Number(style.bgPad) : 100, strokePad: (style && style.strokePad != null) ? Number(style.strokePad) : 100, shadowAmt: (style && style.shadowAmt != null) ? Number(style.shadowAmt) : 100, bgColor: (style && style.bgColor) || '', bgOpacity: (style && style.bgOpacity != null) ? Number(style.bgOpacity) : 85, lineHeight: (style && style.lineHeight != null) ? Number(style.lineHeight) : 1.3, align: (style && style.align) || 'center', shadow: !!(style && style.shadow), color: (style && style.color) || '#ffffff', rot: (style && style.rot != null) ? Number(style.rot) : 0, opacity: Number(style && style.opacity) || 100, isAutoNum: !!(style && style.isAutoNum), isDateStamp: !!(style && style.isDateStamp) };
+    if (ctx && imgRect.w > 40 && imgRect.h > 40) {
+      const box = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h), maxH = imgRect.h * 0.84;
+      if (box.h > maxH) { const k = Math.max(0.20, maxH / Math.max(1, box.h)); item.fontRatio = Math.max(0.01, item.fontRatio * k); item.runs.forEach((r) => { r.sizeRatio = Math.max(0.01, (r.sizeRatio || item.fontRatio) * k); }); }
+      if ((!style || (style.x == null && style.y == null)) && !item.isAutoNum && !item.isDateStamp && items.length > 0) {
+        const nb = measureItemBoxPx(ctx, item, imgRect.w, imgRect.h);
+        const nw = Math.min(0.92, nb.w / Math.max(1, imgRect.w)), nh = Math.min(0.84, nb.h / Math.max(1, imgRect.h));
+        const pad = 0.025, exBoxes = items.map((ex) => { const eb = measureItemBoxPx(ctx, ex, imgRect.w, imgRect.h); return { x: ex.x, y: ex.y, w: eb.w / Math.max(1, imgRect.w) + pad, h: eb.h / Math.max(1, imgRect.h) + pad }; });
+        const ovArea = (cx, cy) => { let s = 0; for (let i = 0; i < exBoxes.length; i++) { const e = exBoxes[i]; const ox = Math.max(0, Math.min(cx + nw * 0.5, e.x + e.w * 0.5) - Math.max(cx - nw * 0.5, e.x - e.w * 0.5)); const oy = Math.max(0, Math.min(cy + nh * 0.5, e.y + e.h * 0.5) - Math.max(cy - nh * 0.5, e.y - e.h * 0.5)); s += ox * oy; } return s; };
+        const clampX = (v) => (nw >= 0.88 ? 0.5 : Math.max(nw * 0.5 + 0.03, Math.min(1 - nw * 0.5 - 0.03, v)));
+        const clampY = (v) => (nh >= 0.84 ? 0.5 : Math.max(nh * 0.5 + 0.03, Math.min(1 - nh * 0.5 - 0.03, v)));
+        const cands = [{ x: 0.5, y: 0.5 }];
+        const selEx = items.find((x) => x.id === selectedId) || items[items.length - 1];
+        if (selEx) { const sb = measureItemBoxPx(ctx, selEx, imgRect.w, imgRect.h), sh = sb.h / Math.max(1, imgRect.h); cands.push({ x: selEx.x, y: selEx.y + sh * 0.5 + nh * 0.5 + 0.045 }, { x: selEx.x, y: selEx.y - sh * 0.5 - nh * 0.5 - 0.045 }); }
+        [0.20, 0.34, 0.66, 0.80, 0.50].forEach((cy) => { [0.50, 0.28, 0.72].forEach((cx) => cands.push({ x: cx, y: cy })); });
+        let bestX = 0.5, bestY = 0.5, bestA = Infinity;
+        for (let ci = 0; ci < cands.length; ci++) {
+          const cx = clampX(cands[ci].x), cy = clampY(cands[ci].y), a = ovArea(cx, cy);
+          if (a < 0.0001) { bestX = cx; bestY = cy; bestA = 0; break; }
+          if (a < bestA) { bestA = a; bestX = cx; bestY = cy; }
+        }
+        item.x = Math.round(bestX * 1000) / 1000; item.y = Math.round(bestY * 1000) / 1000;
+      }
+    }
     items.push(item); selectedId = item.id; if (item.isAutoNum) syncAutoNumTpl(item); preloadRunFonts(runs); notifySelect(); notifyChange(true); requestDraw(); return item;
   }
   function getAutoNumItem() { const it = items.find((x) => x.kind === 'text' && x.isAutoNum); return it ? cloneItems([it])[0] : (lastAutoNumTpl ? cloneItems([lastAutoNumTpl])[0] : null); }
@@ -1825,7 +1880,7 @@ window.OverlayEditor = (function () {
     if (patch.fontSize != null && it.kind === 'text') { const nextR = Math.max(0.01, Math.min(0.30, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.005, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.01, Math.min(0.30, (r.sizeRatio || nextR) * mult)); }); }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;
@@ -1947,6 +2002,7 @@ window.OverlayEditor = (function () {
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas,
     setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly,
+    getSnap: () => snapEnabled, setSnap: (on) => { snapEnabled = !!on; if (!snapEnabled) { snapLines = []; lastSnapKey = ''; } syncSideLayerTabs(); requestDraw(); return snapEnabled; },
     getDrawLayerState, addDrawLayer, setActiveDrawLayer, toggleDrawLayerVisible, setDrawLayerOpacity, swapDrawLayers, deleteDrawLayer,
     getCutState, setCutMode, commitCutout, cancelCutout, resetCutSelection: initCutSelection
   };

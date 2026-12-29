@@ -1485,7 +1485,7 @@ window.ProStudio = (function () {
       const txtCol = ph.color || '#111827', hm = String(txtCol).replace('#', '');
       const isBrightTxt = hm.length === 6 && (parseInt(hm.slice(0,2),16)*0.299 + parseInt(hm.slice(2,4),16)*0.587 + parseInt(hm.slice(4,6),16)*0.114) > 158;
       const hasBox = (ph.bgStyle === 'rectBg' || ph.bgStyle === 'roundBg' || ph.bgStyle === 'pill');
-      const chipBg = (hasBox && ph.bgColor && ph.bgColor !== 'transparent') ? ph.bgColor : (isBrightTxt ? '#1e293b' : '#eef2f6');
+      const chipBg = (hasBox && ph.bgColor && ph.bgColor !== 'transparent') ? ph.bgColor : (isBrightTxt ? '#334155' : '#f5f7fa');
       tag.style.backgroundColor = chipBg;
       tag.style.borderRadius = ph.bgStyle === 'rectBg' ? '4px' : (ph.bgStyle === 'roundBg' ? '7px' : '99px');
       const bUse = el('button', 'ps-mp-use'); bUse.type = 'button'; bUse.title = ph.text;
