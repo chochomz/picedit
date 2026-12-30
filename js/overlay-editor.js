@@ -14,6 +14,18 @@ window.OverlayEditor = (function () {
   let stagePointers = new Map(), stagePinch = null, activeDrawStroke = null, viewAnimRaf = 0;
   let onDrawColorPickCb = null, onDrawLayerChangeCb = null, onViewChangeCb = null, onToastCb = null, onPencilAutoCb = null, sideLayerBar = null;
   let cutState = null, stabPt = null, brushThrottleTimer = 0, pendingTouch = null, pendingTouchTimer = 0, preDragCursor = null, cropApplied = false;
+  let outputMeta = { mmW: 0, mmH: 0, targetW: 0, targetH: 0, dpi: 300 };
+  function formatOutputMmLabel() {
+    const dpi = Math.max(72, Number(outputMeta.dpi) || 300);
+    let mw = Number(outputMeta.mmW) || 0, mh = Number(outputMeta.mmH) || 0;
+    if (!(mw > 0 && mh > 0)) {
+      const tw = Number(outputMeta.targetW) || baseW || 0, th = Number(outputMeta.targetH) || baseH || 0;
+      if (tw > 0 && th > 0) { mw = (tw / dpi) * 25.4; mh = (th / dpi) * 25.4; }
+    }
+    if (!(mw > 0 && mh > 0)) return '';
+    const fmt = (v) => { const r = Math.round(v * 10) / 10; return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1); };
+    return fmt(mw) + '×' + fmt(mh) + 'mm';
+  }
   function clearPendingTouch() { if (pendingTouchTimer) { clearTimeout(pendingTouchTimer); pendingTouchTimer = 0; } pendingTouch = null; }
   function flushPendingTouch() { if (!pendingTouch) return false; const fn = pendingTouch.exec; clearPendingTouch(); if (stagePointers.size === 1 && !stagePinch && fn) { fn(); return true; } return false; }
   function getClampedTouchPad() { return { x: (stageW > 52) ? Math.max(22, Math.min(stageW - 22, drawCursor.padX)) : drawCursor.padX, y: (stageH > 58) ? Math.max(22, Math.min(stageH - 30, drawCursor.padY)) : drawCursor.padY }; }
@@ -595,7 +607,7 @@ window.OverlayEditor = (function () {
   }
   function setDrawZoom(z) {
     stopViewAnim();
-    const nz = Math.max(1, Math.min(4.5, Number(z) || 1));
+    const nz = Math.max(1, Math.min(7.0, Number(z) || 1));
     if (nz <= 1.01) { animateResetView(); return 1; }
     drawView.zoom = nz; clampViewPan(); syncSideLayerTabs(); requestDraw(); return drawView.zoom;
   }
@@ -858,8 +870,8 @@ window.OverlayEditor = (function () {
 
   function normalizeRuns(runs, fallbackText, fb) {
     const f = fb || {};
-    if (Array.isArray(runs) && runs.length) return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none', align: r.align || f.align || '' }));
-    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10, underline: f.underline || 'none', align: f.align || '' }];
+    if (Array.isArray(runs) && runs.length) return runs.map((r) => ({ text: String(r.text != null ? r.text : ''), fontFamily: r.fontFamily || f.fontFamily || "'Noto Sans KR', sans-serif", color: r.color || f.color || '#ffffff', bold: r.bold !== undefined ? !!r.bold : (f.bold !== undefined ? !!f.bold : false), sizeRatio: Number(r.sizeRatio) || f.fontRatio || 0.10, underline: r.underline || f.underline || 'none', ulColor: r.ulColor || f.ulColor || '', align: r.align || f.align || '' }));
+    return [{ text: String(fallbackText != null ? fallbackText : ''), fontFamily: f.fontFamily || "'Noto Sans KR', sans-serif", color: f.color || '#ffffff', bold: f.bold !== undefined ? !!f.bold : false, sizeRatio: f.fontRatio || 0.10, underline: f.underline || 'none', ulColor: f.ulColor || '', align: f.align || '' }];
   }
   function splitRunsToLines(runs) {
     const lines = [[]];
@@ -881,7 +893,7 @@ window.OverlayEditor = (function () {
       return [{ segs: out, lineW: lw, align: paraAlign }];
     }
     const lines = []; let curSegs = [], curW = 0;
-    const sameStyle = (a, b) => a && b && a.fontFamily === b.fontFamily && a.color === b.color && !!a.bold === !!b.bold && (a.underline || 'none') === (b.underline || 'none') && Math.abs((a.fpx || 0) - (b.fpx || 0)) < 0.05;
+    const sameStyle = (a, b) => a && b && a.fontFamily === b.fontFamily && a.color === b.color && !!a.bold === !!b.bold && (a.underline || 'none') === (b.underline || 'none') && (a.ulColor || '') === (b.ulColor || '') && Math.abs((a.fpx || 0) - (b.fpx || 0)) < 0.05;
     const pushTok = (s, fpx, text, tw) => {
       if (!text) return;
       const last = curSegs[curSegs.length - 1];
@@ -1004,7 +1016,7 @@ window.OverlayEditor = (function () {
         if (seg.underline && seg.underline !== 'none' && seg.w > 1) {
           const ulW = Math.max(0.45, seg.fpx * 0.058);
           const safeMaxY = ly + Math.min(ln.lineH * 0.44, seg.fpx * 0.51);
-          c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = col; c.lineWidth = ulW; c.lineCap = 'butt';
+          c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = seg.ulColor || col; c.lineWidth = ulW; c.lineCap = 'butt';
           if (seg.underline === 'dashed') c.setLineDash([Math.max(1.4, seg.fpx * 0.22), Math.max(1.0, seg.fpx * 0.15)]); else c.setLineDash([]);
           if (seg.underline === 'double') {
             const gap = Math.max(0.85, Math.min(ulW * 1.9, seg.fpx * 0.12));
@@ -1339,11 +1351,12 @@ window.OverlayEditor = (function () {
   function drawCropOverlay() {
     const cr = (filterCfg.geo && filterCfg.geo.cropRect) || { x: 0, y: 0, w: 1, h: 1 };
     const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h;
+    const iz = 1 / Math.max(1, drawView.zoom || 1);
     ctx.save(); ctx.fillStyle = 'rgba(15,23,42,0.58)'; ctx.beginPath(); ctx.rect(imgRect.x, imgRect.y, imgRect.w, imgRect.h); ctx.rect(cx, cy, cw, ch); ctx.fill('evenodd');
-    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, cw, ch);
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2 * iz; ctx.strokeRect(cx, cy, cw, ch);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1 * iz; ctx.setLineDash([3 * iz, 3 * iz]);
     ctx.beginPath(); ctx.moveTo(cx + cw / 3, cy); ctx.lineTo(cx + cw / 3, cy + ch); ctx.moveTo(cx + (cw * 2) / 3, cy); ctx.lineTo(cx + (cw * 2) / 3, cy + ch); ctx.moveTo(cx, cy + ch / 3); ctx.lineTo(cx + cw, cy + ch / 3); ctx.moveTo(cx, cy + (ch * 2) / 3); ctx.lineTo(cx + cw, cy + (ch * 2) / 3); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#facc15'; [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(([hx, hy]) => { ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke(); });
+    ctx.fillStyle = '#facc15'; [[cx, cy], [cx + cw, cy], [cx, cy + ch], [cx + cw, cy + ch]].forEach(([hx, hy]) => { ctx.beginPath(); ctx.arc(hx, hy, 6.5 * iz, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5 * iz; ctx.stroke(); });
     ctx.restore();
   }
 
@@ -1393,13 +1406,14 @@ window.OverlayEditor = (function () {
         ctx.drawImage(srcDraw, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
       }
 
+      const gIz = 1 / Math.max(1, drawView.zoom || 1);
       if (!compareOrig && canvasMode.mode === 'rotate') {
-        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.52)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.52)'; ctx.lineWidth = 1 * gIz; ctx.setLineDash([4 * gIz, 3 * gIz]);
         for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y); ctx.lineTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y + imgRect.h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(imgRect.x, imgRect.y + (imgRect.h * k) / 4); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + (imgRect.h * k) / 4); ctx.stroke(); }
         ctx.restore();
       }
       for (let i = 0; i < snapLines.length; i++) {
-        ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath();
+        ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4 * gIz; ctx.setLineDash([4 * gIz, 3 * gIz]); ctx.beginPath();
         if (snapLines[i] === 'v') { ctx.moveTo(imgRect.x + imgRect.w * 0.5, imgRect.y); ctx.lineTo(imgRect.x + imgRect.w * 0.5, imgRect.y + imgRect.h); }
         else { ctx.moveTo(imgRect.x, imgRect.y + imgRect.h * 0.5); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + imgRect.h * 0.5); }
         ctx.stroke(); ctx.restore();
@@ -1427,9 +1441,16 @@ window.OverlayEditor = (function () {
         }
       }
       if (zoomed && !compareOrig) {
-        ctx.save(); drawRoundRectPath(ctx, 6, 6, 42, 18, 99); ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fill();
-        ctx.fillStyle = '#e2e8f0'; ctx.font = '800 9.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(drawView.zoom.toFixed(1) + 'x', 27, 15.5); ctx.restore();
+        const zTxt = drawView.zoom.toFixed(1) + 'x', mmTxt = formatOutputMmLabel();
+        ctx.save();
+        ctx.font = '800 9.5px monospace'; const zw = Math.ceil(ctx.measureText(zTxt).width);
+        ctx.font = '600 8.8px monospace'; const mw = mmTxt ? Math.ceil(ctx.measureText(mmTxt).width) : 0;
+        const pillW = mmTxt ? (zw + mw + 19) : (zw + 14);
+        drawRoundRectPath(ctx, 6, 6, pillW, 18, 99); ctx.fillStyle = 'rgba(15,23,42,0.72)'; ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = '800 9.5px monospace'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(zTxt, 13, 15.5);
+        if (mmTxt) { ctx.font = '600 8.8px monospace'; ctx.fillStyle = 'rgba(226,232,240,0.48)'; ctx.fillText(mmTxt, 13 + zw + 5, 15.5); }
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -1444,10 +1465,11 @@ window.OverlayEditor = (function () {
     return null;
   }
   function hitTestItem(pt) {
+    const iz = 1 / Math.max(1, drawView.zoom || 1);
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i], box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), { lx, ly } = toItemLocal(pt, it);
-      if (Math.abs(lx) <= box.w * 0.5 + 10 && Math.abs(ly) <= box.h * 0.5 + 10) return it;
-      if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16) return it; } }
+      if (Math.abs(lx) <= box.w * 0.5 + 10 * iz && Math.abs(ly) <= box.h * 0.5 + 10 * iz) return it;
+      if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16 * iz) return it; } }
     }
     return null;
   }
@@ -1795,7 +1817,7 @@ window.OverlayEditor = (function () {
       if (h === 'flipDir') { releasePtr(e.pointerId); flipSelectedAsym(); return; }
       if (h === 'dupC') { startDupHold(curSel.id, e.pointerId, pt.x, pt.y); return; }
       if (h === 'delete') { releasePtr(e.pointerId); deleteSelected(); return; }
-      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startRuns: cloneRuns(curSel.runs), moved: false }; return; }
+      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startLH: Number(curSel.lineHeight) || 1.3, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
     }
@@ -1837,7 +1859,7 @@ window.OverlayEditor = (function () {
       const now = performance.now(), dt = Math.max(8, now - stagePinch.lastT);
       stagePinch.shrinkVel = (dist - stagePinch.lastDist) / dt;
       stagePinch.lastDist = dist; stagePinch.lastT = now;
-      const nz = Math.max(0.75, Math.min(4.5, stagePinch.startZoom * (dist / stagePinch.startDist)));
+      const nz = Math.max(0.75, Math.min(7.0, stagePinch.startZoom * (dist / stagePinch.startDist)));
       const k = nz / Math.max(0.75, stagePinch.startZoom);
       drawView.zoom = nz;
       drawView.panX = stagePinch.startPanX * k + (midX - stagePinch.startMidX);
@@ -1940,7 +1962,7 @@ window.OverlayEditor = (function () {
       if (activeDrawStroke && activeLc && liveStrokeCanvas) {
         const evList = (drag.isPencil && typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
         const samples = (evList && evList.length) ? evList : [e];
-        const minStep = drag.isPencil ? Math.max(0.45, 0.7 / Math.max(1, drawView.zoom * 0.5)) : 1.6;
+        const minStep = drag.isPencil ? Math.max(0.25, 0.7 / Math.max(1, drawView.zoom * 0.5)) : Math.max(0.45, 1.6 / Math.max(1, drawView.zoom * 0.5));
         const stabLv = drag.isPencil ? (canvasMode.stabilizer != null ? Number(canvasMode.stabilizer) : 1) : 0;
         for (let si = 0; si < samples.length; si++) {
           const se = samples[si], spt = getLocalPt(se);
@@ -1991,12 +2013,30 @@ window.OverlayEditor = (function () {
       const axisMax = Math.max(Math.abs(loc.lx) / drag.startLocLx, Math.abs(loc.ly) / drag.startLocLy);
       const mult = proj <= 0.05 ? 0.05 : Math.max(0.05, Math.min(6, proj * 0.72 + axisMax * 0.28));
       if (it.kind === 'text') {
-        const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * mult));
-        const ratio = clamped / Math.max(0.005, drag.startFontRatio);
-        it.fontRatio = clamped;
-        it.maxWidthRatio = Math.max(0.14, Math.min(0.94, (drag.startMaxW || 0.86) * ratio));
-        if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.01, Math.min(0.30, (r.sizeRatio || drag.startFontRatio) * ratio)) }));
-        liveResizeBadge = '크기 ' + Math.max(2, Math.min(60, Math.round(clamped * 200)));
+        const dlx = loc.lx - (drag.startLocX || 0), dly = loc.ly - (drag.startLocY || 0);
+        const adx = Math.abs(dlx), ady = Math.abs(dly);
+        if (!drag.textAxis && Math.hypot(dlx, dly) >= 6 / Math.max(1, drawView.zoom || 1)) {
+          if (it.align !== 'vertical' && adx >= ady * 1.75) drag.textAxis = 'width';
+          else if (ady >= adx * 1.85) drag.textAxis = 'lh';
+          else drag.textAxis = 'scale';
+        }
+        const ax = drag.textAxis || 'scale';
+        if (ax === 'width') {
+          const nextW = Math.max(0.16, Math.min(0.94, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w)));
+          it.maxWidthRatio = Math.round(nextW * 1000) / 1000;
+          liveResizeBadge = '폭 ' + Math.round(it.maxWidthRatio * 100) + '%';
+        } else if (ax === 'lh') {
+          const nextLH = Math.max(0.66, Math.min(2.00, (drag.startLH || 1.3) + (dly / Math.max(40, imgRect.h * 0.32))));
+          it.lineHeight = Math.round(nextLH * 100) / 100;
+          liveResizeBadge = '줄간 ' + it.lineHeight.toFixed(2);
+        } else {
+          const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * mult));
+          const ratio = clamped / Math.max(0.005, drag.startFontRatio);
+          it.fontRatio = clamped;
+          it.maxWidthRatio = Math.max(0.16, Math.min(0.94, (drag.startMaxW || 0.86) * ratio));
+          if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.01, Math.min(0.30, (r.sizeRatio || drag.startFontRatio) * ratio)) }));
+          liveResizeBadge = '크기 ' + Math.max(2, Math.min(60, Math.round(clamped * 200)));
+        }
       } else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, drag.startSize * mult)); }
       else if (it.kind === 'stickerImg') { it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = Math.max(0.06, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
       else { const isAr = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow' || it.shape === 'dotArrow'); it.w = Math.max(isAr ? 0.04 : 0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = isAr ? Math.max(0.05, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
@@ -2097,7 +2137,7 @@ window.OverlayEditor = (function () {
     if (!ready || !baseCanvas || compareOrig) return;
     e.preventDefault(); stopViewAnim();
     const pt = getLocalPt(e), factor = e.deltaY < 0 ? 1.14 : 0.86;
-    const nz = Math.max(0.85, Math.min(4.5, drawView.zoom * factor));
+    const nz = Math.max(0.85, Math.min(7.0, drawView.zoom * factor));
     if (nz <= 1.03 && e.deltaY > 0) { animateResetView(); return; }
     const k = nz / Math.max(1, drawView.zoom), cx = imgRect.x + imgRect.w * 0.5, cy = imgRect.y + imgRect.h * 0.5;
     drawView.panX = (drawView.panX + cx - pt.x) * k + pt.x - cx;
@@ -2249,7 +2289,7 @@ window.OverlayEditor = (function () {
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
     ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'dotTailStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
-    if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); }
+    if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); if (patch.ulColor !== undefined) it.runs.forEach((r) => { r.ulColor = patch.ulColor; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;
   }
@@ -2376,7 +2416,7 @@ window.OverlayEditor = (function () {
     sampleItemBgHex(id) { const it = items.find((x) => x.id === (id || selectedId)); const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas; if (!it || !src || !window.DrawEngine || !window.DrawEngine.sampleColorAt) return ''; return window.DrawEngine.sampleColorAt(src, getVisibleLayerEntries(), it.x, it.y, 2); },
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas,
-    setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly,
+    setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly, setOutputMeta(m) { outputMeta = Object.assign({ mmW: 0, mmH: 0, targetW: 0, targetH: 0, dpi: 300 }, m || {}); requestDraw(); },
     getSnap: () => snapEnabled, setSnap: (on) => { snapEnabled = !!on; if (!snapEnabled) { snapLines = []; lastSnapKey = ''; } syncSideLayerTabs(); requestDraw(); return snapEnabled; },
     getDrawLayerState, addDrawLayer, setActiveDrawLayer, toggleDrawLayerVisible, setDrawLayerOpacity, swapDrawLayers, deleteDrawLayer,
     getCutState, setCutMode, commitCutout, cancelCutout, resetCutSelection: initCutSelection

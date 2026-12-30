@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.2';
+  window.__PICBOX_VER = '2.8.3';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -15,7 +15,7 @@
     ovStyle: {
       tab: 'shape', color: '#ef4444', bgColor: '', bgOpacity: 85, colorTarget: 'text',
       inlineAdjMode: 'size', lineHeight: 1.3, strokeWidth: 3, fill: false,
-      fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: false, underline: 'none', align: 'center',
+      fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: false, underline: 'none', ulColor: '', align: 'center',
       bgStyle: 'stroke', strokeOn: true, bgPad: 100, strokePad: 100, shadowAmt: 100, sizeSliderMode: '', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 12, maskMode: 'mosaic', maskAmt: 0
     }
   };
@@ -302,15 +302,15 @@
     }
   }
   function extractRunsFromRichEl(rootEl, fallbackStyle) {
-    const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', align: state.ovStyle.align || 'center', sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
+    const fb = fallbackStyle || { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, underline: state.ovStyle.underline || 'none', ulColor: state.ovStyle.ulColor || '', align: state.ovStyle.align || 'center', sizeRatio: Math.max(0.025, Math.min(0.25, (state.ovStyle.fontSize || 20) / 200)) };
     const runs = [];
-    const pushSeg = (text, st) => { if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return; const ul = st.underline || 'none', al = st.align || ''; const last = runs[runs.length - 1]; if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && (last.underline || 'none') === ul && (last.align || '') === al && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean; else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, underline: ul, align: al, sizeRatio: st.sizeRatio }); };
+    const pushSeg = (text, st) => { if (!text) return; const clean = text.replace(/\u200B/g, ''); if (!clean) return; const ul = st.underline || 'none', uc = st.ulColor || '', al = st.align || ''; const last = runs[runs.length - 1]; if (last && last.fontFamily === st.fontFamily && last.color === st.color && last.bold === st.bold && (last.underline || 'none') === ul && (last.ulColor || '') === uc && (last.align || '') === al && Math.abs(last.sizeRatio - st.sizeRatio) < 0.0005) last.text += clean; else runs.push({ text: clean, fontFamily: st.fontFamily, color: st.color, bold: !!st.bold, underline: ul, ulColor: uc, align: al, sizeRatio: st.sizeRatio }); };
     const walk = (node, curSt, isFirst) => {
       if (!node) return; if (node.nodeType === 3) { pushSeg(node.nodeValue || '', curSt); return; }
       if (node.nodeType !== 1) return; if (node.tagName === 'BR') { pushSeg('\n', curSt); return; }
       if ((node.tagName === 'DIV' || node.tagName === 'P') && !isFirst && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) pushSeg('\n', curSt);
       const nextSt = Object.assign({}, curSt);
-      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.01, Math.min(0.30, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
+      if (node.dataset) { if (node.dataset.font) nextSt.fontFamily = node.dataset.font; if (node.dataset.color) nextSt.color = node.dataset.color; if (node.dataset.bold !== undefined) nextSt.bold = (node.dataset.bold === '1'); if (node.dataset.ul) nextSt.underline = node.dataset.ul; if (node.dataset.ulColor !== undefined) nextSt.ulColor = node.dataset.ulColor; if (node.dataset.align) nextSt.align = node.dataset.align; if (node.dataset.sr) nextSt.sizeRatio = Math.max(0.01, Math.min(0.30, parseFloat(node.dataset.sr) || curSt.sizeRatio)); }
       const sanF = (f) => (window.ProStudio && window.ProStudio.sanitizeFontFamily ? window.ProStudio.sanitizeFontFamily(f) : f);
       if (node.tagName === 'FONT') { const fc = node.getAttribute('face'), cl = node.getAttribute('color'); if (fc && !node.dataset.font) nextSt.fontFamily = sanF(fc); if (cl && !node.dataset.color) { const hx = rgbToHex(cl); if (hx) nextSt.color = hx; } }
       if (node.style) { if (node.style.fontFamily && !node.dataset.font) nextSt.fontFamily = sanF(node.style.fontFamily); if (node.style.color && !node.dataset.color) { const hx = rgbToHex(node.style.color); if (hx) nextSt.color = hx; } if (node.style.fontWeight && !node.dataset.bold) nextSt.bold = (node.style.fontWeight === 'bold' || parseInt(node.style.fontWeight, 10) >= 600); if (node.style.textAlign && !node.dataset.align) nextSt.align = node.style.textAlign; }
@@ -323,8 +323,9 @@
   function createStyledSpan(text, st, isInline) {
     const sp = document.createElement('span');
     sp.dataset.font = st.fontFamily || state.ovStyle.fontFamily; sp.dataset.color = st.color || state.ovStyle.color;
-    sp.dataset.bold = st.bold ? '1' : '0'; sp.dataset.ul = st.underline || 'none'; sp.dataset.sr = String(st.sizeRatio || (state.ovStyle.fontSize / 200));
+    sp.dataset.bold = st.bold ? '1' : '0'; sp.dataset.ul = st.underline || 'none'; sp.dataset.ulColor = st.ulColor || ''; sp.dataset.sr = String(st.sizeRatio || (state.ovStyle.fontSize / 200));
     sp.style.fontFamily = sp.dataset.font; sp.style.color = sp.dataset.color; sp.style.fontWeight = st.bold ? '700' : '400';
+    if (sp.dataset.ulColor) sp.style.textDecorationColor = sp.dataset.ulColor;
     sp.style.fontSize = srToEditorPx(st.sizeRatio || (state.ovStyle.fontSize / 200), !!isInline) + 'px';
     sp.textContent = text; return sp;
   }
@@ -391,6 +392,7 @@
         if (sp.dataset.color) state.ovStyle.color = sp.dataset.color;
         if (sp.dataset.bold !== undefined) state.ovStyle.bold = (sp.dataset.bold === '1');
         if (sp.dataset.ul) state.ovStyle.underline = sp.dataset.ul;
+        state.ovStyle.ulColor = sp.dataset.ulColor || '';
         if (sp.dataset.sr) state.ovStyle.fontSize = Math.max(2, Math.min(60, Math.round(parseFloat(sp.dataset.sr) * 200)));
         syncWordBarUI(); syncTextColorTargetUI();
       }
@@ -405,7 +407,7 @@
     else if (savedRichRange && el.contains(savedRichRange.commonAncestorContainer)) { range = savedRichRange.cloneRange(); if (sel) { sel.removeAllRanges(); sel.addRange(range); } }
     if (!range) return false;
     if (range.collapsed) {
-      const st = { fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : state.ovStyle.fontFamily, color: patch.color !== undefined ? patch.color : state.ovStyle.color, bold: patch.bold !== undefined ? !!patch.bold : state.ovStyle.bold, underline: patch.underline !== undefined ? patch.underline : (state.ovStyle.underline || 'none'), sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : (state.ovStyle.fontSize / 200) };
+      const st = { fontFamily: patch.fontFamily !== undefined ? patch.fontFamily : state.ovStyle.fontFamily, color: patch.color !== undefined ? patch.color : state.ovStyle.color, bold: patch.bold !== undefined ? !!patch.bold : state.ovStyle.bold, underline: patch.underline !== undefined ? patch.underline : (state.ovStyle.underline || 'none'), ulColor: patch.ulColor !== undefined ? patch.ulColor : (state.ovStyle.ulColor || ''), sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : (state.ovStyle.fontSize / 200) };
       const sp = createStyledSpan('\u200B', st, isInline); range.insertNode(sp);
       if (sel) { const nr = document.createRange(); nr.setStart(sp.firstChild, 1); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRichRange = nr.cloneRange(); }
       return true;
@@ -427,12 +429,13 @@
             color: cur.dataset.color || state.ovStyle.color,
             bold: cur.dataset.bold !== undefined ? (cur.dataset.bold === '1') : !!state.ovStyle.bold,
             underline: cur.dataset.ul || state.ovStyle.underline || 'none',
+            ulColor: cur.dataset.ulColor || '',
             sizeRatio: cur.dataset.sr ? (parseFloat(cur.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200)) : ((state.ovStyle.fontSize || 20) / 200)
           };
         }
         cur = cur.parentNode;
       }
-      return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
+      return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', ulColor: state.ovStyle.ulColor || '', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
     };
     const styledSpans = [];
     for (let i = 0; i < targets.length; i++) {
@@ -449,13 +452,14 @@
         color: patch.color !== undefined ? patch.color : base.color,
         bold: patch.bold !== undefined ? !!patch.bold : base.bold,
         underline: patch.underline !== undefined ? patch.underline : base.underline,
+        ulColor: patch.ulColor !== undefined ? patch.ulColor : (base.ulColor || ''),
         sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : base.sizeRatio
       };
       const parent = node.parentNode;
       if (parent && parent.nodeType === 1 && parent.tagName === 'SPAN' && parent.childNodes.length === 1) {
         parent.dataset.font = merged.fontFamily; parent.dataset.color = merged.color;
-        parent.dataset.bold = merged.bold ? '1' : '0'; parent.dataset.ul = merged.underline; parent.dataset.sr = String(merged.sizeRatio);
-        parent.style.fontFamily = merged.fontFamily; parent.style.color = merged.color;
+        parent.dataset.bold = merged.bold ? '1' : '0'; parent.dataset.ul = merged.underline; parent.dataset.ulColor = merged.ulColor || ''; parent.dataset.sr = String(merged.sizeRatio);
+        parent.style.fontFamily = merged.fontFamily; parent.style.color = merged.color; parent.style.textDecorationColor = merged.ulColor || '';
         parent.style.fontWeight = merged.bold ? '700' : '400'; parent.style.fontSize = srToEditorPx(merged.sizeRatio, isInline) + 'px';
         styledSpans.push(parent);
       } else if (parent && parent.nodeType === 1 && parent.tagName === 'SPAN' && parent.parentNode) {
@@ -535,8 +539,8 @@
   function getCurTypingBase(ed) {
     if (pendingTypingStyle) return Object.assign({}, pendingTypingStyle);
     const sp = getCaretSpan(ed);
-    if (sp && sp.dataset) return { fontFamily: sp.dataset.font || state.ovStyle.fontFamily, color: sp.dataset.color || state.ovStyle.color, bold: sp.dataset.bold === '1', underline: sp.dataset.ul || 'none', sizeRatio: parseFloat(sp.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200) };
-    return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
+    if (sp && sp.dataset) return { fontFamily: sp.dataset.font || state.ovStyle.fontFamily, color: sp.dataset.color || state.ovStyle.color, bold: sp.dataset.bold === '1', underline: sp.dataset.ul || 'none', ulColor: sp.dataset.ulColor || '', sizeRatio: parseFloat(sp.dataset.sr) || ((state.ovStyle.fontSize || 20) / 200) };
+    return { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: !!state.ovStyle.bold, underline: state.ovStyle.underline || 'none', ulColor: state.ovStyle.ulColor || '', sizeRatio: (state.ovStyle.fontSize || 20) / 200 };
   }
   function ensureParagraphWrappers(ed) {
     if (!ed || isComposing) return;
@@ -750,6 +754,7 @@
         color: patch.color !== undefined ? patch.color : base.color,
         bold: patch.bold !== undefined ? !!patch.bold : base.bold,
         underline: patch.underline !== undefined ? patch.underline : base.underline,
+        ulColor: patch.ulColor !== undefined ? patch.ulColor : (base.ulColor || ''),
         sizeRatio: patch.fontSize !== undefined ? (patch.fontSize / 200) : base.sizeRatio
       };
       pendingStyleFromBlur = (document.activeElement !== ed);
@@ -927,7 +932,7 @@
     if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(st.fontFamily);
     if ($('btnWordBold')) { $('btnWordBold').classList.toggle('active', !!st.bold); $('btnWordBold').setAttribute('aria-pressed', st.bold ? 'true' : 'false'); }
     const ul = st.underline || 'none';
-    if ($('btnWordUnderline')) { $('btnWordUnderline').dataset.ul = ul; $('btnWordUnderline').classList.toggle('active', ul !== 'none'); }
+    if ($('btnWordUnderline')) { $('btnWordUnderline').dataset.ul = ul; $('btnWordUnderline').classList.toggle('active', ul !== 'none'); $('btnWordUnderline').style.setProperty('--ul-col', st.ulColor || st.color || '#ef4444'); }
     if ($('ovWordUlLbl')) $('ovWordUlLbl').textContent = UL_NAMES[ul] || '없음';
     if ($('ovWordSizeVal')) { $('ovWordSizeVal').textContent = String(st.fontSize || 20); const szAct = state.ovStyle.sizeSliderMode === 'font'; $('ovWordSizeVal').classList.toggle('active', szAct); $('ovWordSizeVal').setAttribute('aria-pressed', szAct ? 'true' : 'false'); }
     if ($('ovWordLHLbl')) $('ovWordLHLbl').textContent = fmtLhStep(lhMultToStep(lhClamped));
@@ -964,11 +969,12 @@
   function syncTextColorTargetUI() {
     const isTextTool = (state.ovStyle.tab === 'text');
     const isBg = isTextTool && (state.ovStyle.colorTarget === 'bg');
+    const isUl = isTextTool && (state.ovStyle.colorTarget === 'ul') && (state.ovStyle.underline && state.ovStyle.underline !== 'none');
     if ($('ovTextColorTargetChk')) $('ovTextColorTargetChk').checked = isBg;
     if ($('ovCommonStepLbl')) {
-      $('ovCommonStepLbl').textContent = isTextTool ? (isBg ? '배경 색상 · 투명도' : '문구 색상 · 투명도') : (state.ovStyle.tab === 'photo' ? '내사진 테두리 · 색상 · 굵기 · 투명도' : '도형 색상 · 채움 · 굵기 · 투명도');
+      $('ovCommonStepLbl').textContent = isTextTool ? (isBg ? '배경 색상 · 투명도' : (isUl ? '밑줄 색상 · 투명도' : '문구 색상 · 투명도')) : (state.ovStyle.tab === 'photo' ? '내사진 테두리 · 색상 · 굵기 · 투명도' : '도형 색상 · 채움 · 굵기 · 투명도');
     }
-    const showCol = isBg ? (state.ovStyle.bgColor || '#111827') : state.ovStyle.color;
+    const showCol = isBg ? (state.ovStyle.bgColor || '#111827') : (isUl ? (state.ovStyle.ulColor || state.ovStyle.color) : state.ovStyle.color);
     const showOp = isBg ? (state.ovStyle.bgOpacity != null ? state.ovStyle.bgOpacity : 85) : state.ovStyle.opacity;
     syncOvColorUI(showCol);
     if ($('ovOpacitySlider')) $('ovOpacitySlider').value = String(showOp);
@@ -1156,6 +1162,10 @@
     if (!window.CropSnapEngine || !window.CropSnapEngine.setFrameMeta) return;
     const ph = getEditPhoto03(), opts = ph ? getPhotoOpts(ph) : snapshotOpts(), dims = getTargetDims(ph, opts);
     window.CropSnapEngine.setFrameMeta({ title: ($('customFree') && $('customFree').checked) ? `${dims.p.name}(자유)` : dims.p.name, mmW: dims.mmW, mmH: dims.mmH, targetW: dims.w, targetH: dims.h, dpi: opts.dpi });
+    if (window.OverlayEditor && window.OverlayEditor.setOutputMeta) {
+      const ph4 = getEditPhoto(), o4 = ph4 ? getPhotoOpts(ph4) : snapshotOpts(), d4 = ph4 ? getEffectiveDims(ph4, o4, state.pvTab === 'batch') : dims;
+      window.OverlayEditor.setOutputMeta({ mmW: d4.mmW || 0, mmH: d4.mmH || 0, targetW: d4.w || 0, targetH: d4.h || 0, dpi: o4.dpi || 300 });
+    }
   }
 
   function formatBadge1(ph, dims) {
@@ -1665,6 +1675,7 @@
     if (!ph) { renderPreviewGrid(); renderPreviewMetaAndSmart(-1); if ($('statusText') && !state.dimBlocked && !state.overCount) $('statusText').textContent = state.photos.length ? '02 선택·모두적용 대기' : '대기'; return; }
     if (state.dimBlocked) { if ($('statusText')) $('statusText').textContent = '초고해상도 차단'; return; }
     const opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch', dims = getEffectiveDims(ph, opts, isBatch), isPng = opts.fmt === 'png';
+    if (window.OverlayEditor && window.OverlayEditor.setOutputMeta) window.OverlayEditor.setOutputMeta({ mmW: dims.mmW || 0, mmH: dims.mmH || 0, targetW: dims.w || 0, targetH: dims.h || 0, dpi: opts.dpi || 300 });
     if (isDimOverLimit(dims.w, dims.h, !!dims.isOrigPreset)) return;
     let canvas = null;
     try {
@@ -2427,7 +2438,7 @@
     if (wbEl) wbEl.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest('button')) e.preventDefault(); });
     const applyWordInlineFmt = (patch) => applyRichOrWhole(patch);
     on('btnWordBold', 'click', () => { if (!isUnlocked()) return; state.ovStyle.bold = !state.ovStyle.bold; syncWordBarUI(); if (!applyWordInlineFmt({ bold: state.ovStyle.bold }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ bold: state.ovStyle.bold }, true); });
-    on('btnWordUnderline', 'click', () => { if (!isUnlocked()) return; const seq = ['none', 'solid', 'dashed', 'double']; const next = seq[(seq.indexOf(state.ovStyle.underline || 'none') + 1) % seq.length]; state.ovStyle.underline = next; syncWordBarUI(); if (!applyWordInlineFmt({ underline: next }) && window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text' && Array.isArray(sel.runs)) window.OverlayEditor.updateSelected({ runs: sel.runs.map((r) => Object.assign({}, r, { underline: next })) }, true); } });
+    on('btnWordUnderline', 'click', () => { if (!isUnlocked()) return; const seq = ['none', 'solid', 'dashed', 'double']; const next = seq[(seq.indexOf(state.ovStyle.underline || 'none') + 1) % seq.length]; state.ovStyle.underline = next; state.ovStyle.colorTarget = (next !== 'none') ? 'ul' : 'text'; syncWordBarUI(); syncTextColorTargetUI(); if (next !== 'none') toast('밑줄 ' + (UL_NAMES[next] || '') + ' 선택 · 아래 색상 점으로 밑줄 색 변경 가능'); if (!applyWordInlineFmt({ underline: next, ulColor: next === 'none' ? '' : (state.ovStyle.ulColor || '') }) && window.OverlayEditor) { const sel = window.OverlayEditor.getSelected(); if (sel && sel.kind === 'text' && Array.isArray(sel.runs)) window.OverlayEditor.updateSelected({ runs: sel.runs.map((r) => Object.assign({}, r, { underline: next, ulColor: next === 'none' ? '' : (r.ulColor || state.ovStyle.ulColor || '') })) }, true); } });
     const stepWordSize = (d) => { if (!isUnlocked()) return; const cur = Number(state.ovStyle.fontSize) || 20; const next = Math.max(2, Math.min(60, cur + (d < 0 ? -1 : 1))); state.ovStyle.fontSize = next; syncWordBarUI(); syncTextSizeSliderUI(); if (!applyWordInlineFmt({ fontSize: next }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: next }, true); };
     on('btnWordSizeDec', 'click', () => stepWordSize(-1));
     on('btnWordSizeInc', 'click', () => stepWordSize(1));
@@ -2546,6 +2557,21 @@
         return;
       }
       if (col === 'transparent') return;
+      if (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'ul' && state.ovStyle.underline && state.ovStyle.underline !== 'none') {
+        state.ovStyle.ulColor = col; syncTextColorTargetUI(); syncWordBarUI();
+        const edU = $('ovRichEditor'), selU = window.getSelection();
+        const activeRngU = (edU && selU && selU.rangeCount > 0 && edU.contains(selU.getRangeAt(0).commonAncestorContainer)) ? selU.getRangeAt(0) : (edU && savedRichRange && edU.contains(savedRichRange.commonAncestorContainer) ? savedRichRange : null);
+        if (edU && activeRngU && !activeRngU.collapsed) {
+          if (selU) { selU.removeAllRanges(); selU.addRange(activeRngU.cloneRange()); }
+          applyStyleToRichSelection(edU, { ulColor: col }, false);
+          if (state.inlineEditId) commitInlineEditToItem();
+          return;
+        }
+        if (edU) { edU.querySelectorAll('span[data-ul]').forEach((sp) => { if (sp.dataset.ul && sp.dataset.ul !== 'none') { sp.dataset.ulColor = col; sp.style.textDecorationColor = col; } }); }
+        if (state.inlineEditId) commitInlineEditToItem();
+        if (window.OverlayEditor) window.OverlayEditor.updateSelected({ ulColor: col }, recordUndo);
+        return;
+      }
       state.ovStyle.color = col;
       syncTextColorTargetUI();
       const ed = $('ovRichEditor'), selObj = window.getSelection();
@@ -2567,7 +2593,7 @@
     };
     if ($('ovColorPalette')) $('ovColorPalette').addEventListener('pointerdown', (e) => { if (e.target && e.target.closest('button')) e.preventDefault(); });
     on('ovColorPalette', 'click', (e) => { const sw = e.target.closest('.ov-swatch'); if (sw && isUnlocked()) applyColorChange(sw.dataset.color, true); });
-    on('ovPickerWrap', 'click', (e) => { e.preventDefault(); e.stopPropagation(); if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; const isBgTgt = (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'bg'); const cur = isBgTgt ? (state.ovStyle.bgOpacity === 0 ? 'transparent' : (state.ovStyle.bgColor || '#111827')) : state.ovStyle.color; window.ProStudio.openColorPicker(cur, (hx) => applyColorChange(hx, true), null, { allowTransparent: isBgTgt }); });
+    on('ovPickerWrap', 'click', (e) => { e.preventDefault(); e.stopPropagation(); if (!isUnlocked() || !window.ProStudio || !window.ProStudio.openColorPicker) return; const isBgTgt = (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'bg'); const isUlTgt = (state.ovStyle.tab === 'text' && state.ovStyle.colorTarget === 'ul' && state.ovStyle.underline && state.ovStyle.underline !== 'none'); const cur = isBgTgt ? (state.ovStyle.bgOpacity === 0 ? 'transparent' : (state.ovStyle.bgColor || '#111827')) : (isUlTgt ? (state.ovStyle.ulColor || state.ovStyle.color) : state.ovStyle.color); window.ProStudio.openColorPicker(cur, (hx) => applyColorChange(hx, true), null, { allowTransparent: isBgTgt }); });
     on('btnOvExpand', 'click', () => { if (!isUnlocked()) return; const st = $('ovStage'), b = $('btnOvExpand'); if (!st || !b) return; const big = st.classList.toggle('expanded'); b.textContent = big ? '기본⤡' : '크게⤢'; b.classList.toggle('on', big); setTimeout(() => { if (window.OverlayEditor && window.OverlayEditor.forceResize) window.OverlayEditor.forceResize(); const ts = $('ovToolsScroll'); if (big && ts) { const r = ts.getBoundingClientRect(), vh = window.innerHeight || 700; if (r.bottom > vh - 10) { const lift = Math.min(Math.max(0, r.top - 12), Math.round(r.bottom - vh + 24)); if (lift > 10) window.scrollBy({ top: lift, behavior: 'smooth' }); } } }, 240); });
     on('ovOpacitySlider', 'pointerdown', () => { if (document.body.classList.contains('ov-kb-open')) dismissOvKeyboard(true); });
     on('ovOpacitySlider', 'input', (e) => {

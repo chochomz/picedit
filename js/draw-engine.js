@@ -182,7 +182,7 @@ window.DrawEngine = (function () {
   function tipToPad(tipX, tipY, hand, isTouch, pencilMode) { const off = getPadOffset(hand, isTouch, pencilMode); return { x: tipX - off.dx, y: tipY - off.dy }; }
   function getMovePadPos(tipX, tipY, hand, emojiPx, stageW, stageH) {
     const em = clamp(Number(emojiPx) || 20, 16, 28);
-    const dist = Math.round(em * 1.32);
+    const dist = Math.round(em * 1.72);
     const ox = hand === 'left' ? -dist : dist;
     const oy = -dist;
     let x = tipX + ox, y = tipY + oy;
@@ -698,7 +698,7 @@ window.DrawEngine = (function () {
     const emojiPx = getCursorEmojiPx(opt.sizePx, opt.tool);
     const active = !!opt.drawing, moving = !!opt.moving, isPencil = !!opt.pencilMode, col = opt.color || '#ef4444';
     const hasOffset = Math.hypot(padX - tipX, padY - tipY) > 6;
-    const tipRingR = opt.tool === 'cut' ? 3.2 : Math.max(2.2, Math.min(20, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
+    const tipRingR = opt.tool === 'cut' ? 3.2 : Math.max(2.2, Math.min(46, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
 
     ctx.save();
     if (isPencil) {
@@ -733,7 +733,7 @@ window.DrawEngine = (function () {
     const showTouch = !moving, showMove = !active;
     const drawMovePad = () => {
       ctx.save();
-      ctx.globalAlpha = moving ? 0.92 : 0.42;
+      ctx.globalAlpha = moving ? 0.86 : 0.28;
       const mR = 13;
       ctx.beginPath(); ctx.arc(mp.x, mp.y, mR, 0, Math.PI * 2);
       ctx.fillStyle = moving ? 'rgba(245,158,11,0.34)' : 'rgba(15,23,42,0.44)'; ctx.fill();

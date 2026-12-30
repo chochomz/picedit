@@ -1520,7 +1520,7 @@ window.ProStudio = (function () {
           if (r.fontFamily) sp.style.fontFamily = r.fontFamily;
           sp.style.fontWeight = r.bold ? '700' : '400';
           const rul = r.underline || ul;
-          if (rul && rul !== 'none') { sp.style.textDecoration = 'underline ' + rul; sp.style.textUnderlineOffset = '0.16em'; }
+          if (rul && rul !== 'none') { sp.style.textDecoration = 'underline ' + rul; sp.style.textUnderlineOffset = '0.16em'; if (r.ulColor) sp.style.textDecorationColor = r.ulColor; }
           bUse.appendChild(sp);
         }
         if (cut) bUse.appendChild(document.createTextNode('..'));
@@ -1742,9 +1742,9 @@ window.ProStudio = (function () {
     topBar.append(
       mkTopBtn('↩️', '', '되돌리기', false, () => { if (ensureReady() && hooks.undo) { hooks.undo(); renderActivePanel(); } }),
       mkTopBtn('↪️', '', '다시실행', false, () => { if (ensureReady() && hooks.redo) { hooks.redo(); renderActivePanel(); } }),
-      mkTopBtn('🔍', (Math.abs(curZ - Math.round(curZ)) < 0.05 ? Math.round(curZ) : curZ.toFixed(1)) + 'x', '확대 순환 (1x→2x→3x→1x)', curZ > 1.05, () => {
+      mkTopBtn('🔍', (Math.abs(curZ - Math.round(curZ)) < 0.05 ? Math.round(curZ) : curZ.toFixed(1)) + 'x', '확대 순환 (1x→2x→4x→7x→1x)', curZ > 1.05, () => {
         if (!ensureReady() || !hooks.setDrawZoom) return;
-        const next = curZ < 1.5 ? 2.0 : (curZ < 2.6 ? 3.0 : 1.0);
+        const next = curZ < 1.5 ? 2.0 : (curZ < 3.0 ? 4.0 : (curZ < 5.5 ? 7.0 : 1.0));
         hooks.setDrawZoom(next);
         toast(next === 1 ? '화면 배율 100% 복원' : ('확대 ' + next + 'x'));
         renderActivePanel();

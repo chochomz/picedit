@@ -1998,3 +1998,14 @@ body[data-skin-dark="1"] .ps-vpen-wrap {
   margin-right: 18px !important;
 }
 /* === PICBOX_V282_END === */
+
+/* === PICBOX_V283_START === */
+.ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil.active,
+body[data-skin-dark="1"] .ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#btnWordUnderline.active {
+  border-bottom: 2.5px solid var(--ul-col, var(--tool-acc, #0284c7)) !important;
+}
+/* === PICBOX_V283_END === */
