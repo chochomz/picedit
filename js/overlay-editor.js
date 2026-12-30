@@ -1174,10 +1174,10 @@ window.OverlayEditor = (function () {
   }
   const MAX_CURVE_PTS = 5;
   function hasCurveActive(it) {
-    return !!(it && it.kind === 'text' && it.align !== 'vertical' && Array.isArray(it.curvePts) && it.curvePts.some((cp) => Math.abs(Number(cp && cp.dy) || 0) > 0.004));
+    return !!(it && it.kind === 'text' && Array.isArray(it.curvePts) && it.curvePts.some((cp) => Math.abs(Number(cp && cp.dy) || 0) > 0.004));
   }
   function buildCurveAnchors(curvePts) {
-    const inner = (Array.isArray(curvePts) ? curvePts : []).map((cp) => ({ u: Math.max(0.06, Math.min(0.94, Number(cp.u) || 0.5)), dy: Math.max(-0.62, Math.min(0.62, Number(cp.dy) || 0)) })).sort((a, b) => a.u - b.u);
+    const inner = (Array.isArray(curvePts) ? curvePts : []).map((cp) => ({ u: Math.max(0.06, Math.min(0.94, Number(cp.u) || 0.5)), dy: Math.max(-0.80, Math.min(0.80, Number(cp.dy) || 0)) })).sort((a, b) => a.u - b.u);
     return [{ u: 0, dy: 0 }].concat(inner, [{ u: 1, dy: 0 }]);
   }
   function evalMonotoneSplineY(anchors, u) {
@@ -1227,27 +1227,64 @@ window.OverlayEditor = (function () {
     return s.match(/(?:[\u2600-\u27BF\u2B50\u2B55\u231A-\u23FA\u25AA-\u25FE\u2934-\u2935\u3030\u303D\u3297\u3299]|[\uD83C-\uDBFF][\uDC00-\uDFFF])(?:\uFE0F|\u200D(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])\uFE0F?)*|[\s\S]/g) || Array.from(s);
   }
   function drawCurvedTextBlock(c, it, box, bgs, fallbackColor, align, shadowOn, customBgColor, bgFill, bgAlpha, strokePad, shadowAmt, useStroke) {
-    const m = box.rich, spanW = Math.max(m.maxW, box.w * 0.85, 24), lut = buildTextCurveLUT(it.curvePts, spanW);
-    if (bgs === 'rectBg' || bgs === 'roundBg' || bgs === 'pill') {
-      c.save();
-      c.beginPath();
-      const ribPadS = Math.min(lut.totalS * 0.48, Math.max(0, (lut.totalS - m.maxW) * 0.5 - (box.padX || 0) * 0.42));
-      const sStart = Math.max(0, ribPadS), sEnd = Math.min(lut.totalS, lut.totalS - ribPadS);
-      for (let i = 0; i <= 48; i++) {
-        const sp = sampleTextCurveAtS(lut, sStart + (sEnd - sStart) * (i / 48));
-        if (i === 0) c.moveTo(sp.x, sp.y); else c.lineTo(sp.x, sp.y);
-      }
-      c.strokeStyle = bgFill; c.lineWidth = Math.max(10, box.h);
-      c.lineCap = bgs === 'rectBg' ? 'butt' : 'round'; c.lineJoin = 'round';
-      c.stroke(); c.restore();
-    }
+    const m = box.rich, isVert = (it.align === 'vertical');
+    const span = isVert ? Math.max(m.totalH, box.h * 0.85, 24) : Math.max(m.maxW, box.w * 0.85, 24);
+    const lut = buildTextCurveLUT(it.curvePts, span);
     const stMul = (strokePad != null ? Math.max(0, Math.min(300, Number(strokePad))) : 100) / 100;
     const shMul = (shadowAmt != null ? Math.max(0, Math.min(300, Number(shadowAmt))) : 100) / 100;
     const doStroke = !!useStroke && stMul > 0.01;
     const doShadow = (it.strokeOn !== undefined ? !!shadowOn : (shadowOn || bgs === 'none')) && shMul > 0.01;
     const emRe = /^(?:[\u2600-\u27BF\u2B50\u2B55\u231A-\u23FA\u25AA-\u25FE\u2934-\u2935\u3030\u303D\u3297\u3299]|[\uD83C-\uDBFF][\uDC00-\uDFFF])/;
-    let curY = -m.totalH * 0.5;
+    if (bgs === 'rectBg' || bgs === 'roundBg' || bgs === 'pill') {
+      c.save(); c.beginPath();
+      const contentLen = isVert ? m.totalH : m.maxW;
+      const ribPadS = Math.min(lut.totalS * 0.48, Math.max(0, (lut.totalS - contentLen) * 0.5 - ((isVert ? box.padY : box.padX) || 0) * 0.42));
+      const sStart = Math.max(0, ribPadS), sEnd = Math.min(lut.totalS, lut.totalS - ribPadS);
+      for (let i = 0; i <= 48; i++) {
+        const sp = sampleTextCurveAtS(lut, sStart + (sEnd - sStart) * (i / 48));
+        const px = isVert ? sp.y : sp.x, py = isVert ? sp.x : sp.y;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.strokeStyle = bgFill; c.lineWidth = Math.max(10, isVert ? box.w : box.h);
+      c.lineCap = bgs === 'rectBg' ? 'butt' : 'round'; c.lineJoin = 'round';
+      c.stroke(); c.restore();
+    }
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    if (isVert) {
+      let curS = Math.max(0, (lut.totalS - m.totalH) * 0.5);
+      const stretchK = m.totalH > lut.totalS ? (lut.totalS / Math.max(1, m.totalH)) : 1;
+      for (let li = 0; li < m.lines.length; li++) {
+        const ln = m.lines[li], stepH = ln.lineH * stretchK;
+        const seg = ln.segs[0];
+        if (seg && seg.text) {
+          const col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
+          const pt = sampleTextCurveAtS(lut, curS + stepH * 0.5);
+          c.save(); c.translate(pt.y, pt.x); c.rotate(-pt.ang * 0.65);
+          c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
+          if (doShadow) { c.shadowColor = light ? 'rgba(0,0,0,0.64)' : 'rgba(255,255,255,0.70)'; c.shadowBlur = Math.max(0.8, seg.fpx * (shadowOn ? 0.18 : 0.11) * shMul); c.shadowOffsetY = Math.max(0.4, seg.fpx * (shadowOn ? 0.08 : 0.04) * shMul); }
+          if (doStroke && !emRe.test(seg.text)) {
+            let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
+            if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha != null ? bgAlpha : 0.9})`; }
+            c.strokeStyle = stCol; c.lineWidth = Math.max(0.4, seg.fpx * 0.14 * stMul); c.strokeText(seg.text, -seg.w * 0.5, 0);
+          }
+          c.fillStyle = col; c.fillText(seg.text, -seg.w * 0.5, 0);
+          if (seg.underline && seg.underline !== 'none' && seg.w > 0.6) {
+            const ulW = Math.max(0.45, seg.fpx * 0.058), ulY = Math.min(stepH * 0.44, seg.fpx * 0.46);
+            c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = seg.ulColor || col; c.lineWidth = ulW; c.lineCap = 'butt';
+            if (seg.underline === 'dashed') c.setLineDash([Math.max(1.4, seg.fpx * 0.22), Math.max(1.0, seg.fpx * 0.15)]); else c.setLineDash([]);
+            if (seg.underline === 'double') {
+              const gap = Math.max(0.85, Math.min(ulW * 1.9, seg.fpx * 0.12));
+              c.beginPath(); c.moveTo(-seg.w * 0.52, ulY - gap); c.lineTo(seg.w * 0.52, ulY - gap); c.moveTo(-seg.w * 0.52, ulY); c.lineTo(seg.w * 0.52, ulY); c.stroke();
+            } else { c.beginPath(); c.moveTo(-seg.w * 0.52, ulY); c.lineTo(seg.w * 0.52, ulY); c.stroke(); }
+            c.setLineDash([]);
+          }
+          c.restore();
+        }
+        curS += stepH;
+      }
+      return;
+    }
+    let curY = -m.totalH * 0.5;
     for (let li = 0; li < m.lines.length; li++) {
       const ln = m.lines[li], lineOffY = curY + ln.lineH * 0.5, lnAl = ln.align || align || 'center';
       let curS = lnAl === 'left' ? Math.max(0, (lut.totalS - m.maxW) * 0.5) : (lnAl === 'right' ? Math.max(0, (lut.totalS + m.maxW) * 0.5 - ln.lineW) : Math.max(0, (lut.totalS - ln.lineW) * 0.5));
@@ -1288,20 +1325,22 @@ window.OverlayEditor = (function () {
     }
   }
   function getCurveDotsStage(it) {
-    if (!it || it.kind !== 'text' || it.align === 'vertical' || curveEditId !== it.id) return [];
+    if (!it || it.kind !== 'text' || curveEditId !== it.id) return [];
+    const isVert = (it.align === 'vertical');
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
-    const spanW = Math.max(box.rich.maxW, box.w * 0.85, 24);
+    const span = isVert ? Math.max(box.rich.totalH, box.h * 0.85, 24) : Math.max(box.rich.maxW, box.w * 0.85, 24);
     const cx = imgRect.x + it.x * imgRect.w, cy = imgRect.y + it.y * imgRect.h, rotRad = ((it.rot || 0) * Math.PI) / 180;
     const list = (Array.isArray(it.curvePts) && it.curvePts.length) ? it.curvePts : [{ u: 0.5, dy: 0 }];
-    const iz = 1 / Math.max(1, drawView.zoom || 1), vb = iz < 0.99 ? getVisibleNormBounds() : null, padV = 14 * iz;
-    const visL = vb ? Math.max(imgRect.x + padV, imgRect.x + vb.x0 * imgRect.w + padV) : 12;
-    const visR = vb ? Math.min(imgRect.x + imgRect.w - padV, imgRect.x + vb.x1 * imgRect.w - padV) : (stageW - 12);
-    const visT = vb ? Math.max(imgRect.y + padV, imgRect.y + vb.y0 * imgRect.h + padV) : 12;
-    const visB = vb ? Math.min(imgRect.y + imgRect.h - padV, imgRect.y + vb.y1 * imgRect.h - padV) : (stageH - 12);
+    const iz = 1 / Math.max(1, drawView.zoom || 1), vb = iz < 0.99 ? getVisibleNormBounds() : null, padV = 12 * iz;
+    const visL = vb ? Math.max(imgRect.x + padV, imgRect.x + vb.x0 * imgRect.w + padV) : 10;
+    const visR = vb ? Math.min(imgRect.x + imgRect.w - padV, imgRect.x + vb.x1 * imgRect.w - padV) : (stageW - 10);
+    const visT = vb ? Math.max(imgRect.y + padV, imgRect.y + vb.y0 * imgRect.h + padV) : 10;
+    const visB = vb ? Math.min(imgRect.y + imgRect.h - padV, imgRect.y + vb.y1 * imgRect.h - padV) : (stageH - 10);
     return list.map((cp, idx) => {
-      const u = Math.max(0.06, Math.min(0.94, Number(cp.u) || 0.5)), dy = Math.max(-0.62, Math.min(0.62, Number(cp.dy) || 0));
-      const raw = itemLocalToStage((u - 0.5) * spanW, dy * spanW, cx, cy, rotRad);
-      return { idx, u, dy, spanW, x: Math.max(visL, Math.min(visR, raw.x)), y: Math.max(visT, Math.min(visB, raw.y)), rawX: raw.x, rawY: raw.y };
+      const u = Math.max(0.06, Math.min(0.94, Number(cp.u) || 0.5)), dy = Math.max(-0.80, Math.min(0.80, Number(cp.dy) || 0));
+      const lx = isVert ? (dy * span) : ((u - 0.5) * span), ly = isVert ? ((u - 0.5) * span) : (dy * span);
+      const raw = itemLocalToStage(lx, ly, cx, cy, rotRad);
+      return { idx, u, dy, spanW: span, isVert, x: Math.max(visL, Math.min(visR, raw.x)), y: Math.max(visT, Math.min(visB, raw.y)), rawX: raw.x, rawY: raw.y };
     });
   }
   function renderItemToCtx(c, it, originX, originY, refW, refH, skipTextIfEditing, srcImgCanvas) {
@@ -1481,19 +1520,25 @@ window.OverlayEditor = (function () {
     ctx.beginPath(); ctx.arc(p.delete.x, p.delete.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8 * iz, hr * 0.17); ctx.beginPath(); ctx.moveTo(p.delete.x - arm, p.delete.y - arm); ctx.lineTo(p.delete.x + arm, p.delete.y + arm); ctx.moveTo(p.delete.x + arm, p.delete.y - arm); ctx.lineTo(p.delete.x - arm, p.delete.y + arm); ctx.stroke();
     if (p.bend) { if (Math.hypot(p.bend.x - p.bendOrigin.x, p.bend.y - p.bendOrigin.y) > 2 * iz) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.1 * iz; ctx.setLineDash([2.5 * iz, 2 * iz]); ctx.beginPath(); ctx.moveTo(p.bendOrigin.x, p.bendOrigin.y); ctx.lineTo(p.bend.x, p.bend.y); ctx.stroke(); ctx.restore(); } ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, Math.max(3.6 * iz, hr * 0.92), 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, hr * 0.28, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); }
-    if (it.kind === 'text' && curveEditId === it.id && it.align !== 'vertical') {
+    if (it.kind === 'text' && curveEditId === it.id) {
       const cDots = getCurveDotsStage(it);
       if (cDots.length) {
-        const spanW = cDots[0].spanW, lut = buildTextCurveLUT(it.curvePts, spanW), bdC = 1.6 * iz;
+        const span = cDots[0].spanW, isVert = !!cDots[0].isVert, lut = buildTextCurveLUT(it.curvePts, span), bdC = 1.6 * iz;
         ctx.save();
         ctx.beginPath();
         for (let i = 0; i <= 40; i++) {
-          const sp = itemLocalToStage(lut.xs[Math.round((i / 40) * 64)], lut.ys[Math.round((i / 40) * 64)], p.cx, p.cy, p.rotRad);
+          const ki = Math.round((i / 40) * 64);
+          const lx = isVert ? lut.ys[ki] : lut.xs[ki], ly = isVert ? lut.xs[ki] : lut.ys[ki];
+          const sp = itemLocalToStage(lx, ly, p.cx, p.cy, p.rotRad);
           if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
         }
         ctx.strokeStyle = 'rgba(16,185,129,0.78)'; ctx.lineWidth = 1.4 * iz; ctx.setLineDash([3.5 * iz, 2.5 * iz]); ctx.stroke(); ctx.setLineDash([]);
         const dr = Math.max(5.5 * iz, Math.min(9.5 * iz, hr));
         cDots.forEach((cd) => {
+          if (Math.hypot(cd.x - cd.rawX, cd.y - cd.rawY) > 3 * iz) {
+            ctx.beginPath(); ctx.moveTo(cd.rawX, cd.rawY); ctx.lineTo(cd.x, cd.y);
+            ctx.strokeStyle = 'rgba(16,185,129,0.52)'; ctx.lineWidth = 1.0 * iz; ctx.setLineDash([2 * iz, 2 * iz]); ctx.stroke(); ctx.setLineDash([]);
+          }
           const act = drag && drag.kind === 'curvePt' && drag.idx === cd.idx;
           ctx.beginPath(); ctx.arc(cd.x, cd.y, act ? dr * 1.18 : dr, 0, Math.PI * 2);
           ctx.fillStyle = act ? '#059669' : '#10b981'; ctx.fill();
@@ -1628,6 +1673,16 @@ window.OverlayEditor = (function () {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i], box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), { lx, ly } = toItemLocal(pt, it);
       if (Math.abs(lx) <= box.w * 0.5 + 10 * iz && Math.abs(ly) <= box.h * 0.5 + 10 * iz) return it;
+      if (hasCurveActive(it)) {
+        const isVert = (it.align === 'vertical');
+        const span = isVert ? Math.max(box.rich.totalH, box.h * 0.85, 24) : Math.max(box.rich.maxW, box.w * 0.85, 24);
+        const lut = buildTextCurveLUT(it.curvePts, span);
+        const hitPad = Math.max(18 * iz, (isVert ? box.w : box.h) * 0.58);
+        for (let k = 0; k <= 16; k++) {
+          const ki = k * 4, cxL = isVert ? lut.ys[ki] : lut.xs[ki], cyL = isVert ? lut.xs[ki] : lut.ys[ki];
+          if (Math.hypot(lx - cxL, ly - cyL) <= hitPad) return it;
+        }
+      }
       if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); for (let k = 0; k <= 12; k++) { const sp = evalArrowSplineAt(g, k / 12); if (Math.hypot(lx - sp.x, ly - sp.y) <= 16 * iz) return it; } }
     }
     return null;
@@ -1958,13 +2013,13 @@ window.OverlayEditor = (function () {
 
     const curSel = items.find((x) => x.id === selectedId);
     if (curSel) {
-      if (curSel.kind === 'text' && curveEditId === curSel.id && curSel.align !== 'vertical') {
-        const cDots = getCurveDotsStage(curSel), cHitR = HANDLE_HIT / Math.max(1, drawView.zoom || 1);
+      if (curSel.kind === 'text' && curveEditId === curSel.id) {
+        const cDots = getCurveDotsStage(curSel), cHitR = 24 / Math.max(1, drawView.zoom || 1);
         for (let ci = cDots.length - 1; ci >= 0; ci--) {
           if (Math.hypot(vpt.x - cDots[ci].x, vpt.y - cDots[ci].y) <= cHitR) {
             pushUndo();
             if (!Array.isArray(curSel.curvePts) || !curSel.curvePts.length) curSel.curvePts = [{ u: 0.5, dy: 0 }];
-            drag = { kind: 'curvePt', id: curSel.id, idx: cDots[ci].idx, pointerId: e.pointerId, spanW: cDots[ci].spanW, moved: false };
+            drag = { kind: 'curvePt', id: curSel.id, idx: cDots[ci].idx, pointerId: e.pointerId, spanW: cDots[ci].spanW, isVert: !!cDots[ci].isVert, moved: false };
             requestDraw(); return;
           }
         }
@@ -2186,22 +2241,16 @@ window.OverlayEditor = (function () {
       if (it.kind === 'text') {
         const dlx = loc.lx - (drag.startLocX || 0), dly = loc.ly - (drag.startLocY || 0);
         const adx = Math.abs(dlx), ady = Math.abs(dly);
-        if (!drag.textAxis && Math.hypot(dlx, dly) >= 6 / Math.max(1, drawView.zoom || 1)) {
-          if (it.align !== 'vertical' && adx >= ady * 1.75) drag.textAxis = 'width';
-          else if (ady >= adx * 1.85) drag.textAxis = 'lh';
-          else drag.textAxis = 'scale';
+        if (!drag.textAxis && Math.hypot(dlx, dly) >= 9 / Math.max(1, drawView.zoom || 1)) {
+          drag.textAxis = (it.align !== 'vertical' && adx >= ady * 1.45) ? 'width' : 'scale';
         }
-        const ax = drag.textAxis || 'scale';
-        if (ax === 'width') {
-          const nextW = Math.max(0.16, Math.min(0.94, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w)));
+        if (drag.textAxis === 'width') {
+          const nextW = Math.max(0.16, Math.min(0.94, (drag.startMaxW || 0.86) + (dlx * 2) / Math.max(1, imgRect.w)));
           it.maxWidthRatio = Math.round(nextW * 1000) / 1000;
           liveResizeBadge = '폭 ' + Math.round(it.maxWidthRatio * 100) + '%';
-        } else if (ax === 'lh') {
-          const nextLH = Math.max(0.66, Math.min(2.00, (drag.startLH || 1.3) + (dly / Math.max(40, imgRect.h * 0.32))));
-          it.lineHeight = Math.round(nextLH * 100) / 100;
-          liveResizeBadge = '줄간 ' + it.lineHeight.toFixed(2);
         } else {
-          const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * mult));
+          const smoothM = proj <= 0.08 ? 0.08 : Math.max(0.08, Math.min(5.0, proj));
+          const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * smoothM));
           const ratio = clamped / Math.max(0.005, drag.startFontRatio);
           it.fontRatio = clamped;
           it.maxWidthRatio = Math.max(0.16, Math.min(0.94, (drag.startMaxW || 0.86) * ratio));
@@ -2226,8 +2275,9 @@ window.OverlayEditor = (function () {
     } else if (drag.kind === 'curvePt') {
       drag.moved = true;
       const loc = toItemLocal(vpt, it), sw = Math.max(24, drag.spanW || imgRect.w * 0.6);
-      const u = Math.max(0.06, Math.min(0.94, loc.lx / sw + 0.5));
-      let dy = Math.max(-0.62, Math.min(0.62, loc.ly / sw));
+      const mainL = drag.isVert ? loc.ly : loc.lx, perpL = drag.isVert ? loc.lx : loc.ly;
+      const u = Math.max(0.06, Math.min(0.94, mainL / sw + 0.5));
+      let dy = Math.max(-0.80, Math.min(0.80, perpL / sw));
       if (Math.abs(dy) <= 0.018) dy = 0;
       if (Array.isArray(it.curvePts) && it.curvePts[drag.idx]) {
         const wasZero = it.curvePts[drag.idx].dy === 0;
@@ -2591,7 +2641,7 @@ window.OverlayEditor = (function () {
     getFilter: () => cloneFilter(filterCfg), setFilter, setCompareOrig, getCompareOrig: () => compareOrig,
     setCurveEdit(on) {
       const it = items.find((x) => x.id === selectedId);
-      if (!on || !it || it.kind !== 'text' || it.align === 'vertical') { curveEditId = null; requestDraw(); return false; }
+      if (!on || !it || it.kind !== 'text') { curveEditId = null; requestDraw(); return false; }
       curveEditId = it.id;
       if (!Array.isArray(it.curvePts) || !it.curvePts.length) it.curvePts = [{ u: 0.5, dy: 0 }];
       requestDraw(); return true;
@@ -2599,13 +2649,13 @@ window.OverlayEditor = (function () {
     isCurveEdit: () => !!(curveEditId && curveEditId === selectedId),
     getCurveState() {
       const it = items.find((x) => x.id === selectedId);
-      const isTxt = !!(it && it.kind === 'text' && it.align !== 'vertical');
+      const isTxt = !!(it && it.kind === 'text');
       const pts = (isTxt && Array.isArray(it.curvePts)) ? it.curvePts : [];
       return { isText: isTxt, active: isTxt && curveEditId === it.id, count: pts.length, max: MAX_CURVE_PTS, hasCurve: hasCurveActive(it) };
     },
     addCurvePoint() {
       const it = items.find((x) => x.id === selectedId);
-      if (!it || it.kind !== 'text' || it.align === 'vertical') return false;
+      if (!it || it.kind !== 'text') return false;
       if (!Array.isArray(it.curvePts)) it.curvePts = [];
       if (it.curvePts.length >= MAX_CURVE_PTS) return false;
       pushUndo(); compareOrig = false;
@@ -2615,7 +2665,7 @@ window.OverlayEditor = (function () {
         let bestI = 0, bestGap = -1;
         for (let i = 0; i < anc.length - 1; i++) { const g = anc[i + 1].u - anc[i].u; if (g > bestGap) { bestGap = g; bestI = i; } }
         const midU = Math.max(0.06, Math.min(0.94, (anc[bestI].u + anc[bestI + 1].u) * 0.5));
-        const midDy = Math.max(-0.62, Math.min(0.62, evalMonotoneSplineY(anc, midU)));
+        const midDy = Math.max(-0.80, Math.min(0.80, evalMonotoneSplineY(anc, midU)));
         it.curvePts.push({ u: Math.round(midU * 1000) / 1000, dy: Math.round(midDy * 1000) / 1000 });
         it.curvePts.sort((a, b) => a.u - b.u);
       }
