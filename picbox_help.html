@@ -1,52 +1,41 @@
 {
   "patchId": 1,
-  "version": "2.8.2",
-  "title": "picbox_help.html v2.8.2 최신 기능 반영 및 gate.js 도움말 캐시 버전 동기화",
+  "version": "2.8.4",
+  "title": "picbox_help.html v2.8.0 → v2.8.4 전체 최신 기능 동기화",
   "files": [
     {
       "path": "picbox_help.html",
       "mode": "patch",
       "ops": [
         {
-          "desc": "문서 타이틀 버전 v2.8.2 갱신",
+          "desc": "문서 타이틀 v2.8.4 갱신",
           "find": "  <title>PicBox 사용설명서 v2.8.0</title>",
-          "replace": "  <title>PicBox 사용설명서 v2.8.3</title>"
+          "replace": "  <title>PicBox 사용설명서 v2.8.4</title>"
         },
         {
-          "desc": "상단 헤더 버전 배지 v2.8.2 갱신",
+          "desc": "상단 버전 배지 v2.8.4 갱신",
           "find": "              <span class='ver-pill'>v2.8.0</span>",
-          "replace": "              <span class='ver-pill'>v2.8.3</span>"
+          "replace": "              <span class='ver-pill'>v2.8.4</span>"
         },
         {
-          "desc": "추천 검색어에 #펜슬·오리기 태그 추가",
+          "desc": "추천 검색어에 #펜슬·오리기 및 #곡선문자 추가",
           "find": "        <button type='button' class='qt-btn' data-q='화살표'>#화살표</button>\n        <button type='button' class='qt-btn' data-q='PDF'>#무왜곡PDF</button>",
-          "replace": "        <button type='button' class='qt-btn' data-q='펜슬'>#펜슬·오리기</button>\n        <button type='button' class='qt-btn' data-q='화살표'>#화살표·점화살</button>\n        <button type='button' class='qt-btn' data-q='PDF'>#무왜곡PDF</button>"
+          "replace": "        <button type='button' class='qt-btn' data-q='곡선'>#곡선문자</button>\n        <button type='button' class='qt-btn' data-q='펜슬'>#펜슬·오리기</button>\n        <button type='button' class='qt-btn' data-q='화살표'>#화살표·점화살</button>\n        <button type='button' class='qt-btn' data-q='PDF'>#무왜곡PDF</button>"
         },
         {
-          "desc": "화살표·점화살 4단 꼬리·XS~2X 크기·선 굵기 버튼 설명 반영",
+          "desc": "문자창 ↘ 3방향 줄바꿈·밑줄 전용 색상·〰 누적 곡선 변곡(최대 5점) 안내 반영",
+          "find": "          <p class='g-desc'>04 창 선택 점선틀은 조밀하고 세밀하게 표시되며, 개체 축소 시 <span class='tag'>T/X/↘</span> 버튼과 밑줄이 <b>절반 크기까지 비례 축소</b>되고 배경을 확대해도 버튼 크기가 과도하게 커지지 않습니다. 좌하단 <span class='tag'>C</span> 버튼을 살짝 길게(0.4초) 누르면 선택 개체가 바로 복제됩니다(비대칭 도형은 방향 회전 유지). 그리기 <span class='tag'>L1/L2</span> 원형 탭은 빈 쪽 테두리에 작고 겹쳐 표시되며, <span class='tag'>04 배경지</span>도 <span class='tag'>05 저장</span> 시 <span class='tag'>01 용도·규격</span>(포맷·화질·용량)에 맞춰 화질 손실 없이 깔끔하게 출력됩니다.</p>\n          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> <span class='tag'>T</span> 버튼을 누르면 (2) 입력창으로 자동 스크롤되며, <span class='tag'>A-</span>/<span class='tag'>A+</span>(±1 미세조정)·가운데 숫자(글크기 슬라이더)·<span class='tag'>↕</span> 줄간격(-8~+2)·<span class='tag'>↓</span> 세로정렬(엔터 무시)을 지원합니다. <span class='tag'>글테두리</span>·<span class='tag'>그림자</span>·<span class='tag'>사각/둥근/반구</span>는 중복 조합이 가능하고, 새 문구는 기존 선택창과 겹치지 않는 빈 곳에 자동 배치됩니다. 배경 빈 테두리의 <b>말발굽 자석</b> 버튼으로 중앙 흡착 ON/OFF(기본 OFF)를 손쉽게 전환할 수 있습니다.</div>",
+          "replace": "          <p class='g-desc'>문자창 우하단 <span class='tag'>↘</span>를 <b>옆으로 끌면 글자 크기 유지 + 자동 문단 줄바꿈</b>, <b>아래로 끌면 줄간격 조절</b>, <b>대각선으로 끌면 비례 확대·축소</b>가 됩니다. <span class='tag'>밑줄(실선·점선·이중)</span>을 선택한 상태에서 색상 점을 누르면 <b>밑줄 색상만 독립 변경</b>할 수 있으며, 개체 축소 시 버튼·밑줄이 절반 크기까지 비례 축소되고 좌하단 <span class='tag'>C</span>를 0.4초 길게 누르면 바로 복제됩니다.</p>\n          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> <span class='tag'>T</span> 버튼을 누르면 (2) 입력창으로 자동 스크롤되며, <span class='tag'>A-</span>/<span class='tag'>A+</span>(±1)·가운데 숫자(글크기 슬라이더)·<span class='tag'>↕</span> 줄간격(-8~+2)·<span class='tag'>↓</span> 세로정렬을 지원합니다. <span class='tag'>😊</span> 옆 <span class='tag'>〰</span> 버튼을 누르면 선택한 문자에 <b>녹색 변곡점(최대 5개)</b>이 나타나 <b>무지개·스마일·S자·물결</b>로 자유 변형할 수 있으며, <b>글자별 기울기·밑줄 색·배경 리본 띠</b>가 함께 휘어지고 〰을 꺼도 삭제·직선복원 전까지 모양이 그대로 유지됩니다.</div>"
+        },
+        {
+          "desc": "화살표 XS~2X·몸체 선 굵기 버튼·점화살 4단 꼬리 설명 반영",
           "find": "          <p class='g-desc'>화살표(<span class='tag'>화살</span> <span class='tag'>양화살</span> <span class='tag'>곡화살</span>)는 가운데 녹색 점으로 자유롭게 굽히고, <b>좌상단 보라 버튼</b>으로 <b>정삼각 ↔ 제비표삼각</b> 모양 전환, <b>하단 파랑 버튼</b>으로 화살촉 크기(S·M·L·XL)를 바꿀 수 있어요. 투명도를 낮춰도 선과 화살촉이 겹쳐 진해지지 않고 매끄럽게 표현됩니다.</p>",
-          "replace": "          <p class='g-desc'>화살표(<span class='tag'>화살</span> <span class='tag'>양화살</span> <span class='tag'>점화살</span>)는 가운데 녹색 점으로 자유롭게 굽히고, <b>하단 파랑 버튼</b>으로 화살촉 크기(<b>XS~2X</b> 6단계), <b>좌하단 버튼</b>으로 몸체 선 굵기(<b>1~12px</b>)를 바로 조절합니다. 특히 <span class='tag'>점화살</span>은 끝이 정삼각형으로 고정되며, <b>좌상단 보라 버튼</b>으로 시작 꼬리를 <b>둥근점(●) · 사각점(■) · 3단 직사각(▪▬▬▬) · 3단 점(·•●)</b> 4종으로 전환할 수 있어요.</p>"
+          "replace": "          <p class='g-desc'>화살표(<span class='tag'>화살</span> <span class='tag'>양화살</span> <span class='tag'>점화살</span>)는 가운데 녹색 점으로 자유롭게 굽히고, <b>하단 파랑 버튼</b>으로 화살촉 크기(<b>XS~2X</b> 6단계), <b>좌하단 버튼</b>으로 몸체 선 굵기(<b>1~12px</b>)를 바로 조절합니다. 특히 <span class='tag'>점화살</span>은 끝이 정삼각형으로 고정되며, <b>좌상단 보라 버튼</b>으로 시작 꼬리를 <b>둥근점(●) · 사각점(■) · 3단 직사각(▪▬▬) · 3단 점(·•●)</b> 4종으로 전환할 수 있어요.</p>"
         },
         {
-          "desc": "그리기·정전식/액티브 펜슬·이동판·오리기 5대핸들·자르기 즉시적용 안내 업데이트",
+          "desc": "정전식·액티브 펜슬·이동판·오리기 5대 핸들·7배 확대·전체 실측 mm·자르기 즉시적용 반영",
           "find": "          <div class='g-title'>고화질 DPI 그리기 · 오리기(사각/다각/가위) · 2레이어 · 전 도구 확대</div>\n          <p class='g-desc'><span class='tag'>그리기</span> 도구에서 <b>펜·연필·붓·브러쉬·스프레이(💨·🫧·🌫️)·형광펜·채우기·스포이드·오리기·지우개</b>를 최대 <b>100px</b> 굵기로 사용할 수 있어요. <span class='tag'>오리기</span>에서는 <b>사각점선·다각형(꼭지점 변형)·자유형 가위(✂️ 폐회로)</b>로 오려 <b>배경유지 이동</b> 또는 <b>잘라이동(흰바탕)</b>이 가능합니다. 배경창 빈 테두리의 <b>+ · L1 · L2 반투명 원형 탭</b>으로 레이어를 간편하게 추가·전환하며, 04번 <b>모든 8대 도구에서 두 손가락 확대/축소(빠른 축소 시 센터 자동 원위치)</b>를 지원합니다.</p>\n          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 두 손가락으로 캔버스를 확대해도 이모지 펜촉 크기가 일정하게 유지되어 세밀한 그림·필기가 가능하며, 저장 시 원본 출력 해상도(고DPI)로 깨짐 없이 합성됩니다. 도구 줄의 도형·텍스트·스티커 버튼으로 기존 꾸미기 기능과도 바로 연결됩니다.</div>",
-          "replace": "          <div class='g-title'>정전식·액티브 펜슬 · 이동판 · 오리기 5대 핸들 · 2레이어 · 전 도구 확대</div>\n          <p class='g-desc'><span class='tag'>그리기</span> 도구에서 <b>펜·연필·붓·브러쉬·스프레이(💨·🫧·🌫️)·형광펜·채우기·스포이드·오리기·지우개</b>를 최대 <b>100px</b> 굵기로 사용할 수 있어요. 기본 <b>손가락 모드(오른손·왼손·직접)</b>에서는 펜 머리쪽 반투명 <span class='tag'>이동</span> 판으로 시야 가림 없이 위치를 맞추고 <span class='tag'>터치판</span>으로 정밀 실행하며, 상단 <b>흰색 수직 펜슬</b> 버튼을 켜거나 S펜·애플펜슬을 대면 <b>0px 정밀 타점 · 손떨림 보정(OFF/약/강) · 🔒줌잠금(손바닥 방지) · 필압</b>이 자동 적용됩니다.</p>\n          <p class='g-desc'><span class='tag'>오리기</span>는 최대 <b>7배(7.0x)</b> 확대 상태에서도 현재 보이는 화면 중앙에 점선창이 생성되며, <span class='tag'>○ 회전</span> · <span class='tag'>✓ 확정</span> · <span class='tag'>✕ 조각삭제</span> · <span class='tag'>C 복사</span> · <span class='tag'>↘ 크기</span> 핸들로 편집합니다. 문자창 <span class='tag'>↘</span>는 <b>옆으로 자동 줄바꿈 · 아래로 줄간격 · 대각선 확대/축소</b>를 지원하며, <span class='tag'>밑줄</span> 선택 상태에서 색상 점을 누르면 밑줄 색만 바꿀 수 있습니다. 7배 확대 시에도 핸들·가이드선이 커지지 않고 사이드에 자동 부착되며 좌상단 배율 옆에 <b>전체 실측 mm</b>가 흐리게 표시됩니다. <span class='tag'>자르기·회전</span>은 노란 테두리 설정 후 빈곳 터치로 즉시 적용됩니다.</p>\n          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 배경창 빈 테두리의 <b>🧲 자석</b>(위쪽 분리)과 <b>L1 · L2 · +</b> 원형 탭으로 정렬·레이어를 간편하게 전환할 수 있으며, 두 손가락 확대·축소 시 이모지가 튀지 않도록 멀티터치 유예 보정이 적용되어 저장 시 원본 고DPI로 깨짐 없이 합성됩니다.</div>"
-        }
-      ]
-    },
-    {
-      "path": "js/gate.js",
-      "mode": "patch",
-      "ops": [
-        {
-          "desc": "공유 이미지 캐시 버전 2.8.2 동기화",
-          "find": "const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.8.0', location.href).href;",
-          "replace": "const _shareImgAbsUrl = new URL('./' + SHARE_CONFIG.IMAGE_FILE + '?v=2.8.2', location.href).href;"
-        },
-        {
-          "desc": "도움말 iframe 캐시 버전 2.8.2 동기화",
-          "find": "if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.8.0');",
-          "replace": "if (!helpFrame.getAttribute('src')) helpFrame.setAttribute('src', './picbox_help.html?embed=1&v=2.8.2');"
+          "replace": "          <div class='g-title'>정전식·액티브 펜슬 · 이동판 · 오리기 5대 핸들 · 7배 확대</div>\n          <p class='g-desc'><span class='tag'>그리기</span> 도구에서 <b>펜·연필·붓·브러쉬·스프레이(💨·🫧·🌫️)·형광펜·채우기·스포이드·오리기·지우개</b>를 최대 <b>100px</b> 굵기로 사용할 수 있어요. 기본 <b>손가락 모드(오른손·왼손·직접)</b>에서는 펜 머리쪽 반투명 <span class='tag'>이동</span> 판으로 시야 가림 없이 위치를 맞추고 <span class='tag'>터치판</span>으로 정밀 실행하며, 상단 <b>수직 흰색 펜슬</b> 버튼을 켜거나 S펜·애플펜슬을 대면 <b>0px 정밀 타점 · 손떨림 보정(OFF/약/강) · 🔒줌잠금(손바닥 방지) · 필압</b>이 자동 적용됩니다.</p>\n          <p class='g-desc'><span class='tag'>오리기</span>는 최대 <b>7배(7.0x)</b> 확대 상태에서도 현재 보이는 화면 중앙에 점선창이 생성되며, <span class='tag'>○ 회전</span> · <span class='tag'>✓ 확정</span> · <span class='tag'>✕ 조각삭제</span> · <span class='tag'>C 복사</span> · <span class='tag'>↘ 크기</span> 핸들로 편집합니다. 7배 확대 시에도 핸들·가이드선이 커지지 않고 화면 사이드에 자동 부착되며, 좌상단 배율 옆에 <b>사진 전체 출력 크기(mm)</b>가 흐리게 표시됩니다. <span class='tag'>자르기·회전</span>은 노란 테두리 설정 후 빈곳을 터치하면 즉시 적용됩니다.</p>\n          <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 배경창 빈 테두리의 <b>🧲 자석</b>(위쪽 분리)과 <b>L1 · L2 · +</b> 원형 탭으로 정렬·레이어를 간편하게 전환할 수 있으며, 두 손가락 확대·축소 시 이모지가 튀지 않도록 멀티터치 유예 보정이 적용되어 저장 시 원본 고DPI로 깨짐 없이 합성됩니다.</div>"
         }
       ]
     }

@@ -15,10 +15,10 @@
   <meta property="og:title" content="PicBox 사진 변환기" />
   <meta property="og:description" content="사진편집, 이제 쉽고 편리하게! 찍고, 꾸미고 저장하는 재미!" />
   <meta property="og:url" content="https://chochomz.github.io/picedit/" />
-  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.8.3" />
+  <meta property="og:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.8.4" />
   <meta property="og:image:type" content="image/png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.8.3" />
+  <meta name="twitter:image" content="https://chochomz.github.io/picedit/kpicbox_logo.png?v=2.8.4" />
   <title>PicBox · 사진 변환기</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./picbox_logo.png" />
@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="./picbox_logo.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./picbox_logo.png" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dancing+Script:wght@400;700&family=Do+Hyeon&family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Jua&family=Montserrat:wght@400;700&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="./css/app.css?v=2.8.3" />
-  <link rel="stylesheet" href="./css/skins.css?v=2.8.3" />
+  <link rel="stylesheet" href="./css/app.css?v=2.8.4" />
+  <link rel="stylesheet" href="./css/skins.css?v=2.8.4" />
 </head>
 <body data-skin="season">
   <div id="ptrBar" class="ptr-bar" aria-hidden="true">
@@ -498,6 +498,7 @@
                             <button type="button" id="btnWordBold" class="ov-wb-btn" title="굵게" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6 4h5a3 3 0 0 1 0 6H6zm0 6h5.5a3 3 0 0 1 0 6H6z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
                             <button type="button" id="btnWordUnderline" class="ov-wb-btn ov-wb-ul" title="밑줄 (없음·실선·점선·이중)" data-ul="none"><svg viewBox="0 0 20 20"><path d="M6 3.5v6.2a4 4 0 0 0 8 0V3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><line x1="4.5" y1="16.2" x2="15.5" y2="16.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="ovWordUlLbl">없음</span></button>
                             <button type="button" id="btnWordEmoji" class="ov-wb-btn ov-wb-emoji" title="문자용 이모지 넣기 (문자와 함께 적용)" aria-expanded="false">😊</button>
+                            <button type="button" id="btnWordCurve" class="ov-wb-btn ov-wb-curve" title="문자 곡선 변곡 (무지개·S자·물결, 최대 5점)" aria-pressed="false">〰</button>
                           </div>
                           <div class="ov-wb-row">
                             <span class="ov-wb-grp" aria-label="선택 글자 크기">
@@ -514,6 +515,12 @@
                             </span>
                             <button type="button" id="btnWordMarks" class="ov-wb-btn ov-wb-marks active" title="엔터(↵) 위치 표시 전환 (저장 미포함)" aria-pressed="true">↵</button>
                           </div>
+                        </div>
+                        <div id="ovWordCurveBar" class="ov-word-curve-bar hidden" role="toolbar" aria-label="문자 곡선 변곡 제어">
+                          <span id="ovCurveStat" class="ov-wc-stat">곡선 1/5</span>
+                          <button type="button" id="btnCurveAdd" class="ov-wc-btn">＋ 점추가</button>
+                          <button type="button" id="btnCurveDel" class="ov-wc-btn">－ 점삭제</button>
+                          <button type="button" id="btnCurveReset" class="ov-wc-btn danger">직선복원</button>
                         </div>
                         <div id="ovWordEmojiTray" class="ov-word-emoji-tray hidden" aria-label="문자용 이모지 선택"></div>
                         <div id="ovSelPinBar" class="ov-sel-pin hidden" aria-live="polite">
@@ -681,20 +688,20 @@
 
   <script src="./lib/jspdf.umd.min.js"></script>
   <script src="./lib/fflate.min.js"></script>
-  <script src="./js/gate.js?v=2.8.3"></script>
-  <script src="./js/skin.js?v=2.8.3"></script>
-  <script src="./js/presets.js?v=2.8.3"></script>
-  <script src="./js/gif-encoder.js?v=2.8.3"></script>
-  <script src="./js/crop-snap.js?v=2.8.3"></script>
-  <script src="./js/filter-engine.js?v=2.8.3"></script>
-  <script src="./js/pro-filters.js?v=2.8.3"></script>
-  <script src="./js/pro-effects.js?v=2.8.3"></script>
-  <script src="./js/preset-db.js?v=2.8.3"></script>
-  <script src="./js/pro-studio.js?v=2.8.3"></script>
-  <script src="./js/draw-engine.js?v=2.8.3"></script>
-  <script src="./js/overlay-editor.js?v=2.8.3"></script>
-  <script src="./js/converter.js?v=2.8.3"></script>
+  <script src="./js/gate.js?v=2.8.4"></script>
+  <script src="./js/skin.js?v=2.8.4"></script>
+  <script src="./js/presets.js?v=2.8.4"></script>
+  <script src="./js/gif-encoder.js?v=2.8.4"></script>
+  <script src="./js/crop-snap.js?v=2.8.4"></script>
+  <script src="./js/filter-engine.js?v=2.8.4"></script>
+  <script src="./js/pro-filters.js?v=2.8.4"></script>
+  <script src="./js/pro-effects.js?v=2.8.4"></script>
+  <script src="./js/preset-db.js?v=2.8.4"></script>
+  <script src="./js/pro-studio.js?v=2.8.4"></script>
+  <script src="./js/draw-engine.js?v=2.8.4"></script>
+  <script src="./js/overlay-editor.js?v=2.8.4"></script>
+  <script src="./js/converter.js?v=2.8.4"></script>
   <script src="./js/stats-tracker.js?v=2.9.1"></script>
-  <script src="./js/app.js?v=2.8.3"></script>
+  <script src="./js/app.js?v=2.8.4"></script>
 </body>
 </html>

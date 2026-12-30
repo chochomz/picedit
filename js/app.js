@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.3';
+  window.__PICBOX_VER = '2.8.4';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -926,6 +926,18 @@
       sl.min = '2'; sl.max = '60'; sl.step = '1'; sl.value = String(sz); vl.textContent = String(sz);
     }
   }
+  function syncWordCurveBarUI() {
+    const btn = $('btnWordCurve'), bar = $('ovWordCurveBar'), stat = $('ovCurveStat');
+    if (!btn || !bar) return;
+    const cs = (window.OverlayEditor && window.OverlayEditor.getCurveState) ? window.OverlayEditor.getCurveState() : { isText: false, active: false, count: 0, max: 5, hasCurve: false };
+    btn.classList.toggle('active', !!(cs.active || cs.hasCurve));
+    btn.setAttribute('aria-pressed', cs.active ? 'true' : 'false');
+    bar.classList.toggle('hidden', !cs.active);
+    if (stat) stat.textContent = '변곡 ' + (cs.count || 0) + '/' + (cs.max || 5);
+    if ($('btnCurveAdd')) $('btnCurveAdd').disabled = !cs.active || cs.count >= (cs.max || 5);
+    if ($('btnCurveDel')) $('btnCurveDel').disabled = !cs.active || cs.count <= 1;
+    if ($('btnCurveReset')) $('btnCurveReset').disabled = !cs.active || (!cs.hasCurve && cs.count <= 1);
+  }
   function syncWordBarUI() {
     const st = state.ovStyle;
     const lhClamped = Math.max(0.55, Math.min(2.4, Number(st.lineHeight) || 1.3));
@@ -1007,6 +1019,7 @@
     if ($('btnOvDel')) $('btnOvDel').disabled = !sel; if ($('btnOvClear')) $('btnOvClear').disabled = !hasAny;
     if ($('btnOvAddText')) { $('btnOvAddText').textContent = state.inlineEditId ? '✓ 확인' : '+ 추가'; $('btnOvAddText').classList.toggle('is-check', !!state.inlineEditId); }
     syncMaskRowVisibility();
+    syncWordCurveBarUI();
   }
 
   function syncOverlayControlsFromItem(sel) {
@@ -2482,6 +2495,19 @@
     };
     if ($('ovWordEmojiTray')) $('ovWordEmojiTray').addEventListener('pointerdown', (e) => { if (e.target && e.target.closest('button')) e.preventDefault(); });
     on('btnWordEmoji', 'click', () => { if (!isUnlocked()) return; const tray = $('ovWordEmojiTray'), btn = $('btnWordEmoji'); if (!tray || !btn) return; const open = tray.classList.toggle('hidden') === false; btn.classList.toggle('active', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) renderWordEmojiTray(); });
+    on('btnWordCurve', 'click', () => {
+      if (!isUnlocked() || !window.OverlayEditor || !window.OverlayEditor.setCurveEdit) return;
+      const cs = window.OverlayEditor.getCurveState();
+      if (!cs.isText) { toast('편집창에서 곡선을 줄 문자를 먼저 선택하세요 (세로쓰기 제외)'); return; }
+      const next = !cs.active;
+      window.OverlayEditor.setCurveEdit(next);
+      if (next && $('ovWordEmojiTray')) { $('ovWordEmojiTray').classList.add('hidden'); if ($('btnWordEmoji')) $('btnWordEmoji').setAttribute('aria-expanded', 'false'); }
+      syncWordCurveBarUI();
+      toast(next ? '곡선 변곡 ON · 녹색 점을 끌어 무지개/S자 변형 (＋점추가 최대 5개)' : '변곡점 숨김 · 만든 곡선 모양은 그대로 유지됩니다');
+    });
+    on('btnCurveAdd', 'click', () => { if (!isUnlocked() || !window.OverlayEditor || !window.OverlayEditor.addCurvePoint) return; if (window.OverlayEditor.addCurvePoint()) { syncWordCurveBarUI(); toast('새 변곡점 추가됨 · 기존 곡선을 유지한 채 추가로 휘어 보세요'); } });
+    on('btnCurveDel', 'click', () => { if (!isUnlocked() || !window.OverlayEditor || !window.OverlayEditor.removeCurvePoint) return; if (window.OverlayEditor.removeCurvePoint()) { syncWordCurveBarUI(); toast('마지막 변곡점 제거됨'); } });
+    on('btnCurveReset', 'click', () => { if (!isUnlocked() || !window.OverlayEditor || !window.OverlayEditor.resetCurve) return; if (window.OverlayEditor.resetCurve()) { syncWordCurveBarUI(); toast('직선 문자로 복원되었습니다'); } });
     on('ovTextShadow', 'click', () => { if (!isUnlocked()) return; state.ovStyle.shadow = !state.ovStyle.shadow; state.ovStyle.sizeSliderMode = state.ovStyle.shadow ? 'shadow' : ''; syncOvShadowBtnUI(state.ovStyle.shadow); syncOvBgBtnUI(state.ovStyle.bgStyle); if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadow: state.ovStyle.shadow }, true); });
     on('ovTextBgGroup', 'click', (e) => {
       const b = e.target.closest('[data-bg]'); if (!b || !isUnlocked()) return;
