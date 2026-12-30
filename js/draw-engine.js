@@ -112,7 +112,8 @@ window.DrawEngine = (function () {
     return ops.map((op) => {
       if (!op) return null;
       const c = Object.assign({}, op);
-      if (Array.isArray(op.pts)) c.pts = op.pts.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0, v: Number(p.v) || 0 }));
+      if (Array.isArray(op.pts)) c.pts = op.pts.map((p) => (p.p != null ? { x: Number(p.x) || 0, y: Number(p.y) || 0, v: Number(p.v) || 0, p: Number(p.p) } : { x: Number(p.x) || 0, y: Number(p.y) || 0, v: Number(p.v) || 0 }));
+      if (Array.isArray(op.stamps)) c.stamps = op.stamps.map((s) => ({ dx: Number(s.dx) || 0, dy: Number(s.dy) || 0, scale: Number(s.scale != null ? s.scale : 1), rot: Number(s.rot) || 0 }));
       return c;
     }).filter(Boolean);
   }
@@ -171,13 +172,21 @@ window.DrawEngine = (function () {
     return Math.round(16 + (v / 100) * 12);
   }
 
-  function getPadOffset(hand, isTouch) {
+  function getPadOffset(hand, isTouch, pencilMode) {
+    if (pencilMode || hand === 'pencil') return { dx: 0, dy: 0 };
     if (hand === 'left') return { dx: 42, dy: -36 };
     if (hand === 'direct') return (isTouch === false) ? { dx: 0, dy: 0 } : { dx: 0, dy: -26 };
     return { dx: -42, dy: -36 };
   }
-  function padToTip(padX, padY, hand, isTouch) { const off = getPadOffset(hand, isTouch); return { x: padX + off.dx, y: padY + off.dy }; }
-  function tipToPad(tipX, tipY, hand, isTouch) { const off = getPadOffset(hand, isTouch); return { x: tipX - off.dx, y: tipY - off.dy }; }
+  function padToTip(padX, padY, hand, isTouch, pencilMode) { const off = getPadOffset(hand, isTouch, pencilMode); return { x: padX + off.dx, y: padY + off.dy }; }
+  function tipToPad(tipX, tipY, hand, isTouch, pencilMode) { const off = getPadOffset(hand, isTouch, pencilMode); return { x: tipX - off.dx, y: tipY - off.dy }; }
+  function getMovePadPos(padX, padY, hand, stageW, stageH) {
+    const ox = hand === 'left' ? -32 : (hand === 'direct' ? 28 : 32);
+    const oy = hand === 'direct' ? -28 : -32;
+    let x = padX + ox, y = padY + oy;
+    if (stageW > 40 && stageH > 40) { x = clamp(x, 16, stageW - 16); y = clamp(y, 16, stageH - 16); }
+    return { x, y };
+  }
   function hash01(seed) { const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }
 
   let brushTipCanvas = null, brushTipKey = '';
@@ -363,7 +372,9 @@ window.DrawEngine = (function () {
     const pts = op.pts, i = Math.max(0, Math.min(pts.length - 1, ptIdx));
     const minS = Math.min(w, h), tool = op.tool || 'pen';
     const variant = op.variant != null ? Number(op.variant) : getDefaultVariant(tool);
-    const baseW = Math.max(0.8, (Number(op.size) || 0.022) * minS);
+    const pRaw = (pts[i] && pts[i].p > 0) ? Number(pts[i].p) : 0;
+    const pScale = (pRaw > 0 && tool !== 'eraser' && tool !== 'highlighter') ? clamp(0.38 + pRaw * 0.92, 0.35, 1.35) : 1;
+    const baseW = Math.max(0.7, (Number(op.size) || 0.022) * minS * pScale);
     const alpha = clamp(Number(op.opacity != null ? op.opacity : 100), 5, 100) / 100;
     const col = op.color || '#ef4444';
 
@@ -555,33 +566,42 @@ window.DrawEngine = (function () {
     const pts = op.pts;
     const cx = op.cx != null ? Number(op.cx) : 0.5;
     const cy = op.cy != null ? Number(op.cy) : 0.5;
-    const dx = Number(op.dx) || 0, dy = Number(op.dy) || 0;
-    const sc = clamp(Number(op.scale != null ? op.scale : 1), 0.15, 4.0);
+    const stamps = (Array.isArray(op.stamps) && op.stamps.length)
+      ? op.stamps
+      : (op.eraseOnly ? [] : [{ dx: Number(op.dx) || 0, dy: Number(op.dy) || 0, scale: clamp(Number(op.scale != null ? op.scale : 1), 0.15, 4.0), rot: Number(op.rot) || 0 }]);
 
     const snap = document.createElement('canvas'); snap.width = w; snap.height = h;
     try {
-      const sctx = snap.getContext('2d');
-      sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
-      if (bgCanvas && bgCanvas.width > 0 && bgCanvas.height > 0) sctx.drawImage(bgCanvas, 0, 0, w, h);
-      sctx.drawImage(layerCanvas, 0, 0, w, h);
-
+      if (stamps.length > 0) {
+        const sctx = snap.getContext('2d');
+        sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
+        if (bgCanvas && bgCanvas.width > 0 && bgCanvas.height > 0) sctx.drawImage(bgCanvas, 0, 0, w, h);
+        sctx.drawImage(layerCanvas, 0, 0, w, h);
+      }
       const lctx = layerCanvas.getContext('2d');
-      if (op.mode === 'white') {
+      if (op.mode === 'white' && !op.skipHole) {
         lctx.save();
         tracePolyPath(lctx, pts, w, h, cx, cy, 0, 0, 1);
         lctx.fillStyle = '#ffffff';
         lctx.fill();
         lctx.restore();
       }
-      lctx.save();
-      tracePolyPath(lctx, pts, w, h, cx, cy, dx, dy, sc);
-      lctx.clip();
-      lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
-      lctx.translate((cx + dx) * w, (cy + dy) * h);
-      lctx.scale(sc, sc);
-      lctx.translate(-cx * w, -cy * h);
-      lctx.drawImage(snap, 0, 0, w, h);
-      lctx.restore();
+      for (let si = 0; si < stamps.length; si++) {
+        const st = stamps[si];
+        const sdx = Number(st.dx) || 0, sdy = Number(st.dy) || 0;
+        const ssc = clamp(Number(st.scale != null ? st.scale : 1), 0.15, 4.0);
+        const srot = ((Number(st.rot) || 0) * Math.PI) / 180;
+        lctx.save();
+        lctx.translate((cx + sdx) * w, (cy + sdy) * h);
+        if (srot) lctx.rotate(srot);
+        lctx.scale(ssc, ssc);
+        lctx.translate(-cx * w, -cy * h);
+        tracePolyPath(lctx, pts, w, h, cx, cy, 0, 0, 1);
+        lctx.clip();
+        lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
+        lctx.drawImage(snap, 0, 0, w, h);
+        lctx.restore();
+      }
     } finally { snap.width = 0; snap.height = 0; }
   }
 
@@ -674,50 +694,102 @@ window.DrawEngine = (function () {
     const curEmoji = ((opt.tool === 'spray' || opt.tool === 'cut') && vMeta && vMeta.emoji) ? vMeta.emoji : meta.emoji;
     const tipX = opt.tipX, tipY = opt.tipY, padX = opt.padX, padY = opt.padY;
     const emojiPx = getCursorEmojiPx(opt.sizePx, opt.tool);
-    const active = !!opt.drawing, moving = !!opt.moving, col = opt.color || '#ef4444';
+    const active = !!opt.drawing, moving = !!opt.moving, isPencil = !!opt.pencilMode, col = opt.color || '#ef4444';
     const hasOffset = Math.hypot(padX - tipX, padY - tipY) > 6;
+    const tipRingR = opt.tool === 'cut' ? 3.2 : Math.max(2.2, Math.min(20, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
 
     ctx.save();
-    if (hasOffset && opt.hand !== 'direct') {
+    if (isPencil) {
       ctx.save();
-      ctx.strokeStyle = active ? 'rgba(56,189,248,0.9)' : (moving ? 'rgba(250,204,21,0.85)' : 'rgba(255,255,255,0.68)');
-      ctx.lineWidth = 1.3; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); ctx.stroke(); ctx.setLineDash([]);
-
-      const padR = 20;
-      ctx.beginPath(); ctx.arc(padX, padY, padR, 0, Math.PI * 2);
-      ctx.fillStyle = active ? 'rgba(14,165,233,0.34)' : 'rgba(15,23,42,0.38)';
-      ctx.fill();
-      ctx.lineWidth = active ? 2.5 : 1.8;
-      ctx.strokeStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.92)';
-      ctx.stroke();
-
-      ctx.beginPath(); ctx.arc(padX, padY, 4, 0, Math.PI * 2);
-      ctx.fillStyle = active ? '#fef08a' : '#ffffff'; ctx.fill();
-
-      ctx.font = '800 8px -apple-system,sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 3;
-      ctx.fillText(active ? '실행중' : (moving ? '이동중' : '터치판'), padX, padY + padR + 3);
+      ctx.beginPath(); ctx.arc(tipX, tipY, tipRingR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = opt.tool === 'eraser' ? '#f43f5e' : (opt.tool === 'cut' ? '#38bdf8' : col); ctx.lineWidth = 0.95; ctx.stroke();
+      ctx.beginPath(); ctx.arc(tipX, tipY, 1.15, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.globalAlpha = active ? 0.24 : 0.36;
+      ctx.font = '14px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(curEmoji, tipX + Math.max(7, tipRingR + 4), tipY - Math.max(5, tipRingR + 2));
       ctx.restore();
+      if (opt.tool === 'eyedropper' && opt.pickColor) {
+        const ly = Math.max(24, tipY - 26);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(tipX, ly, 14, 0, Math.PI * 2); ctx.fillStyle = opt.pickColor; ctx.fill();
+        ctx.lineWidth = 2.4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        ctx.lineWidth = 1.0; ctx.strokeStyle = '#0f172a'; ctx.stroke();
+        ctx.font = '800 8.5px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
+        ctx.fillText(opt.pickColor.toUpperCase(), tipX, ly - 16);
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
     }
 
-    const tipRingR = opt.tool === 'cut' ? 3.2 : Math.max(2.2, Math.min(20, (opt.previewBrushPx || 5) * (opt.tool === 'spray' ? 0.95 : 0.5)));
+    const mp = getMovePadPos(padX, padY, opt.hand || 'right', opt.stageW, opt.stageH);
+    const showTouch = !moving, showMove = !active;
+    const drawMovePad = () => {
+      ctx.save();
+      ctx.globalAlpha = moving ? 0.92 : 0.42;
+      const mR = 13;
+      ctx.beginPath(); ctx.arc(mp.x, mp.y, mR, 0, Math.PI * 2);
+      ctx.fillStyle = moving ? 'rgba(245,158,11,0.34)' : 'rgba(15,23,42,0.44)'; ctx.fill();
+      ctx.lineWidth = moving ? 2.1 : 1.4;
+      ctx.strokeStyle = moving ? '#fde047' : 'rgba(255,255,255,0.88)'; ctx.stroke();
+      ctx.strokeStyle = moving ? '#fef08a' : '#ffffff'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mp.x - 4.5, mp.y); ctx.lineTo(mp.x + 4.5, mp.y);
+      ctx.moveTo(mp.x, mp.y - 4.5); ctx.lineTo(mp.x, mp.y + 4.5);
+      ctx.stroke();
+      ctx.font = '800 7.5px -apple-system,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 2.5;
+      ctx.fillText(moving ? '이동중' : '이동', mp.x, mp.y + mR + 2);
+      ctx.restore();
+    };
+
+    if (opt.hand !== 'direct') {
+      ctx.save();
+      ctx.strokeStyle = active ? 'rgba(56,189,248,0.9)' : (moving ? 'rgba(250,204,21,0.88)' : 'rgba(255,255,255,0.68)');
+      ctx.lineWidth = 1.3; ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      if (moving) { ctx.moveTo(mp.x, mp.y); ctx.lineTo(tipX, tipY); }
+      else if (hasOffset) { ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); }
+      ctx.stroke(); ctx.setLineDash([]);
+      if (showTouch && hasOffset) {
+        const padR = 20;
+        ctx.beginPath(); ctx.arc(padX, padY, padR, 0, Math.PI * 2);
+        ctx.fillStyle = active ? 'rgba(14,165,233,0.34)' : 'rgba(15,23,42,0.38)'; ctx.fill();
+        ctx.lineWidth = active ? 2.5 : 1.8;
+        ctx.strokeStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.92)'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(padX, padY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = active ? '#fef08a' : '#ffffff'; ctx.fill();
+        ctx.font = '800 8px -apple-system,sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 3;
+        ctx.fillText(active ? '실행중' : '터치판', padX, padY + padR + 3);
+      }
+      ctx.restore();
+      if (showMove) drawMovePad();
+    } else {
+      ctx.save();
+      ctx.strokeStyle = active ? 'rgba(56,189,248,0.85)' : (moving ? 'rgba(250,204,21,0.88)' : 'rgba(255,255,255,0.65)');
+      ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]);
+      ctx.beginPath();
+      if (moving) { ctx.moveTo(mp.x, mp.y); ctx.lineTo(tipX, tipY); }
+      else if (hasOffset) { ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); }
+      ctx.stroke(); ctx.setLineDash([]);
+      if (showTouch && hasOffset) { ctx.beginPath(); ctx.arc(padX, padY, 4.5, 0, Math.PI * 2); ctx.fillStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.78)'; ctx.fill(); }
+      ctx.restore();
+      if (showMove) drawMovePad();
+    }
+
     ctx.save();
     ctx.beginPath(); ctx.arc(tipX, tipY, tipRingR, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.2; ctx.stroke();
     ctx.strokeStyle = opt.tool === 'eraser' ? '#f43f5e' : (opt.tool === 'cut' ? '#38bdf8' : col); ctx.lineWidth = 1.2; ctx.stroke();
     ctx.restore();
 
-    if (hasOffset && opt.hand === 'direct') {
-      ctx.save();
-      ctx.strokeStyle = active ? 'rgba(56,189,248,0.85)' : 'rgba(255,255,255,0.65)';
-      ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]);
-      ctx.beginPath(); ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); ctx.stroke();
-      ctx.beginPath(); ctx.arc(padX, padY, 4.5, 0, Math.PI * 2); ctx.fillStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.78)'; ctx.fill();
-      ctx.restore();
-    }
     ctx.save();
     ctx.translate(tipX, tipY);
     if (meta.flipX) {
@@ -758,7 +830,7 @@ window.DrawEngine = (function () {
     MAX_LAYERS, TOOLS, TOOL_VARIANTS, SIZE_DOTS, QUICK_COLORS,
     getToolMeta, getVariants, getDefaultVariant, getVariantMeta,
     cloneOps, createLayer, cloneLayers, hasDrawActive, hasLayersActive,
-    sliderToSizeNorm, getCursorEmojiPx, getPadOffset, padToTip, tipToPad,
+    sliderToSizeNorm, getCursorEmojiPx, getPadOffset, padToTip, tipToPad, getMovePadPos,
     isVectorLineMode, getHighlighterAlpha, tracePolyPath,
     renderStrokeSegment, renderStrokeOp, renderFillOp, renderCutoutOp, renderOpsToLayer,
     compositeOpsToTarget, compositeLayersToTarget,

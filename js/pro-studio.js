@@ -395,7 +395,7 @@ window.ProStudio = (function () {
     filterCat: 'basic', filterLayer: 1, filterBrushOn: false, filterBrushErase: false, filterBrushR: 0.08,
     adjCat: 'basic', fxCat: 'blur', fxBrushMode: 'none', fxBrushR: 0.07,
     titleCat: 'daily', stickerCat: 'shape', photoShape: 'circle', borderCat: 'basic',
-    autoNumOpen: false, autoNumPattern: '1', rotatingNow: false, drawTab: 'draw', drawTool: 'pen', drawVariants: { pen: 0, pencil: 1, calli: 1, brush: 0, spray: 0, highlighter: 0, fill: 1, eyedropper: 0, cut: 0, eraser: 0 }, cutMode: 'keep', drawColor: '#ef4444', drawSize: 12, drawSizeTouched: false, drawOpacity: 100, drawHand: 'right', bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
+    autoNumOpen: false, autoNumPattern: '1', rotatingNow: false, drawTab: 'draw', drawTool: 'pen', drawVariants: { pen: 0, pencil: 1, calli: 1, brush: 0, spray: 0, highlighter: 0, fill: 1, eyedropper: 0, cut: 0, eraser: 0 }, cutMode: 'keep', drawColor: '#ef4444', drawSize: 12, drawSizeTouched: false, drawOpacity: 100, drawHand: 'right', pencilMode: false, stabilizer: 1, zoomLock: false, bgRatio: '3:4', bgCat: 'solid', bgKey: 'white', bgColor1: '#ffffff', bgColor2: '#a6c1ee', bgGradDir: 'tl'
   };
   const studioBlobUrls = new Set();
   window.addEventListener('app:logout', () => { studioBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} }); studioBlobUrls.clear(); });
@@ -679,11 +679,12 @@ window.ProStudio = (function () {
     }, { passive: false });
   }
   function getCanvasMode() {
-    if (activeTool === 'crop') return { mode: subState.rotatingNow ? 'rotate' : 'crop' };
-    if (activeTool === 'draw') return { mode: 'draw', drawTool: subState.drawTool, drawVariant: getCurDrawVariant(), cutMode: subState.cutMode || 'keep', drawColor: subState.drawColor, drawSize: subState.drawSize, drawOpacity: subState.drawOpacity, drawHand: subState.drawHand };
-    if (activeTool === 'filter' && subState.filterBrushOn) return { mode: 'filterBrush', erase: subState.filterBrushErase, r: subState.filterBrushR };
-    if (activeTool === 'effect' && subState.fxBrushMode !== 'none') return { mode: 'fxBrush', brushMode: subState.fxBrushMode, r: subState.fxBrushR };
-    return { mode: 'normal' };
+    const common = { pencilMode: !!subState.pencilMode, stabilizer: Number(subState.stabilizer) || 0, zoomLock: !!subState.zoomLock };
+    if (activeTool === 'crop') return Object.assign({ mode: subState.rotatingNow ? 'rotate' : 'crop' }, common);
+    if (activeTool === 'draw') return Object.assign({ mode: 'draw', drawTool: subState.drawTool, drawVariant: getCurDrawVariant(), cutMode: subState.cutMode || 'keep', drawColor: subState.drawColor, drawSize: subState.drawSize, drawOpacity: subState.drawOpacity, drawHand: subState.drawHand }, common);
+    if (activeTool === 'filter' && subState.filterBrushOn) return Object.assign({ mode: 'filterBrush', erase: subState.filterBrushErase, r: subState.filterBrushR }, common);
+    if (activeTool === 'effect' && subState.fxBrushMode !== 'none') return Object.assign({ mode: 'fxBrush', brushMode: subState.fxBrushMode, r: subState.fxBrushR }, common);
+    return Object.assign({ mode: 'normal' }, common);
   }
   function notifyCanvasMode() { if (hooks && hooks.onToolChange) hooks.onToolChange(activeTool, getCanvasMode()); }
 
@@ -1697,6 +1698,33 @@ window.ProStudio = (function () {
     const handIcoMap = { right: '👉', left: '👈', direct: '👆' };
     const handKey = subState.drawHand || 'right';
 
+    const isPenOn = !!subState.pencilMode;
+    const bPencil = mkTopBtn('✏️', '', '정전식·액티브 펜슬 모드 (0px 정밀 타점 · 터치판 숨김)', isPenOn, () => {
+      if (!ensureReady()) return;
+      subState.pencilMode = !subState.pencilMode;
+      if (!subState.pencilMode) subState.zoomLock = false;
+      notifyCanvasMode();
+      if (hooks && hooks.onPencilModeChange) hooks.onPencilModeChange(subState.pencilMode);
+      toast(subState.pencilMode ? '✏️ 펜슬 모드 ON (0px 정밀 타점 · 손떨림 보정)' : '👆 손가락 터치 모드 복귀 (터치판·45° 이동판)');
+      renderActivePanel();
+    });
+    bPencil.classList.add('ps-dt-pencil');
+    const bHand = mkTopBtn(handIcoMap[handKey] || '👉', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', !isPenOn, () => {
+      if (!ensureReady()) return;
+      if (subState.pencilMode) {
+        subState.pencilMode = false; subState.zoomLock = false;
+        notifyCanvasMode();
+        if (hooks && hooks.onPencilModeChange) hooks.onPencilModeChange(false);
+        toast('👆 손가락 터치 모드 복귀 (' + handMap[subState.drawHand] + ')');
+        renderActivePanel(); return;
+      }
+      const seq = ['right', 'left', 'direct'];
+      subState.drawHand = seq[(seq.indexOf(handKey) + 1) % seq.length];
+      notifyCanvasMode();
+      toast('터치판: ' + handMap[subState.drawHand] + ' 모드 (45° 이동판 지원)');
+      renderActivePanel();
+    });
+    if (isPenOn) bHand.classList.add('is-muted');
     topBar.append(
       mkTopBtn('↩️', '', '되돌리기', false, () => { if (ensureReady() && hooks.undo) { hooks.undo(); renderActivePanel(); } }),
       mkTopBtn('↪️', '', '다시실행', false, () => { if (ensureReady() && hooks.redo) { hooks.redo(); renderActivePanel(); } }),
@@ -1707,19 +1735,32 @@ window.ProStudio = (function () {
         toast(next === 1 ? '화면 배율 100% 복원' : ('확대 ' + next + 'x'));
         renderActivePanel();
       }),
-      mkTopBtn(handIcoMap[handKey] || '👉', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', false, () => {
-        if (!ensureReady()) return;
-        const seq = ['right', 'left', 'direct'];
-        subState.drawHand = seq[(seq.indexOf(handKey) + 1) % seq.length];
-        notifyCanvasMode();
-        toast('터치판: ' + handMap[subState.drawHand] + ' 모드');
-        renderActivePanel();
-      }),
+      bPencil,
+      bHand,
       mkTopBtn('🗑️', '비움', '현재 선택된 레이어만 비우기', false, () => {
         if (ensureReady() && hooks.clearDrawOnly) { hooks.clearDrawOnly(); renderActivePanel(); }
       })
     );
     box.appendChild(topBar);
+    if (isPenOn) {
+      const pBar = el('div', 'ps-pencil-optbar');
+      pBar.appendChild(el('span', 'ps-mini-lbl', '떨림보정'));
+      const stGrp = el('div', 'ps-btn-grid cols-3'); stGrp.style.flex = '1';
+      [[0, 'OFF'], [1, '약'], [2, '강']].forEach(([lv, lb]) => {
+        const b = el('button', 'ps-chip slim' + (Number(subState.stabilizer) === lv ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => { subState.stabilizer = lv; notifyCanvasMode(); renderActivePanel(); });
+        stGrp.appendChild(b);
+      });
+      const bLock = el('button', 'ps-chip slim ps-zlock-btn' + (subState.zoomLock ? ' active' : ''), subState.zoomLock ? '🔒줌잠금' : '🔓줌허용');
+      bLock.type = 'button'; bLock.title = '손바닥 닿음 방지를 위해 그리는 중 두 손가락 확대 잠금';
+      bLock.addEventListener('click', () => {
+        subState.zoomLock = !subState.zoomLock; notifyCanvasMode();
+        toast(subState.zoomLock ? '🔒 줌잠금 ON (손바닥 닿음 완벽 차단)' : '🔓 줌잠금 OFF (두 손가락 확대·이동 허용)');
+        renderActivePanel();
+      });
+      pBar.append(stGrp, bLock);
+      box.appendChild(pBar);
+    }
 
     const strip = el('div', 'ps-draw-strip');
     DE.TOOLS.forEach((t) => {
@@ -1788,12 +1829,12 @@ window.ProStudio = (function () {
       });
       cutBox.appendChild(modeRow);
       const actRow = el('div', 'ps-btn-grid cols-2');
-      const bOk = el('button', 'ps-chip pri', '✓ 오리기 확정'); bOk.type = 'button'; bOk.disabled = cutInfo.phase !== 'floating';
+      const bOk = el('button', 'ps-chip pri', cutInfo.copies > 0 ? ('✓ 확정 (' + (cutInfo.copies + 1) + '조각)') : '✓ 오리기 확정'); bOk.type = 'button'; bOk.disabled = cutInfo.phase === 'freeDraw';
       bOk.addEventListener('click', () => {
         if (!ensureReady() || !hooks.commitCutout) return;
         if (hooks.commitCutout()) { toast('오리기 이동 확정 완료'); renderActivePanel(); }
       });
-      const bNo = el('button', 'ps-chip', '✕ 선택 초기화'); bNo.type = 'button';
+      const bNo = el('button', 'ps-chip', '↺ 영역 다시잡기'); bNo.type = 'button';
       bNo.addEventListener('click', () => {
         if (!ensureReady() || !hooks.cancelCutout) return;
         hooks.cancelCutout(); renderActivePanel();
@@ -1860,7 +1901,7 @@ window.ProStudio = (function () {
     box.appendChild(slBox);
 
     wrap.appendChild(box);
-    wrap.appendChild(el('div', 'ps-mini-tip', '이모지를 끌어 위치 맞춤 후 [터치판]으로 사용 · 두 손가락 확대/빠른 축소 시 센터 복귀'));
+    wrap.appendChild(el('div', 'ps-mini-tip', isPenOn ? '✏️ 펜슬 정밀 모드 (0px 타점) · 두 손가락 확대/빠른 축소 복귀 · 손바닥 닿음 시 [🔒줌잠금]' : '45° 반투명 [이동] 판으로 위치 이동 · [터치판]으로 실행 · 두 손가락 확대/빠른 축소 복귀'));
   }
 
   function renderActivePanel() {
@@ -1899,7 +1940,7 @@ window.ProStudio = (function () {
     parseAutoNumPattern, formatPatternAt, getTitleGroups, recommendTextColor,
     listPhrases, savePhrase, deletePhrase, openColorPicker, extractPhotoPalette, pickLocalImageUrl, pruneUnusedBlobUrls,
     init, setTool, getTool: () => activeTool, getCanvasMode,
-    setDrawColor: (hx) => { if (!hx) return; subState.drawColor = hx; if (subState.drawTool === 'eyedropper') subState.drawTool = 'pen'; notifyCanvasMode(); if (activeTool === 'draw') renderActivePanel(); }, getStickerCat: () => subState.stickerCat, setStickerCat: (c) => { subState.stickerCat = c; renderActivePanel(); },
+    setDrawColor: (hx) => { if (!hx) return; subState.drawColor = hx; if (subState.drawTool === 'eyedropper') subState.drawTool = 'pen'; notifyCanvasMode(); if (activeTool === 'draw') renderActivePanel(); }, setPencilMode: (on, silent) => { const nx = !!on; if (subState.pencilMode === nx) return; subState.pencilMode = nx; if (!nx) subState.zoomLock = false; notifyCanvasMode(); if (hooks && hooks.onPencilModeChange) hooks.onPencilModeChange(nx); if (!silent) toast(nx ? '✏️ 펜슬 감지 · 정밀 펜슬 모드 자동 ON' : '👆 손가락 터치 모드'); if (activeTool === 'draw') renderActivePanel(); }, getPencilMode: () => !!subState.pencilMode, getStickerCat: () => subState.stickerCat, setStickerCat: (c) => { subState.stickerCat = c; renderActivePanel(); },
     refresh: renderActivePanel, invalidateThumbs: () => { thumbCacheKey = ''; thumbMap = {}; thumbSeq++; }, onBaseCanvasReady
   };
 })();

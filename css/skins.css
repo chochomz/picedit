@@ -1957,3 +1957,16 @@ body:is([data-skin="cinema"],[data-skin="darkpro"],[data-skin="t_gunmetal"],[dat
   left: 14%; right: 14%; opacity: 1; height: 2.8px;
 }
 /* === PICBOX_V279_END === */
+
+/* === PICBOX_V281_START === */
+.ps-draw-top.ps-draw-top-clean .ps-dt-btn { padding: 0 2px; gap: 1.5px; }
+.ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil { flex: 0.78 1 0; }
+.ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil.active { background: rgba(2,132,199,.18) !important; box-shadow: inset 0 0 0 1.5px #0284c7 !important; }
+body[data-skin-dark="1"] .ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil.active { background: rgba(56,189,248,.22) !important; box-shadow: inset 0 0 0 1.5px #38bdf8 !important; }
+.ps-draw-top.ps-draw-top-clean .ps-dt-btn.is-muted { opacity: 0.44; filter: grayscale(40%); }
+.ps-pencil-optbar { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-bottom: 1px dashed var(--tool-bd, #cbd5e1); background: var(--tool-soft, rgba(2,132,199,.06)); }
+.ps-pencil-optbar .ps-zlock-btn { flex: 0 0 auto; width: auto; padding: 0 7px !important; }
+.stage-scroll-wrap.draw-active .edge-scroll-rail,
+.stage-scroll-wrap.pencil-active .edge-scroll-rail { pointer-events: none !important; opacity: 0.14 !important; touch-action: none !important; }
+@media (max-width: 360px) { .ps-draw-top.ps-draw-top-clean .ps-dt-em { font-size: 13px; } .ps-draw-top.ps-draw-top-clean .ps-dt-lb { font-size: 8.8px; } }
+/* === PICBOX_V281_END === */

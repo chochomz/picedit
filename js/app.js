@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.0';
+  window.__PICBOX_VER = '2.8.1';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1967,6 +1967,9 @@
           },
           onDrawLayerChange() {
             if (window.ProStudio && window.ProStudio.getTool && window.ProStudio.getTool() === 'draw') window.ProStudio.refresh();
+          },
+          onPencilAuto(on) {
+            if (window.ProStudio && window.ProStudio.setPencilMode) window.ProStudio.setPencilMode(!!on, false);
           }
         });
         if (window.ProStudio) {
@@ -2057,7 +2060,18 @@
             updateDateStampColor: (col) => window.OverlayEditor.updateDateStampColor && window.OverlayEditor.updateDateStampColor(col),
             setDoubleExpUrl: (url) => { if (window.OverlayEditor.setDoubleExpUrl) window.OverlayEditor.setDoubleExpUrl(url); },
             setHoldCompare: (on) => { window.OverlayEditor.setCompareOrig(!!on); syncOverlayButtons(); },
-            onToolChange: (tool, modeObj) => { if (window.OverlayEditor.setCanvasMode) window.OverlayEditor.setCanvasMode(modeObj); syncLegacySubPanels(tool); },
+            onToolChange: (tool, modeObj) => {
+              if (window.OverlayEditor.setCanvasMode) window.OverlayEditor.setCanvasMode(modeObj);
+              syncLegacySubPanels(tool);
+              const sw4 = $('ovStageWrap'), sw3 = $('cropStageWrap'), penOn = !!(modeObj && modeObj.pencilMode);
+              if (sw4) { sw4.classList.toggle('draw-active', tool === 'draw'); sw4.classList.toggle('pencil-active', penOn); }
+              if (sw3) sw3.classList.toggle('pencil-active', penOn);
+            },
+            onPencilModeChange: (on) => {
+              const sw4 = $('ovStageWrap'), sw3 = $('cropStageWrap');
+              if (sw4) sw4.classList.toggle('pencil-active', !!on);
+              if (sw3) sw3.classList.toggle('pencil-active', !!on);
+            },
             onStickerCatChange: () => syncLegacySubPanels('sticker'),
             addShape: (sh) => { closeInlineEdit(true); window.OverlayEditor.addShape(sh, state.ovStyle); },
             addEmojiSticker: (em) => { closeInlineEdit(true); window.OverlayEditor.addEmoji(em, state.ovStyle); },
@@ -2207,7 +2221,7 @@
             swapDrawLayers: () => (window.OverlayEditor.swapDrawLayers ? window.OverlayEditor.swapDrawLayers() : false),
             deleteDrawLayer: (id) => (window.OverlayEditor.deleteDrawLayer ? window.OverlayEditor.deleteDrawLayer(id) : false),
             setCutMode: (m) => { if (window.OverlayEditor.setCutMode) window.OverlayEditor.setCutMode(m); },
-            commitCutout: () => (window.OverlayEditor.commitCutout ? window.OverlayEditor.commitCutout() : false),
+            commitCutout: (discard) => (window.OverlayEditor.commitCutout ? window.OverlayEditor.commitCutout(!!discard) : false),
             cancelCutout: () => (window.OverlayEditor.cancelCutout ? window.OverlayEditor.cancelCutout() : false),
             applyColor: (col, u) => { state.ovStyle.colorTarget = 'text'; state.ovStyle.color = col; syncTextColorTargetUI(); syncWordBarUI(); window.OverlayEditor.updateSelected({ color: col }, u); }
           });

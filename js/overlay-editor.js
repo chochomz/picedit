@@ -12,8 +12,24 @@ window.OverlayEditor = (function () {
   let drawLayerCanvases = new Map(), liveStrokeCanvas = null, drawView = { zoom: 1, panX: 0, panY: 0 };
   let drawCursor = { visible: false, tipX: 0, tipY: 0, padX: 0, padY: 0, drawing: false, moving: false, pickColor: '' };
   let stagePointers = new Map(), stagePinch = null, activeDrawStroke = null, viewAnimRaf = 0;
-  let onDrawColorPickCb = null, onDrawLayerChangeCb = null, onViewChangeCb = null, onToastCb = null, sideLayerBar = null;
-  let cutState = null;
+  let onDrawColorPickCb = null, onDrawLayerChangeCb = null, onViewChangeCb = null, onToastCb = null, onPencilAutoCb = null, sideLayerBar = null;
+  let cutState = null, stabPt = null, brushThrottleTimer = 0;
+  function hasActivePenPtr() { for (const v of stagePointers.values()) if (v && v.type === 'pen') return true; return false; }
+  function readPressure(e) { return (e && e.pointerType === 'pen' && typeof e.pressure === 'number' && e.pressure > 0 && Math.abs(e.pressure - 0.5) > 0.005) ? Math.round(Math.max(0.05, Math.min(1, e.pressure)) * 1000) / 1000 : 0; }
+  function smoothDrawTip(rawX, rawY, level) {
+    if (!level || level <= 0 || !stabPt) { stabPt = { x: rawX, y: rawY }; return stabPt; }
+    const dist = Math.hypot(rawX - stabPt.x, rawY - stabPt.y);
+    const baseA = level >= 2 ? 0.24 : 0.48;
+    const alpha = Math.min(0.92, baseA + Math.min(0.55, dist / 28));
+    stabPt = { x: stabPt.x + (rawX - stabPt.x) * alpha, y: stabPt.y + (rawY - stabPt.y) * alpha };
+    return stabPt;
+  }
+  function triggerActivePenAutoOn() {
+    if (!canvasMode.pencilMode) {
+      canvasMode.pencilMode = true;
+      if (onPencilAutoCb) onPencilAutoCb(true);
+    }
+  }
 
   let shapePhotoPanId = null;
   let stageW = 0, stageH = 0, dpr = 1;
@@ -90,7 +106,8 @@ window.OverlayEditor = (function () {
     return { x: Math.max(0, Math.min(1, (pt.x - r.x) / Math.max(1, r.w))), y: Math.max(0, Math.min(1, (pt.y - r.y) / Math.max(1, r.h))) };
   }
   function getPreviewDrawDims(src) {
-    const maxS = 840, sc = Math.min(1.25, maxS / Math.max(1, src.width, src.height));
+    const mem = Number(navigator.deviceMemory) || 4;
+    const maxS = mem >= 4 ? 1200 : 880, sc = Math.min(1.5, maxS / Math.max(1, src.width, src.height));
     return { lw: Math.min(maxS, Math.max(32, Math.round(src.width * sc))), lh: Math.min(maxS, Math.max(32, Math.round(src.height * sc))) };
   }
 
@@ -236,20 +253,38 @@ window.OverlayEditor = (function () {
     drawAllDrawLayersOnCtx(cctx, 0, 0, lw, lh);
     return c;
   }
+  function getVisibleNormBounds() {
+    const vr = getViewImgRect();
+    if (!(vr.w > 1 && vr.h > 1 && stageW > 1 && stageH > 1)) return { x0: 0, x1: 1, y0: 0, y1: 1, cx: 0.5, cy: 0.5, vw: 1, vh: 1 };
+    const x0 = Math.max(0, Math.min(0.92, (0 - vr.x) / vr.w));
+    const x1 = Math.max(x0 + 0.08, Math.min(1, (stageW - vr.x) / vr.w));
+    const y0 = Math.max(0, Math.min(0.92, (0 - vr.y) / vr.h));
+    const y1 = Math.max(y0 + 0.08, Math.min(1, (stageH - vr.y) / vr.h));
+    return { x0, x1, y0, y1, cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5, vw: x1 - x0, vh: y1 - y0 };
+  }
   function initCutSelection(shapeKind, cutModeStr) {
     disposeCutSnap();
     const sh = shapeKind || 'rect', md = cutModeStr || (canvasMode.cutMode || 'keep');
+    const vb = getVisibleNormBounds(), hw = Math.max(0.05, vb.vw * 0.27), hh = Math.max(0.05, vb.vh * 0.27);
     if (sh === 'free') {
-      cutState = { shape: 'free', phase: 'freeDraw', pts: [], cx: 0.5, cy: 0.5, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      cutState = { shape: 'free', phase: 'freeDraw', pts: [], cx: vb.cx, cy: vb.cy, dx: 0, dy: 0, scale: 1, rot: 0, stamps: [], mode: md, snapCanvas: null };
       initDrawCursorPos();
     } else if (sh === 'poly') {
-      const pts = [{ x: 0.50, y: 0.24 }, { x: 0.74, y: 0.42 }, { x: 0.65, y: 0.72 }, { x: 0.35, y: 0.72 }, { x: 0.26, y: 0.42 }];
+      const pts = [
+        { x: vb.cx, y: Math.max(0.02, vb.cy - hh) },
+        { x: Math.min(0.98, vb.cx + hw), y: vb.cy - hh * 0.25 },
+        { x: Math.min(0.98, vb.cx + hw * 0.68), y: Math.min(0.98, vb.cy + hh) },
+        { x: Math.max(0.02, vb.cx - hw * 0.68), y: Math.min(0.98, vb.cy + hh) },
+        { x: Math.max(0.02, vb.cx - hw), y: vb.cy - hh * 0.25 }
+      ];
       const b = computePolyCenter(pts);
-      cutState = { shape: 'poly', phase: 'edit', pts, cx: b.cx, cy: b.cy, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      cutState = { shape: 'poly', phase: 'edit', pts, cx: b.cx, cy: b.cy, dx: 0, dy: 0, scale: 1, rot: 0, stamps: [], mode: md, snapCanvas: null };
       drawCursor.visible = false;
     } else {
-      const pts = [{ x: 0.28, y: 0.28 }, { x: 0.72, y: 0.28 }, { x: 0.72, y: 0.72 }, { x: 0.28, y: 0.72 }];
-      cutState = { shape: 'rect', phase: 'edit', pts, cx: 0.5, cy: 0.5, dx: 0, dy: 0, scale: 1, mode: md, snapCanvas: null };
+      const x0 = Math.max(0.02, vb.cx - hw), x1 = Math.min(0.98, vb.cx + hw);
+      const y0 = Math.max(0.02, vb.cy - hh), y1 = Math.min(0.98, vb.cy + hh);
+      const pts = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+      cutState = { shape: 'rect', phase: 'edit', pts, cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5, dx: 0, dy: 0, scale: 1, rot: 0, stamps: [], mode: md, snapCanvas: null };
       drawCursor.visible = false;
     }
     requestDraw();
@@ -259,28 +294,52 @@ window.OverlayEditor = (function () {
     if (!cutState || cutState.pts.length < 3) return;
     if (cutState.phase !== 'floating') {
       const b = computePolyCenter(cutState.pts);
-      cutState.cx = b.cx; cutState.cy = b.cy; cutState.dx = 0; cutState.dy = 0; cutState.scale = 1;
+      cutState.cx = b.cx; cutState.cy = b.cy; cutState.dx = 0; cutState.dy = 0; cutState.scale = 1; cutState.rot = 0;
+      if (!Array.isArray(cutState.stamps)) cutState.stamps = [];
       disposeCutSnap(); cutState.snapCanvas = buildCutoutSnap();
       cutState.phase = 'floating'; drawCursor.visible = false;
       if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
     }
   }
-  function commitCutout() {
-    if (!cutState || cutState.pts.length < 3 || cutState.phase !== 'floating') return false;
+  function duplicateCutPiece() {
+    if (!cutState || cutState.pts.length < 3) return false;
+    enterCutFloating();
+    cutState.stamps.push({ dx: Math.round(cutState.dx * 10000) / 10000, dy: Math.round(cutState.dy * 10000) / 10000, scale: Math.round((cutState.scale || 1) * 1000) / 1000, rot: Math.round((cutState.rot || 0) * 10) / 10 });
+    const vb = getVisibleNormBounds(), step = Math.max(0.02, Math.min(0.055, vb.vw * 0.08));
+    cutState.dx = Math.max(-0.9, Math.min(0.9, cutState.dx + step));
+    cutState.dy = Math.max(-0.9, Math.min(0.9, cutState.dy + step));
+    if (onToastCb) onToastCb('오리기 조각 복사 완료 (' + cutState.stamps.length + '개 찍힘 · ↩️로 취소)');
+    requestDraw();
+    if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+    return true;
+  }
+  function commitCutout(discardActive) {
+    if (!cutState || cutState.pts.length < 3) return false;
+    if (cutState.phase !== 'floating') {
+      if (discardActive && cutState.mode === 'white') enterCutFloating();
+      else if (discardActive) { cancelCutout(); return true; }
+      else enterCutFloating();
+    }
     const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
     if (!srcBg || !window.DrawEngine) return false;
+    const finalStamps = Array.isArray(cutState.stamps) ? cutState.stamps.slice() : [];
+    if (!discardActive) finalStamps.push({ dx: Math.round(cutState.dx * 10000) / 10000, dy: Math.round(cutState.dy * 10000) / 10000, scale: Math.round((cutState.scale || 1) * 1000) / 1000, rot: Math.round((cutState.rot || 0) * 10) / 10 });
+    if (!finalStamps.length && cutState.mode !== 'white') { cancelCutout(); return true; }
     compareOrig = false; pushUndo();
     const activeLy = getActiveDrawLayerObj(true);
     if (activeLy.visible === false) activeLy.visible = true;
     const op = {
       type: 'cutout',
       mode: cutState.mode === 'white' ? 'white' : 'keep',
+      eraseOnly: finalStamps.length === 0,
       pts: cutState.pts.map((p) => ({ x: Math.round(p.x * 10000) / 10000, y: Math.round(p.y * 10000) / 10000 })),
       cx: Math.round(cutState.cx * 10000) / 10000,
       cy: Math.round(cutState.cy * 10000) / 10000,
       dx: Math.round(cutState.dx * 10000) / 10000,
       dy: Math.round(cutState.dy * 10000) / 10000,
-      scale: Math.round((cutState.scale || 1) * 1000) / 1000
+      scale: Math.round((cutState.scale || 1) * 1000) / 1000,
+      rot: Math.round((cutState.rot || 0) * 10) / 10,
+      stamps: finalStamps
     };
     activeLy.ops.push(op);
     const dims = ensureDrawCanvases(srcBg, activeLy.id);
@@ -308,14 +367,67 @@ window.OverlayEditor = (function () {
   }
   function getCutState() {
     if (!cutState) return null;
-    return { shape: cutState.shape, phase: cutState.phase, mode: cutState.mode, count: cutState.pts.length };
+    return { shape: cutState.shape, phase: cutState.phase, mode: cutState.mode, count: cutState.pts.length, copies: Array.isArray(cutState.stamps) ? cutState.stamps.length : 0 };
   }
-  function getCutTransformedPts(cs) {
-    return cs.pts.map((p) => ({ x: cs.cx + (p.x - cs.cx) * cs.scale + cs.dx, y: cs.cy + (p.y - cs.cy) * cs.scale + cs.dy }));
+  function getCutTransformedStagePts(cs, stOverride) {
+    const st = stOverride || cs;
+    const scx = imgRect.x + cs.cx * imgRect.w, scy = imgRect.y + cs.cy * imgRect.h;
+    const dcx = imgRect.x + (cs.cx + (st.dx || 0)) * imgRect.w, dcy = imgRect.y + (cs.cy + (st.dy || 0)) * imgRect.h;
+    const rad = ((Number(st.rot) || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad), sc = st.scale || 1;
+    return cs.pts.map((p) => {
+      const lx = (imgRect.x + p.x * imgRect.w - scx) * sc;
+      const ly = (imgRect.y + p.y * imgRect.h - scy) * sc;
+      return { x: dcx + lx * cos - ly * sin, y: dcy + lx * sin + ly * cos };
+    });
+  }
+  function getCutHandleLayout(cs) {
+    if (!cs || cs.pts.length < 3 || cs.phase === 'freeDraw') return null;
+    const tPts = cs.phase === 'floating' ? getCutTransformedStagePts(cs) : cs.pts.map((p) => ({ x: imgRect.x + p.x * imgRect.w, y: imgRect.y + p.y * imgRect.h }));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < tPts.length; i++) { if (tPts[i].x < minX) minX = tPts[i].x; if (tPts[i].x > maxX) maxX = tPts[i].x; if (tPts[i].y < minY) minY = tPts[i].y; if (tPts[i].y > maxY) maxY = tPts[i].y; }
+    const z = Math.max(1, drawView.zoom || 1), invZ = 1 / z;
+    const bw = Math.max(10, maxX - minX), bh = Math.max(10, maxY - minY);
+    const scaleT = Math.max(0, Math.min(1, (Math.min(bw, bh) * 0.5 - 8) / 36));
+    const scrR = 5 + scaleT * (HANDLE_R - 5);
+    const hR = scrR * invZ, pad = (scrR + 5) * invZ;
+    const vb = getVisibleNormBounds();
+    const visL = Math.max(imgRect.x + pad, imgRect.x + vb.x0 * imgRect.w + pad);
+    const visR = Math.min(imgRect.x + imgRect.w - pad, imgRect.x + vb.x1 * imgRect.w - pad);
+    const visT = Math.max(imgRect.y + pad, imgRect.y + vb.y0 * imgRect.h + pad);
+    const visB = Math.min(imgRect.y + imgRect.h - pad, imgRect.y + vb.y1 * imgRect.h - pad);
+    const cL = Math.max(visL, Math.min(visR, minX));
+    const cR = Math.max(visL, Math.min(visR, maxX));
+    const cT = Math.max(visT, Math.min(visB, minY));
+    const cB = Math.max(visT, Math.min(visB, maxY));
+    const rotGap = Math.max(12, Math.min(20, scrR * 1.9)) * invZ;
+    const rotY = Math.max(visT, cT - rotGap);
+    const midX = (cL + cR) * 0.5;
+    return { tPts, minX, maxX, minY, maxY, cL, cR, cT, cB, hR, invZ, cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5, confirm: { x: cL, y: cT }, del: { x: cR, y: cT }, copy: { x: cL, y: cB }, resize: { x: cR, y: cB }, rotate: { x: midX, y: rotY }, topMid: { x: midX, y: cT } };
+  }
+  function drawCutHandles(lay) {
+    const hr = lay.hR, iz = lay.invZ, bdW = Math.max(0.85, (hr / (HANDLE_R * iz)) * 1.55) * iz, arm = hr * 0.36;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 1.4 * iz; ctx.setLineDash([2.8 * iz, 2.2 * iz]);
+    ctx.strokeRect(lay.minX, lay.minY, Math.max(2, lay.maxX - lay.minX), Math.max(2, lay.maxY - lay.minY));
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 0.95 * iz;
+    ctx.strokeRect(lay.minX, lay.minY, Math.max(2, lay.maxX - lay.minX), Math.max(2, lay.maxY - lay.minY));
+    ctx.setLineDash([]);
+    if (lay.topMid.y - lay.rotate.y > 2 * iz) { ctx.beginPath(); ctx.moveTo(lay.topMid.x, lay.topMid.y); ctx.lineTo(lay.rotate.x, lay.rotate.y); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.15 * iz; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(lay.rotate.x, lay.rotate.y, Math.max(3.5 * iz, hr * 0.88), 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = bdW; ctx.stroke();
+    ctx.beginPath(); ctx.arc(lay.rotate.x, lay.rotate.y, hr * 0.24, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
+    ctx.beginPath(); ctx.arc(lay.confirm.x, lay.confirm.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#059669'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 1.18).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✓', lay.confirm.x, lay.confirm.y + hr * 0.05);
+    ctx.beginPath(); ctx.arc(lay.del.x, lay.del.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8 * iz, hr * 0.17); ctx.beginPath(); ctx.moveTo(lay.del.x - arm, lay.del.y - arm); ctx.lineTo(lay.del.x + arm, lay.del.y + arm); ctx.moveTo(lay.del.x + arm, lay.del.y - arm); ctx.lineTo(lay.del.x - arm, lay.del.y + arm); ctx.stroke();
+    ctx.beginPath(); ctx.arc(lay.copy.x, lay.copy.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#6366f1'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 1.12).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', lay.copy.x, lay.copy.y + hr * 0.05);
+    ctx.beginPath(); ctx.arc(lay.resize.x, lay.resize.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8 * iz, hr * 0.16); ctx.beginPath(); ctx.moveTo(lay.resize.x - arm, lay.resize.y - arm); ctx.lineTo(lay.resize.x + arm, lay.resize.y + arm); ctx.moveTo(lay.resize.x + arm * 0.12, lay.resize.y + arm); ctx.lineTo(lay.resize.x + arm, lay.resize.y + arm); ctx.lineTo(lay.resize.x + arm, lay.resize.y + arm * 0.12); ctx.stroke();
+    ctx.restore();
   }
   function drawCutoutOverlay() {
     if (!cutState || canvasMode.mode !== 'draw' || canvasMode.drawTool !== 'cut') return;
-    const cs = cutState;
+    const cs = cutState, iz = 1 / Math.max(1, drawView.zoom || 1);
     if (cs.phase === 'floating' && cs.snapCanvas && cs.pts.length >= 3) {
       ctx.save();
       if (cs.mode === 'white') {
@@ -323,26 +435,30 @@ window.OverlayEditor = (function () {
         cs.pts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
         ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
       }
-      const tPts = getCutTransformedPts(cs);
-      ctx.save();
-      ctx.beginPath();
-      tPts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
-      ctx.closePath(); ctx.clip();
-      ctx.translate(imgRect.x + (cs.cx + cs.dx) * imgRect.w, imgRect.y + (cs.cy + cs.dy) * imgRect.h);
-      ctx.scale(cs.scale, cs.scale);
-      ctx.translate(-(imgRect.x + cs.cx * imgRect.w), -(imgRect.y + cs.cy * imgRect.h));
-      ctx.drawImage(cs.snapCanvas, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
-      ctx.restore();
-
-      ctx.beginPath();
-      tPts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
-      ctx.closePath();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]); ctx.stroke();
-      ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 1.4; ctx.lineDashOffset = 4; ctx.stroke(); ctx.setLineDash([]);
-      const b = computePolyCenter(tPts);
-      const rx = imgRect.x + b.maxX * imgRect.w, ry = imgRect.y + b.maxY * imgRect.h;
-      ctx.beginPath(); ctx.arc(rx, ry, 8.5, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(rx - 3, ry - 3); ctx.lineTo(rx + 3, ry + 3); ctx.moveTo(rx + 0.5, ry + 3); ctx.lineTo(rx + 3, ry + 3); ctx.lineTo(rx + 3, ry + 0.5); ctx.stroke();
+      const drawStampPiece = (st) => {
+        const rad = ((Number(st.rot) || 0) * Math.PI) / 180, sc = st.scale || 1;
+        ctx.save();
+        ctx.translate(imgRect.x + (cs.cx + (st.dx || 0)) * imgRect.w, imgRect.y + (cs.cy + (st.dy || 0)) * imgRect.h);
+        if (rad) ctx.rotate(rad);
+        ctx.scale(sc, sc);
+        ctx.translate(-(imgRect.x + cs.cx * imgRect.w), -(imgRect.y + cs.cy * imgRect.h));
+        ctx.beginPath();
+        cs.pts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+        ctx.closePath(); ctx.clip();
+        ctx.drawImage(cs.snapCanvas, imgRect.x, imgRect.y, imgRect.w, imgRect.h);
+        ctx.restore();
+      };
+      if (Array.isArray(cs.stamps)) cs.stamps.forEach(drawStampPiece);
+      drawStampPiece(cs);
+      const lay = getCutHandleLayout(cs);
+      if (lay) {
+        ctx.beginPath();
+        lay.tPts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.8 * iz; ctx.setLineDash([4 * iz, 3 * iz]); ctx.stroke();
+        ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 1.1 * iz; ctx.lineDashOffset = 3 * iz; ctx.stroke(); ctx.setLineDash([]);
+        drawCutHandles(lay);
+      }
       ctx.restore();
       return;
     }
@@ -351,25 +467,27 @@ window.OverlayEditor = (function () {
       ctx.beginPath();
       cs.pts.forEach((p, i) => { const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
       if (cs.phase === 'edit') ctx.closePath();
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 4]); ctx.stroke();
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4; ctx.lineDashOffset = 4; ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.0 * iz; ctx.setLineDash([4.5 * iz, 3.5 * iz]); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.2 * iz; ctx.lineDashOffset = 3.5 * iz; ctx.stroke(); ctx.setLineDash([]);
       if (cs.phase === 'freeDraw' && cs.pts.length >= 3) {
         const sx0 = imgRect.x + cs.pts[0].x * imgRect.w, sy0 = imgRect.y + cs.pts[0].y * imgRect.h;
-        ctx.beginPath(); ctx.arc(sx0, sy0, 6.5, 0, Math.PI * 2); ctx.fillStyle = '#fef08a'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx0, sy0, 6 * iz, 0, Math.PI * 2); ctx.fillStyle = '#fef08a'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4 * iz; ctx.stroke();
       }
       if (cs.phase === 'edit') {
-        if (cs.shape === 'rect' || cs.shape === 'poly') {
+        const lay = getCutHandleLayout(cs);
+        if (lay) drawCutHandles(lay);
+        if (cs.shape === 'poly') {
           cs.pts.forEach((p) => {
             const sx = imgRect.x + p.x * imgRect.w, sy = imgRect.y + p.y * imgRect.h;
-            ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+            ctx.beginPath(); ctx.arc(sx, sy, 5.5 * iz, 0, Math.PI * 2); ctx.fillStyle = '#0ea5e9'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5 * iz; ctx.stroke();
           });
-        }
-        if (cs.shape === 'poly' && cs.pts.length < 16) {
-          for (let i = 0; i < cs.pts.length; i++) {
-            const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
-            const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
-            ctx.beginPath(); ctx.arc(mx, my, 4.8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.2; ctx.stroke();
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(mx - 2.2, my); ctx.lineTo(mx + 2.2, my); ctx.moveTo(mx, my - 2.2); ctx.lineTo(mx, my + 2.2); ctx.stroke();
+          if (cs.pts.length < 16) {
+            for (let i = 0; i < cs.pts.length; i++) {
+              const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
+              const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
+              ctx.beginPath(); ctx.arc(mx, my, 4.2 * iz, 0, Math.PI * 2); ctx.fillStyle = 'rgba(15,23,42,0.82)'; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.1 * iz; ctx.stroke();
+              ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1 * iz; ctx.beginPath(); ctx.moveTo(mx - 2 * iz, my); ctx.lineTo(mx + 2 * iz, my); ctx.moveTo(mx, my - 2 * iz); ctx.lineTo(mx, my + 2 * iz); ctx.stroke();
+            }
           }
         }
       }
@@ -463,7 +581,7 @@ window.OverlayEditor = (function () {
   function initDrawCursorPos() {
     if (!window.DrawEngine || !(stageW > 0 && stageH > 0)) return;
     const tipX = imgRect.x + imgRect.w * 0.5, tipY = imgRect.y + imgRect.h * 0.5;
-    const pad = window.DrawEngine.tipToPad(tipX, tipY, canvasMode.drawHand || 'right');
+    const pad = window.DrawEngine.tipToPad(tipX, tipY, canvasMode.drawHand || 'right', true, !!canvasMode.pencilMode);
     drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = false;
     drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
   }
@@ -1225,7 +1343,7 @@ window.OverlayEditor = (function () {
         const isCutFree = canvasMode.drawTool === 'cut' && cutState && cutState.shape === 'free' && cutState.phase === 'freeDraw';
         if (canvasMode.drawTool !== 'cut' || isCutFree) {
           const drNow = getViewImgRect(), szN = window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12);
-          window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', variant: canvasMode.drawVariant, hand: canvasMode.drawHand || 'right', tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
+          window.DrawEngine.drawCursorOverlay(ctx, { visible: true, tool: canvasMode.drawTool || 'pen', variant: canvasMode.drawVariant, hand: canvasMode.drawHand || 'right', pencilMode: !!canvasMode.pencilMode, stageW, stageH, tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, sizePx: canvasMode.drawSize || 12, color: canvasMode.drawColor || '#ef4444', drawing: drawCursor.drawing, moving: drawCursor.moving, pickColor: drawCursor.pickColor, previewBrushPx: szN * Math.min(drNow.w, drNow.h) });
         }
       }
       if (zoomed && !compareOrig) {
@@ -1332,63 +1450,92 @@ window.OverlayEditor = (function () {
   function handleCutPointerDown(e, pt, vpt) {
     const cs = cutState;
     if (!cs) { initCutSelection('rect', canvasMode.cutMode || 'keep'); return; }
-    const np = toNormPt(vpt), hitTol = 18 / Math.max(1, drawView.zoom);
-
-    if (cs.phase === 'floating') {
-      const tPts = getCutTransformedPts(cs), b = computePolyCenter(tPts);
-      const rx = imgRect.x + b.maxX * imgRect.w, ry = imgRect.y + b.maxY * imgRect.h;
-      if (Math.hypot(vpt.x - rx, vpt.y - ry) <= hitTol + 4) {
-        const scx = imgRect.x + (cs.cx + cs.dx) * imgRect.w, scy = imgRect.y + (cs.cy + cs.dy) * imgRect.h;
-        drag = { kind: 'cutResize', pointerId: e.pointerId, cx: scx, cy: scy, startDist: Math.max(12, Math.hypot(vpt.x - scx, vpt.y - scy)), startScale: cs.scale };
-        return;
-      }
-      if (pointInPoly(np.x, np.y, tPts)) {
-        drag = { kind: 'cutMove', pointerId: e.pointerId, startNx: np.x, startNy: np.y, origDx: cs.dx, origDy: cs.dy };
-        return;
-      }
-      commitCutout();
-      return;
-    }
+    const np = toNormPt(vpt), hitTol = HANDLE_HIT / Math.max(1, drawView.zoom || 1);
 
     if (cs.shape === 'free' && cs.phase === 'freeDraw') {
-      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType !== 'mouse'), isDirect = (hand === 'direct');
-      const hitPad = !isDirect && drawCursor.visible && Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) <= 34;
-      if (!isDirect && !hitPad) {
-        const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
-        const ox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, oy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
-        const tipX = pt.x + ox, tipY = pt.y + oy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand);
-        drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
-        drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
-        drag = { kind: 'drawMove', pointerId: e.pointerId, ox, oy, hand };
-        requestDraw(); return;
+      const isPencil = !!canvasMode.pencilMode || e.pointerType === 'pen';
+      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType === 'touch');
+      let ox = 0, oy = 0;
+      if (!isPencil) {
+        const isDirect = (hand === 'direct');
+        const mp = drawCursor.visible && window.DrawEngine.getMovePadPos ? window.DrawEngine.getMovePadPos(drawCursor.padX, drawCursor.padY, hand, stageW, stageH) : null;
+        const dMove = mp ? Math.hypot(pt.x - mp.x, pt.y - mp.y) : 999;
+        const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) : 999;
+        if (dMove <= 24 && (isDirect || dMove < dPad)) {
+          drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+          drag = { kind: 'drawMove', pointerId: e.pointerId, byMovePad: true, startX: pt.x, startY: pt.y, startPadX: drawCursor.padX, startPadY: drawCursor.padY, startTipX: drawCursor.tipX, startTipY: drawCursor.tipY, hand };
+          requestDraw(); return;
+        }
+        const hitPad = !isDirect && dPad <= 34;
+        if (!isDirect && !hitPad) {
+          const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
+          const eox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, eoy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
+          const tipX = pt.x + eox, tipY = pt.y + eoy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand, true, false);
+          drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+          drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+          drag = { kind: 'drawMove', pointerId: e.pointerId, ox: eox, oy: eoy, hand };
+          requestDraw(); return;
+        }
+        if (hitPad) { ox = drawCursor.padX - pt.x; oy = drawCursor.padY - pt.y; }
       }
-      const ox = hitPad ? (drawCursor.padX - pt.x) : 0, oy = hitPad ? (drawCursor.padY - pt.y) : 0;
-      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
+      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr, isPencil);
+      stabPt = { x: tip.x, y: tip.y };
       drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
       const fnp = screenToDrawNorm(tip);
       cs.pts = [{ x: fnp.x, y: fnp.y }];
-      drag = { kind: 'cutFree', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, closed: false };
+      drag = { kind: 'cutFree', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, closed: false };
       requestDraw(); return;
     }
 
+    const lay = getCutHandleLayout(cs);
+    if (lay) {
+      const hitH = (hp) => hp && Math.hypot(vpt.x - hp.x, vpt.y - hp.y) <= hitTol;
+      if (hitH(lay.confirm)) { releasePtr(e.pointerId); if (commitCutout(false) && onToastCb) onToastCb('오리기 적용 완료'); return; }
+      if (hitH(lay.del)) { releasePtr(e.pointerId); commitCutout(true); if (onToastCb) onToastCb('선택 조각 삭제 완료 (↩️로 복구 가능)'); return; }
+      if (hitH(lay.copy)) { releasePtr(e.pointerId); duplicateCutPiece(); return; }
+      if (hitH(lay.rotate)) {
+        enterCutFloating();
+        const scx = imgRect.x + (cs.cx + cs.dx) * imgRect.w, scy = imgRect.y + (cs.cy + cs.dy) * imgRect.h;
+        drag = { kind: 'cutRotate', pointerId: e.pointerId, cx: scx, cy: scy, startAng: Math.atan2(vpt.y - scy, vpt.x - scx), startRot: Number(cs.rot) || 0 };
+        return;
+      }
+      if (hitH(lay.resize)) {
+        if (cs.phase === 'edit' && cs.shape === 'rect') {
+          drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: 2, isRect: true };
+          return;
+        }
+        enterCutFloating();
+        const scx = imgRect.x + (cs.cx + cs.dx) * imgRect.w, scy = imgRect.y + (cs.cy + cs.dy) * imgRect.h;
+        drag = { kind: 'cutResize', pointerId: e.pointerId, cx: scx, cy: scy, startDist: Math.max(12, Math.hypot(vpt.x - scx, vpt.y - scy)), startScale: cs.scale || 1 };
+        return;
+      }
+    }
+
+    if (cs.phase === 'floating') {
+      const tStagePts = lay ? lay.tPts : getCutTransformedStagePts(cs);
+      if (pointInPoly(vpt.x, vpt.y, tStagePts)) {
+        drag = { kind: 'cutMove', pointerId: e.pointerId, startNx: np.x, startNy: np.y, origDx: cs.dx, origDy: cs.dy };
+        return;
+      }
+      commitCutout(false);
+      return;
+    }
+
     if (cs.phase === 'edit') {
-      if (cs.shape === 'rect' || cs.shape === 'poly') {
+      if (cs.shape === 'poly') {
         for (let i = 0; i < cs.pts.length; i++) {
           const sx = imgRect.x + cs.pts[i].x * imgRect.w, sy = imgRect.y + cs.pts[i].y * imgRect.h;
-          if (Math.hypot(vpt.x - sx, vpt.y - sy) <= hitTol) {
-            drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i, isRect: cs.shape === 'rect' };
-            return;
-          }
+          if (Math.hypot(vpt.x - sx, vpt.y - sy) <= hitTol) { drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i, isRect: false }; return; }
         }
-      }
-      if (cs.shape === 'poly' && cs.pts.length < 16) {
-        for (let i = 0; i < cs.pts.length; i++) {
-          const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
-          const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
-          if (Math.hypot(vpt.x - mx, vpt.y - my) <= hitTol * 0.85) {
-            cs.pts.splice(i + 1, 0, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
-            drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i + 1, isRect: false };
-            requestDraw(); return;
+        if (cs.pts.length < 16) {
+          for (let i = 0; i < cs.pts.length; i++) {
+            const a = cs.pts[i], b = cs.pts[(i + 1) % cs.pts.length];
+            const mx = imgRect.x + (a.x + b.x) * 0.5 * imgRect.w, my = imgRect.y + (a.y + b.y) * 0.5 * imgRect.h;
+            if (Math.hypot(vpt.x - mx, vpt.y - my) <= hitTol * 0.85) {
+              cs.pts.splice(i + 1, 0, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
+              drag = { kind: 'cutVtx', pointerId: e.pointerId, idx: i + 1, isRect: false };
+              requestDraw(); return;
+            }
           }
         }
       }
@@ -1408,6 +1555,11 @@ window.OverlayEditor = (function () {
 
   function onPointerDown(e) {
     if (!ready || !baseCanvas || compareOrig) return;
+    if (e.pointerType === 'pen') triggerActivePenAutoOn();
+    if (e.pointerType === 'touch') {
+      if (hasActivePenPtr()) return;
+      if ((canvasMode.mode === 'draw' || canvasMode.pencilMode) && Math.max(Number(e.width) || 0, Number(e.height) || 0) > 34) return;
+    }
     const pt = getLocalPt(e), vpt = screenToViewStage(pt);
     pendingPhotoItem = null;
     if (stagePointers.size === 0 && canvasMode.mode !== 'filterBrush' && canvasMode.mode !== 'fxBrush' && canvasMode.mode !== 'crop' && canvasMode.mode !== 'draw') {
@@ -1416,45 +1568,63 @@ window.OverlayEditor = (function () {
     }
     if (e.pointerType === 'mouse' && stagePointers.size > 0) clearAllPointers();
     e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-    stagePointers.set(e.pointerId, pt);
-    if (stagePointers.size === 2) { beginUniversalPinch(); return; }
+    stagePointers.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType || 'touch' });
+    if (stagePointers.size === 2) {
+      if (canvasMode.zoomLock && (canvasMode.mode === 'draw' || canvasMode.pencilMode)) { releasePtr(e.pointerId); return; }
+      beginUniversalPinch(); return;
+    }
     if (stagePointers.size > 2) { releasePtr(e.pointerId); return; }
 
     if (canvasMode.mode === 'draw' && window.DrawEngine) {
       const tool = canvasMode.drawTool || 'pen';
       if (tool === 'cut') { handleCutPointerDown(e, pt, vpt); return; }
-      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType !== 'mouse');
+      const isPencil = !!canvasMode.pencilMode || e.pointerType === 'pen';
+      const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType === 'touch');
       const variant = canvasMode.drawVariant != null ? Number(canvasMode.drawVariant) : window.DrawEngine.getDefaultVariant(tool);
-      const isDirect = (hand === 'direct');
-      const hitPad = !isDirect && drawCursor.visible && Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) <= 34;
-      if (!isDirect && !hitPad) {
-        const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
-        const ox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, oy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
-        const tipX = pt.x + ox, tipY = pt.y + oy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand);
-        drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
-        drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
-        drag = { kind: 'drawMove', pointerId: e.pointerId, ox, oy, hand };
-        requestDraw(); return;
+      let ox = 0, oy = 0;
+      if (!isPencil) {
+        const isDirect = (hand === 'direct');
+        const mp = drawCursor.visible && window.DrawEngine.getMovePadPos ? window.DrawEngine.getMovePadPos(drawCursor.padX, drawCursor.padY, hand, stageW, stageH) : null;
+        const dMove = mp ? Math.hypot(pt.x - mp.x, pt.y - mp.y) : 999;
+        const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) : 999;
+        if (dMove <= 24 && (isDirect || dMove < dPad)) {
+          drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+          drag = { kind: 'drawMove', pointerId: e.pointerId, byMovePad: true, startX: pt.x, startY: pt.y, startPadX: drawCursor.padX, startPadY: drawCursor.padY, startTipX: drawCursor.tipX, startTipY: drawCursor.tipY, hand };
+          requestDraw(); return;
+        }
+        const hitPad = !isDirect && dPad <= 34;
+        if (!isDirect && !hitPad) {
+          const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
+          const eox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, eoy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
+          const tipX = pt.x + eox, tipY = pt.y + eoy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand, true, false);
+          drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+          drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+          drag = { kind: 'drawMove', pointerId: e.pointerId, ox: eox, oy: eoy, hand };
+          requestDraw(); return;
+        }
+        if (hitPad) { ox = drawCursor.padX - pt.x; oy = drawCursor.padY - pt.y; }
       }
-      const ox = hitPad ? (drawCursor.padX - pt.x) : 0, oy = hitPad ? (drawCursor.padY - pt.y) : 0;
-      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr);
+      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr, isPencil);
+      stabPt = { x: tip.x, y: tip.y };
       drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
       const np = screenToDrawNorm(tip), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
       if (tool === 'eyedropper') {
         const rad = window.DrawEngine.getVariantMeta('eyedropper', variant).radius || 0;
         drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, rad);
-        drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, sampleRad: rad };
+        drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, sampleRad: rad };
         requestDraw(); return;
       }
       if (tool === 'fill') {
-        drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, variant };
+        drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, variant };
         requestDraw(); return;
       }
       pushUndo();
       const activeLy = getActiveDrawLayerObj(true);
       if (activeLy.visible === false) activeLy.visible = true;
       syncSideLayerTabs();
-      const stroke = { type: 'stroke', tool, variant, color: canvasMode.drawColor || '#ef4444', size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12), opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, pts: [{ x: np.x, y: np.y, v: 0 }] };
+      const p0 = readPressure(e);
+      const firstPt = p0 > 0 ? { x: np.x, y: np.y, v: 0, p: p0 } : { x: np.x, y: np.y, v: 0 };
+      const stroke = { type: 'stroke', tool, variant, color: canvasMode.drawColor || '#ef4444', size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12), opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, pts: [firstPt] };
       activeLy.ops.push(stroke); activeDrawStroke = stroke;
       const dims = ensureDrawCanvases(srcBg, activeLy.id);
       if (dims && dims.lc) {
@@ -1462,7 +1632,7 @@ window.OverlayEditor = (function () {
         const tCtx = (tool === 'eraser') ? dims.lc.getContext('2d') : liveStrokeCanvas.getContext('2d');
         window.DrawEngine.renderStrokeSegment(tCtx, stroke, 0, dims.lw, dims.lh, tool === 'highlighter');
       }
-      drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, layerId: activeLy.id, lastX: tip.x, lastY: tip.y, lastT: performance.now(), moved: true };
+      drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, layerId: activeLy.id, lastX: tip.x, lastY: tip.y, lastT: performance.now(), moved: true };
       requestDraw(); return;
     }
 
@@ -1521,7 +1691,13 @@ window.OverlayEditor = (function () {
 
   function onPointerMove(e) {
     const pt = getLocalPt(e);
-    if (stagePointers.has(e.pointerId)) stagePointers.set(e.pointerId, pt);
+    if (!drag && !stagePinch && e.buttons === 0 && e.pointerType === 'pen' && ready && baseCanvas && !compareOrig && canvasMode.mode === 'draw') {
+      triggerActivePenAutoOn();
+      drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = false;
+      drawCursor.tipX = pt.x; drawCursor.tipY = pt.y; drawCursor.padX = pt.x; drawCursor.padY = pt.y;
+      requestDraw(); return;
+    }
+    if (stagePointers.has(e.pointerId)) stagePointers.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType || 'touch' });
     if (dupHold && e.pointerId === dupHold.pid && Math.hypot(pt.x - dupHold.x, pt.y - dupHold.y) > 14) { cancelDupHold(); releasePtr(e.pointerId); requestDraw(); return; }
     if (stagePinch && stagePointers.size < 2) stagePinch = null;
     if (stagePinch && stagePointers.size >= 2) {
@@ -1550,15 +1726,26 @@ window.OverlayEditor = (function () {
       clampViewPan(); syncSideLayerTabs(); requestDraw(); return;
     }
     if (drag.kind === 'drawMove') {
-      const tipX = pt.x + drag.ox, tipY = pt.y + drag.oy, pad = window.DrawEngine.tipToPad(tipX, tipY, drag.hand);
-      drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+      if (drag.byMovePad) {
+        const ddx = pt.x - drag.startX, ddy = pt.y - drag.startY;
+        drawCursor.padX = Math.max(8, Math.min(stageW - 8, drag.startPadX + ddx));
+        drawCursor.padY = Math.max(8, Math.min(stageH - 8, drag.startPadY + ddy));
+        drawCursor.tipX = drawCursor.padX + (drag.startTipX - drag.startPadX);
+        drawCursor.tipY = drawCursor.padY + (drag.startTipY - drag.startPadY);
+      } else {
+        const tipX = pt.x + drag.ox, tipY = pt.y + drag.oy, pad = window.DrawEngine.tipToPad(tipX, tipY, drag.hand, true, false);
+        drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
+      }
       requestDraw(); return;
     }
     if (drag.kind === 'cutFree' && cutState) {
-      const padX = pt.x + drag.ox, padY = pt.y + drag.oy, tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
+      const padX = pt.x + drag.ox, padY = pt.y + drag.oy;
+      const rawTip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch, drag.isPencil);
+      const tip = smoothDrawTip(rawTip.x, rawTip.y, drag.isPencil ? (canvasMode.stabilizer != null ? Number(canvasMode.stabilizer) : 1) : 0);
       drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
       const np = screenToDrawNorm(tip), pts = cutState.pts, last = pts[pts.length - 1];
-      if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.008) {
+      const minGap = drag.isPencil ? 0.0045 : 0.007;
+      if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= minGap) {
         pts.push({ x: np.x, y: np.y });
         if (pts.length >= 10) {
           const p0 = pts[0], vr = getViewImgRect();
@@ -1573,7 +1760,7 @@ window.OverlayEditor = (function () {
       if (drag.isRect && cutState.pts.length === 4) {
         const opp = cutState.pts[(drag.idx + 2) % 4];
         const x0 = Math.min(opp.x, np.x), x1 = Math.max(opp.x, np.x), y0 = Math.min(opp.y, np.y), y1 = Math.max(opp.y, np.y);
-        if (x1 - x0 >= 0.04 && y1 - y0 >= 0.04) cutState.pts = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+        if (x1 - x0 >= 0.03 && y1 - y0 >= 0.03) cutState.pts = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
       } else if (cutState.pts[drag.idx]) { cutState.pts[drag.idx] = { x: np.x, y: np.y }; }
       requestDraw(); return;
     }
@@ -1591,29 +1778,59 @@ window.OverlayEditor = (function () {
     }
     if (drag.kind === 'cutResize' && cutState) {
       const dist = Math.max(10, Math.hypot(vpt.x - drag.cx, vpt.y - drag.cy));
-      cutState.scale = Math.max(0.2, Math.min(3.5, drag.startScale * (dist / drag.startDist)));
+      cutState.scale = Math.max(0.15, Math.min(3.5, drag.startScale * (dist / drag.startDist)));
+      requestDraw(); return;
+    }
+    if (drag.kind === 'cutRotate' && cutState) {
+      let deg = drag.startRot + ((Math.atan2(vpt.y - drag.cy, vpt.x - drag.cx) - drag.startAng) * 180) / Math.PI;
+      deg = ((deg + 180) % 360 + 360) % 360 - 180;
+      const snaps = [-180, -90, 0, 90, 180];
+      for (let i = 0; i < snaps.length; i++) if (Math.abs(deg - snaps[i]) <= 3.5) { deg = snaps[i] === -180 ? 180 : snaps[i]; break; }
+      cutState.rot = Math.round(deg * 10) / 10;
       requestDraw(); return;
     }
     if (drag.kind === 'drawStroke' || drag.kind === 'drawPick' || drag.kind === 'drawFill') {
-      const padX = pt.x + drag.ox, padY = pt.y + drag.oy, tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch);
-      drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
-      const np = screenToDrawNorm(tip);
-      if (drag.kind === 'drawPick') { const srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas; drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, drag.sampleRad || 0); requestDraw(); return; }
-      if (drag.kind === 'drawFill') { requestDraw(); return; }
+      if (drag.kind === 'drawPick' || drag.kind === 'drawFill') {
+        const padX = pt.x + drag.ox, padY = pt.y + drag.oy, tip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch, drag.isPencil);
+        drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
+        if (drag.kind === 'drawPick') { const np = screenToDrawNorm(tip), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas; drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, drag.sampleRad || 0); }
+        requestDraw(); return;
+      }
       const activeLc = drawLayerCanvases.get(drag.layerId || (filterCfg && filterCfg.activeDrawLayer) || 'L1');
       if (activeDrawStroke && activeLc && liveStrokeCanvas) {
-        const dPx = Math.hypot(tip.x - drag.lastX, tip.y - drag.lastY);
-        if (dPx >= 1.8) {
-          const now = performance.now(), dt = Math.max(4, now - drag.lastT), vel = Math.min(1.5, (dPx / dt) * 1.1);
-          activeDrawStroke.pts.push({ x: np.x, y: np.y, v: Math.round(vel * 100) / 100 });
-          const tCtx = (activeDrawStroke.tool === 'eraser') ? activeLc.getContext('2d') : liveStrokeCanvas.getContext('2d');
-          window.DrawEngine.renderStrokeSegment(tCtx, activeDrawStroke, activeDrawStroke.pts.length - 1, activeLc.width, activeLc.height, activeDrawStroke.tool === 'highlighter');
-          drag.lastX = tip.x; drag.lastY = tip.y; drag.lastT = now; requestDraw();
+        const evList = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
+        const samples = (evList && evList.length) ? evList : [e];
+        const minStep = drag.isPencil ? Math.max(0.45, 0.7 / Math.max(1, drawView.zoom * 0.5)) : 1.3;
+        const stabLv = drag.isPencil ? (canvasMode.stabilizer != null ? Number(canvasMode.stabilizer) : 1) : 0;
+        for (let si = 0; si < samples.length; si++) {
+          const se = samples[si], spt = getLocalPt(se);
+          const padX = spt.x + drag.ox, padY = spt.y + drag.oy;
+          const rawTip = window.DrawEngine.padToTip(padX, padY, drag.hand, drag.isTouch, drag.isPencil);
+          const tip = smoothDrawTip(rawTip.x, rawTip.y, stabLv);
+          drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y;
+          const dPx = Math.hypot(tip.x - drag.lastX, tip.y - drag.lastY);
+          if (dPx >= minStep) {
+            const now = performance.now(), dt = Math.max(3, now - drag.lastT), vel = Math.min(1.5, (dPx / dt) * 1.1);
+            const np = screenToDrawNorm(tip), pr = readPressure(se);
+            activeDrawStroke.pts.push(pr > 0 ? { x: np.x, y: np.y, v: Math.round(vel * 100) / 100, p: pr } : { x: np.x, y: np.y, v: Math.round(vel * 100) / 100 });
+            const tCtx = (activeDrawStroke.tool === 'eraser') ? activeLc.getContext('2d') : liveStrokeCanvas.getContext('2d');
+            window.DrawEngine.renderStrokeSegment(tCtx, activeDrawStroke, activeDrawStroke.pts.length - 1, activeLc.width, activeLc.height, activeDrawStroke.tool === 'highlighter');
+            drag.lastX = tip.x; drag.lastY = tip.y; drag.lastT = now;
+          }
         }
+        requestDraw();
       }
       return;
     }
-    if (drag.kind === 'brush') { const np = toNormPt(vpt), last = drag.stroke.pts[drag.stroke.pts.length - 1]; if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= 0.015) { drag.stroke.pts.push(np); rebuildFilteredCache(); requestDraw(); } return; }
+    if (drag.kind === 'brush') {
+      const np = toNormPt(vpt), last = drag.stroke.pts[drag.stroke.pts.length - 1];
+      const th = canvasMode.pencilMode ? 0.009 : 0.015;
+      if (!last || Math.hypot(np.x - last.x, np.y - last.y) >= th) {
+        drag.stroke.pts.push(np);
+        if (!brushThrottleTimer) { brushThrottleTimer = setTimeout(() => { brushThrottleTimer = 0; rebuildFilteredCache(); requestDraw(); }, 95); }
+      }
+      return;
+    }
     if (drag.kind === 'crop') {
       drag.moved = true; const dx = (vpt.x - drag.startX) / Math.max(1, imgRect.w), dy = (vpt.y - drag.startY) / Math.max(1, imgRect.h), o = drag.orig; let x = o.x, y = o.y, w = o.w, h = o.h;
       if (drag.handle === 'move') { x = Math.max(0, Math.min(1 - w, o.x + dx)); y = Math.max(0, Math.min(1 - h, o.y + dy)); }
@@ -1679,7 +1896,8 @@ window.OverlayEditor = (function () {
       }
     }
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const prevDrag = drag, kind = prevDrag.kind; drag = null;
+    const prevDrag = drag, kind = prevDrag.kind; drag = null; stabPt = null;
+    if (kind === 'brush' && brushThrottleTimer) { clearTimeout(brushThrottleTimer); brushThrottleTimer = 0; rebuildFilteredCache(); }
     if (kind === 'stagePan') { clampViewPan(); syncSideLayerTabs(); requestDraw(); return; }
     if (kind === 'drawMove') { drawCursor.moving = false; requestDraw(); return; }
     if (kind === 'cutFree') {
@@ -1697,7 +1915,7 @@ window.OverlayEditor = (function () {
       }
       requestDraw(); return;
     }
-    if (kind === 'cutVtx' || kind === 'cutMove' || kind === 'cutResize') { requestDraw(); return; }
+    if (kind === 'cutVtx' || kind === 'cutMove' || kind === 'cutResize' || kind === 'cutRotate') { requestDraw(); return; }
     if (kind === 'drawStroke' || kind === 'drawPick' || kind === 'drawFill') {
       drawCursor.drawing = false; drawCursor.moving = false;
       if (kind === 'drawPick') { const picked = drawCursor.pickColor; drawCursor.pickColor = ''; if (picked && onDrawColorPickCb) onDrawColorPickCb(picked); requestDraw(); return; }
@@ -1743,7 +1961,7 @@ window.OverlayEditor = (function () {
   function init(stageNode, opts) {
     destroy(); if (!stageNode) return; stageEl = stageNode;
     onChangeCb = opts && opts.onChange; onSelectCb = opts && opts.onSelect;
-    onInlineEditCb = opts && opts.onInlineEdit; onShapePhotoCb = opts && opts.onShapePhoto; onDrawColorPickCb = opts && opts.onDrawColorPick; onDrawLayerChangeCb = opts && opts.onDrawLayerChange; onViewChangeCb = opts && opts.onViewChange; onToastCb = opts && opts.onToast;
+    onInlineEditCb = opts && opts.onInlineEdit; onShapePhotoCb = opts && opts.onShapePhoto; onDrawColorPickCb = opts && opts.onDrawColorPick; onDrawLayerChangeCb = opts && opts.onDrawLayerChange; onViewChangeCb = opts && opts.onViewChange; onToastCb = opts && opts.onToast; onPencilAutoCb = opts && opts.onPencilAuto;
     canvas = document.createElement('canvas'); canvas.className = 'ov-canvas'; ctx = canvas.getContext('2d');
     stageEl.insertBefore(canvas, stageEl.firstChild);
     sideLayerBar = document.createElement('div'); sideLayerBar.className = 'ov-side-layers hidden'; sideLayerBar.setAttribute('aria-label', '그리기 레이어 빠른 전환');
@@ -1762,7 +1980,8 @@ window.OverlayEditor = (function () {
     if (baseCanvas) { baseCanvas.width = 0; baseCanvas.height = 0; baseCanvas = null; }
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); syncSideLayerTabs(); requestDraw(); return; }
-    const sc = Math.min(1, 640 / Math.max(srcCanvas.width, srcCanvas.height));
+    const capBase = (Number(navigator.deviceMemory) || 4) >= 4 ? 1024 : 720;
+    const sc = Math.min(1, capBase / Math.max(1, Math.max(srcCanvas.width, srcCanvas.height)));
     baseW = Math.max(32, Math.round(srcCanvas.width * sc)); baseH = Math.max(32, Math.round(srcCanvas.height * sc));
     baseCanvas = document.createElement('canvas'); baseCanvas.width = baseW; baseCanvas.height = baseH;
     const bctx = baseCanvas.getContext('2d'); bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high'; bctx.drawImage(srcCanvas, 0, 0, baseW, baseH);
@@ -1797,7 +2016,7 @@ window.OverlayEditor = (function () {
       } else {
         if (cutState) { disposeCutSnap(); cutState = null; }
         if (prev !== 'draw' || prevTool === 'cut' || !drawCursor.visible) initDrawCursorPos();
-        else if (drawCursor.visible && window.DrawEngine) { const pad = window.DrawEngine.tipToPad(drawCursor.tipX, drawCursor.tipY, canvasMode.drawHand || 'right'); drawCursor.padX = pad.x; drawCursor.padY = pad.y; }
+        else if (drawCursor.visible && window.DrawEngine) { const pad = window.DrawEngine.tipToPad(drawCursor.tipX, drawCursor.tipY, canvasMode.drawHand || 'right', true, !!canvasMode.pencilMode); drawCursor.padX = pad.x; drawCursor.padY = pad.y; }
       }
     } else if (prev === 'draw') {
       if (cutState) { disposeCutSnap(); cutState = null; }
@@ -1919,6 +2138,12 @@ window.OverlayEditor = (function () {
     selectedId = null; editingId = null; rebuildFilteredCache(); rebuildDrawLayer(); syncSideLayerTabs(); syncBlinkTimer(); notifySelect(); notifyChange(true); requestDraw(); return true;
   }
   function undo() {
+    if (cutState && cutState.phase === 'floating' && Array.isArray(cutState.stamps) && cutState.stamps.length > 0) {
+      cutState.stamps.pop();
+      requestDraw();
+      if (onDrawLayerChangeCb) onDrawLayerChangeCb(getDrawLayerState());
+      return true;
+    }
     if (!undoStack.length) return false;
     redoStack.push(snapshotState()); if (redoStack.length > 25) redoStack.shift();
     const prev = undoStack.pop(); items = cloneItems(prev.items); frameBorder = cloneBorder(prev.border); filterCfg = cloneFilter(prev.filter);
