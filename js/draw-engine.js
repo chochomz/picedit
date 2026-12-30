@@ -180,11 +180,13 @@ window.DrawEngine = (function () {
   }
   function padToTip(padX, padY, hand, isTouch, pencilMode) { const off = getPadOffset(hand, isTouch, pencilMode); return { x: padX + off.dx, y: padY + off.dy }; }
   function tipToPad(tipX, tipY, hand, isTouch, pencilMode) { const off = getPadOffset(hand, isTouch, pencilMode); return { x: tipX - off.dx, y: tipY - off.dy }; }
-  function getMovePadPos(padX, padY, hand, stageW, stageH) {
-    const ox = hand === 'left' ? -32 : (hand === 'direct' ? 28 : 32);
-    const oy = hand === 'direct' ? -28 : -32;
-    let x = padX + ox, y = padY + oy;
-    if (stageW > 40 && stageH > 40) { x = clamp(x, 16, stageW - 16); y = clamp(y, 16, stageH - 16); }
+  function getMovePadPos(tipX, tipY, hand, emojiPx, stageW, stageH) {
+    const em = clamp(Number(emojiPx) || 20, 16, 28);
+    const dist = Math.round(em * 1.32);
+    const ox = hand === 'left' ? -dist : dist;
+    const oy = -dist;
+    let x = tipX + ox, y = tipY + oy;
+    if (stageW > 40 && stageH > 40) { x = clamp(x, 16, stageW - 16); y = clamp(y, 16, stageH - 22); }
     return { x, y };
   }
   function hash01(seed) { const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }
@@ -725,7 +727,9 @@ window.DrawEngine = (function () {
       return;
     }
 
-    const mp = getMovePadPos(padX, padY, opt.hand || 'right', opt.stageW, opt.stageH);
+    const mp = getMovePadPos(tipX, tipY, opt.hand || 'right', emojiPx, opt.stageW, opt.stageH);
+    const cPadX = (opt.stageW > 52) ? clamp(padX, 22, opt.stageW - 22) : padX;
+    const cPadY = (opt.stageH > 58) ? clamp(padY, 22, opt.stageH - 30) : padY;
     const showTouch = !moving, showMove = !active;
     const drawMovePad = () => {
       ctx.save();
@@ -753,21 +757,21 @@ window.DrawEngine = (function () {
       ctx.lineWidth = 1.3; ctx.setLineDash([3, 3]);
       ctx.beginPath();
       if (moving) { ctx.moveTo(mp.x, mp.y); ctx.lineTo(tipX, tipY); }
-      else if (hasOffset) { ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); }
+      else if (hasOffset) { ctx.moveTo(cPadX, cPadY); ctx.lineTo(tipX, tipY); }
       ctx.stroke(); ctx.setLineDash([]);
       if (showTouch && hasOffset) {
         const padR = 20;
-        ctx.beginPath(); ctx.arc(padX, padY, padR, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(cPadX, cPadY, padR, 0, Math.PI * 2);
         ctx.fillStyle = active ? 'rgba(14,165,233,0.34)' : 'rgba(15,23,42,0.38)'; ctx.fill();
         ctx.lineWidth = active ? 2.5 : 1.8;
         ctx.strokeStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.92)'; ctx.stroke();
-        ctx.beginPath(); ctx.arc(padX, padY, 4, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(cPadX, cPadY, 4, 0, Math.PI * 2);
         ctx.fillStyle = active ? '#fef08a' : '#ffffff'; ctx.fill();
         ctx.font = '800 8px -apple-system,sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
         ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 3;
-        ctx.fillText(active ? '실행중' : '터치판', padX, padY + padR + 3);
+        ctx.fillText(active ? '실행중' : '터치판', cPadX, cPadY + padR + 3);
       }
       ctx.restore();
       if (showMove) drawMovePad();
@@ -777,9 +781,9 @@ window.DrawEngine = (function () {
       ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]);
       ctx.beginPath();
       if (moving) { ctx.moveTo(mp.x, mp.y); ctx.lineTo(tipX, tipY); }
-      else if (hasOffset) { ctx.moveTo(padX, padY); ctx.lineTo(tipX, tipY); }
+      else if (hasOffset) { ctx.moveTo(cPadX, cPadY); ctx.lineTo(tipX, tipY); }
       ctx.stroke(); ctx.setLineDash([]);
-      if (showTouch && hasOffset) { ctx.beginPath(); ctx.arc(padX, padY, 4.5, 0, Math.PI * 2); ctx.fillStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.78)'; ctx.fill(); }
+      if (showTouch && hasOffset) { ctx.beginPath(); ctx.arc(cPadX, cPadY, 4.5, 0, Math.PI * 2); ctx.fillStyle = active ? '#38bdf8' : 'rgba(255,255,255,0.78)'; ctx.fill(); }
       ctx.restore();
       if (showMove) drawMovePad();
     }

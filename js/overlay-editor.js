@@ -13,7 +13,15 @@ window.OverlayEditor = (function () {
   let drawCursor = { visible: false, tipX: 0, tipY: 0, padX: 0, padY: 0, drawing: false, moving: false, pickColor: '' };
   let stagePointers = new Map(), stagePinch = null, activeDrawStroke = null, viewAnimRaf = 0;
   let onDrawColorPickCb = null, onDrawLayerChangeCb = null, onViewChangeCb = null, onToastCb = null, onPencilAutoCb = null, sideLayerBar = null;
-  let cutState = null, stabPt = null, brushThrottleTimer = 0;
+  let cutState = null, stabPt = null, brushThrottleTimer = 0, pendingTouch = null, pendingTouchTimer = 0, preDragCursor = null, cropApplied = false;
+  function clearPendingTouch() { if (pendingTouchTimer) { clearTimeout(pendingTouchTimer); pendingTouchTimer = 0; } pendingTouch = null; }
+  function flushPendingTouch() { if (!pendingTouch) return false; const fn = pendingTouch.exec; clearPendingTouch(); if (stagePointers.size === 1 && !stagePinch && fn) { fn(); return true; } return false; }
+  function getClampedTouchPad() { return { x: (stageW > 52) ? Math.max(22, Math.min(stageW - 22, drawCursor.padX)) : drawCursor.padX, y: (stageH > 58) ? Math.max(22, Math.min(stageH - 30, drawCursor.padY)) : drawCursor.padY }; }
+  function getCurMovePad(hand) {
+    if (!drawCursor.visible || !window.DrawEngine || !window.DrawEngine.getMovePadPos) return null;
+    const em = window.DrawEngine.getCursorEmojiPx ? window.DrawEngine.getCursorEmojiPx(canvasMode.drawSize || 12, canvasMode.drawTool || 'pen') : 20;
+    return window.DrawEngine.getMovePadPos(drawCursor.tipX, drawCursor.tipY, hand || 'right', em, stageW, stageH);
+  }
   function hasActivePenPtr() { for (const v of stagePointers.values()) if (v && v.type === 'pen') return true; return false; }
   function readPressure(e) { return (e && e.pointerType === 'pen' && typeof e.pressure === 'number' && e.pressure > 0 && Math.abs(e.pressure - 0.5) > 0.005) ? Math.round(Math.max(0.05, Math.min(1, e.pressure)) * 1000) / 1000 : 0; }
   function smoothDrawTip(rawX, rawY, level) {
@@ -54,13 +62,13 @@ window.OverlayEditor = (function () {
   let drag = null, liveResizeBadge = '', dupHold = null, dupHoldRaf = 0, pendingPhotoItem = null, lastTap = { time: 0, id: null };
 
   const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
-  const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
+  const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
   const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought']);
-  const ASYM_SHAPES = new Set(['arrow', 'blockArrow', 'curveArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
-  const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'pin', 'clip']);
+  const ASYM_SHAPES = new Set(['blockArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
+  const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'pin', 'clip']);
   const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
-  const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'blockArrow']);
-  const THREE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow']);
+  const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'blockArrow']);
+  const THREE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'dotArrow']);
   const isBendableArrow = (it) => !!(it && it.kind === 'shape' && BENDABLE_ARROWS.has(it.shape || ''));
   const isStyleableArrow = (it) => !!(it && it.kind === 'shape' && THREE_ARROWS.has(it.shape || ''));
 
@@ -106,8 +114,8 @@ window.OverlayEditor = (function () {
     return { x: Math.max(0, Math.min(1, (pt.x - r.x) / Math.max(1, r.w))), y: Math.max(0, Math.min(1, (pt.y - r.y) / Math.max(1, r.h))) };
   }
   function getPreviewDrawDims(src) {
-    const mem = Number(navigator.deviceMemory) || 4;
-    const maxS = mem >= 4 ? 1200 : 880, sc = Math.min(1.5, maxS / Math.max(1, src.width, src.height));
+    const isBig = (window.innerWidth || 360) >= 768;
+    const maxS = isBig ? 1100 : 900, sc = Math.min(isBig ? 1.4 : 1.25, maxS / Math.max(1, src.width, src.height));
     return { lw: Math.min(maxS, Math.max(32, Math.round(src.width * sc))), lh: Math.min(maxS, Math.max(32, Math.round(src.height * sc))) };
   }
 
@@ -537,6 +545,21 @@ window.OverlayEditor = (function () {
       sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y))) + 'px';
     }
     sideLayerBar.textContent = '';
+    const bMag = document.createElement('button');
+    bMag.type = 'button';
+    bMag.className = 'ov-slay-btn is-magnet' + (isDraw ? ' has-sep-after' : '') + (snapEnabled ? ' active' : '');
+    bMag.title = snapEnabled ? '자석 정렬 ON (클릭 시 해제)' : '자석 정렬 OFF (클릭 시 중앙 흡착)';
+    bMag.setAttribute('aria-pressed', snapEnabled ? 'true' : 'false');
+    bMag.appendChild(makeMagnetSvg());
+    bMag.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    bMag.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      snapEnabled = !snapEnabled;
+      if (!snapEnabled) { snapLines = []; lastSnapKey = ''; }
+      syncSideLayerTabs(); requestDraw();
+      if (onToastCb) onToastCb(snapEnabled ? '자석 정렬 ON (중앙 흡착)' : '자석 정렬 OFF (자유 이동)');
+    });
+    sideLayerBar.appendChild(bMag);
     if (isDraw) {
       const list = getDrawLayers(false);
       const activeId = filterCfg.activeDrawLayer || '';
@@ -562,21 +585,6 @@ window.OverlayEditor = (function () {
         sideLayerBar.appendChild(bAdd);
       }
     }
-    const bMag = document.createElement('button');
-    bMag.type = 'button';
-    bMag.className = 'ov-slay-btn is-magnet' + (isDraw ? ' has-sep' : '') + (snapEnabled ? ' active' : '');
-    bMag.title = snapEnabled ? '자석 정렬 ON (클릭 시 해제)' : '자석 정렬 OFF (클릭 시 중앙 흡착)';
-    bMag.setAttribute('aria-pressed', snapEnabled ? 'true' : 'false');
-    bMag.appendChild(makeMagnetSvg());
-    bMag.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    bMag.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      snapEnabled = !snapEnabled;
-      if (!snapEnabled) { snapLines = []; lastSnapKey = ''; }
-      syncSideLayerTabs(); requestDraw();
-      if (onToastCb) onToastCb(snapEnabled ? '자석 정렬 ON (중앙 흡착)' : '자석 정렬 OFF (자유 이동)');
-    });
-    sideLayerBar.appendChild(bMag);
   }
   function initDrawCursorPos() {
     if (!window.DrawEngine || !(stageW > 0 && stageH > 0)) return;
@@ -694,11 +702,59 @@ window.OverlayEditor = (function () {
   }
   function drawArrowCore(c, it, box, col, lw) {
     const sh = it.shape || 'arrow', g = getArrowCurveGeom(it, box);
-    const hs = Math.max(0.6, Math.min(2.2, Number(it.arrowHeadScale) || 1));
-    const headStyle = it.arrowHeadStyle === 'tri' ? 'tri' : 'swallow', trimK = headStyle === 'tri' ? 0.88 : 0.64;
+    const hs = Math.max(0.30, Math.min(2.2, Number(it.arrowHeadScale) || 0.8));
+    const headStyle = sh === 'dotArrow' ? 'tri' : (it.arrowHeadStyle === 'tri' ? 'tri' : 'swallow');
+    const trimK = headStyle === 'tri' ? 0.88 : 0.64;
     c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
-    if (sh === 'arrow' || sh === 'curveArrow') {
-      const head = Math.max(lw * 3.0, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52)) * hs;
+    if (sh === 'dotArrow') {
+      const head = Math.max(lw * 1.45, Math.max(lw * 1.9, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52)) * hs);
+      const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
+      const angFwd = (Math.abs(g.my) < 1.5) ? 0 : Math.atan2(g.c1y - g.p0y, g.c1x - g.p0x);
+      const trimE = Math.min(head * trimK, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.85);
+      const tStyle = it.dotTailStyle || 'dot';
+      const isFlat = Math.abs(g.my) < 1.5;
+      const arcL = isFlat ? Math.max(8, g.p2x - g.p0x) : Math.max(8, Math.hypot(g.mx - g.p0x, g.my - g.p0y) + Math.hypot(g.p2x - g.mx, g.p2y - g.my));
+      const uEnd = Math.max(0.15, Math.min(0.98, 1 - trimE / arcL));
+      let uStart = 0;
+      if (tStyle === 'trailRect' || tStyle === 'trailDot') {
+        const gap = Math.max(1.8, lw * 0.56);
+        const lens = tStyle === 'trailRect' ? [Math.max(2.0, lw * 0.82), Math.max(3.2, lw * 1.38), Math.max(4.6, lw * 2.05)] : [Math.max(2.0, lw * 0.72), Math.max(2.8, lw * 0.96), Math.max(3.6, lw * 1.24)];
+        const need = lens[0] + gap + lens[1] + gap + lens[2] + gap;
+        const k = need > (arcL * uEnd * 0.52) ? (arcL * uEnd * 0.52) / need : 1;
+        let pos = 0;
+        for (let ti = 0; ti < 3; ti++) {
+          const segL = lens[ti] * k, midD = pos + segL * 0.5, u = Math.max(0, Math.min(uEnd - 0.04, midD / arcL));
+          const sp = isFlat ? { x: g.p0x + midD, y: 0, dx: 1, dy: 0 } : evalArrowSplineAt(g, u);
+          const ang = isFlat ? 0 : Math.atan2(sp.dy, sp.dx);
+          c.save(); c.translate(sp.x, sp.y); c.rotate(ang);
+          if (tStyle === 'trailRect') c.fillRect(-segL * 0.5, -lw * 0.5, segL, lw);
+          else { c.beginPath(); c.arc(0, 0, segL * 0.5, 0, Math.PI * 2); c.fill(); }
+          c.restore();
+          pos += segL + gap * k;
+        }
+        uStart = Math.max(0, Math.min(uEnd - 0.06, pos / arcL));
+      } else if (tStyle === 'square') {
+        const side = Math.max(lw * 2.0, head * 0.42);
+        c.save(); c.translate(g.p0x, g.p0y); c.rotate(angFwd); c.fillRect(-side * 0.5, -side * 0.5, side, side); c.restore();
+      } else {
+        const dr = Math.max(lw * 1.08, head * 0.23);
+        c.beginPath(); c.arc(g.p0x, g.p0y, dr, 0, Math.PI * 2); c.fill();
+      }
+      c.save();
+      c.lineCap = (tStyle === 'trailRect') ? 'butt' : 'round';
+      c.beginPath();
+      if (isFlat) { c.moveTo(g.p0x + uStart * arcL, 0); c.lineTo(g.p2x - trimE, 0); }
+      else {
+        const steps = 20;
+        for (let si = 0; si <= steps; si++) {
+          const u = uStart + (uEnd - uStart) * (si / steps), sp = evalArrowSplineAt(g, u);
+          if (si === 0) c.moveTo(sp.x, sp.y); else c.lineTo(sp.x, sp.y);
+        }
+      }
+      c.stroke(); c.restore();
+      drawArrowHead(c, g.p2x, g.p2y, angEnd, head, 'tri');
+    } else if (sh === 'arrow' || sh === 'curveArrow') {
+      const head = Math.max(lw * 1.45, Math.max(lw * 1.9, Math.min(box.w * 0.34, Math.min(box.w, box.h) * 0.52)) * hs);
       const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
       const trimE = Math.min(head * trimK, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.85);
       c.beginPath();
@@ -706,7 +762,7 @@ window.OverlayEditor = (function () {
       else { c.moveTo(g.p0x, g.p0y); c.quadraticCurveTo(g.c1x, g.c1y, g.mx, g.my); c.quadraticCurveTo(g.c2x, g.c2y, g.p2x - Math.cos(angEnd) * trimE, g.p2y - Math.sin(angEnd) * trimE); }
       c.stroke(); drawArrowHead(c, g.p2x, g.p2y, angEnd, head, headStyle);
     } else {
-      const head = Math.max(lw * 2.8, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5)) * hs;
+      const head = Math.max(lw * 1.45, Math.max(lw * 1.85, Math.min(box.w * 0.28, Math.min(box.w, box.h) * 0.5)) * hs);
       const angEnd = (Math.abs(g.p2x - g.c2x) < 0.01 && Math.abs(g.p2y - g.c2y) < 0.01) ? 0 : Math.atan2(g.p2y - g.c2y, g.p2x - g.c2x);
       const angStart = (Math.abs(g.p0x - g.c1x) < 0.01 && Math.abs(g.p0y - g.c1y) < 0.01) ? Math.PI : Math.atan2(g.p0y - g.c1y, g.p0x - g.c1x);
       const trimS = Math.min(head * trimK, Math.hypot(g.mx - g.p0x, g.my - g.p0y) * 0.85), trimE = Math.min(head * trimK, Math.hypot(g.p2x - g.mx, g.p2y - g.my) * 0.85);
@@ -791,7 +847,7 @@ window.OverlayEditor = (function () {
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (!baseCanvas || !(baseW > 0 && baseH > 0)) return;
     if (!hasAnyFilterOrGeo(filterCfg)) { computeImgRect(); return; }
-    const geoForPrev = (canvasMode && canvasMode.mode === 'crop' && filterCfg.geo) ? Object.assign({}, filterCfg.geo, { cropRect: { x: 0, y: 0, w: 1, h: 1 } }) : filterCfg.geo;
+    const geoForPrev = (canvasMode && canvasMode.mode === 'crop' && !cropApplied && filterCfg.geo) ? Object.assign({}, filterCfg.geo, { cropRect: { x: 0, y: 0, w: 1, h: 1 } }) : filterCfg.geo;
     let work = null;
     if (window.ProEffects && window.ProEffects.hasGeoActive(geoForPrev)) work = window.ProEffects.applyGeometry(baseCanvas, geoForPrev, false);
     else { work = document.createElement('canvas'); work.width = baseW; work.height = baseH; work.getContext('2d').drawImage(baseCanvas, 0, 0, baseW, baseH); }
@@ -1149,7 +1205,7 @@ window.OverlayEditor = (function () {
         if (sh === 'tape' || sh === 'tapeDot' || sh === 'laceStrip') textBox = { cx: 0, cy: 0, bw: box.w * 0.86, bh: box.h * 0.62 };
         else if (sh === 'button4' || sh === 'button2') textBox = { cx: 0, cy: 0, bw: box.w * 0.68, bh: box.h * 0.68 };
       } else if (sh === 'line') { c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke(); }
-      else if (sh === 'arrow' || sh === 'curveArrow' || sh === 'dblArrow') drawArrowNoOverlap(c, it, box, col, lw, Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100)));
+      else if (sh === 'arrow' || sh === 'curveArrow' || sh === 'dblArrow' || sh === 'dotArrow') drawArrowNoOverlap(c, it, box, col, lw, Math.max(0.10, Math.min(1, (it.opacity != null ? it.opacity : 100) / 100)));
       else if (sh === 'blockArrow' && Math.abs(getArrowCurveGeom(it, box).my) >= 1.5) {
         const g = getArrowCurveGeom(it, box);
         if (fillImg && fillImg.naturalWidth > 0) { c.save(); buildBentBlockArrowPath(c, box, g); c.clip(); drawFilledShapeImage(c, fillImg, box, it); c.restore(); if (!it.fillImgNoStroke) { buildBentBlockArrowPath(c, box, g); c.stroke(); } }
@@ -1221,11 +1277,21 @@ window.OverlayEditor = (function () {
     const scaleT = Math.max(0, Math.min(1, (minHalf - 8) / 36));
     const hR = (5 + scaleT * (HANDLE_R - 5)) * invZ;
     const rotOff = Math.max(12, Math.min(ROT_OFFSET, minHalf * 0.65 + 10)) * invZ;
-    const toS = (lx, ly) => (invZ < 0.99 ? itemLocalToStage(lx, ly, cx, cy, rotRad) : clampHandlePt(itemLocalToStage(lx, ly, cx, cy, rotRad)));
+    const vbVis = invZ < 0.99 ? getVisibleNormBounds() : null;
+    const padV = (Math.max(9, hR / invZ) + 5) * invZ;
+    const visL = vbVis ? Math.max(imgRect.x + padV, imgRect.x + vbVis.x0 * imgRect.w + padV) : 0;
+    const visR = vbVis ? Math.min(imgRect.x + imgRect.w - padV, imgRect.x + vbVis.x1 * imgRect.w - padV) : stageW;
+    const visT = vbVis ? Math.max(imgRect.y + padV, imgRect.y + vbVis.y0 * imgRect.h + padV) : 0;
+    const visB = vbVis ? Math.min(imgRect.y + imgRect.h - padV, imgRect.y + vbVis.y1 * imgRect.h - padV) : stageH;
+    const toS = (lx, ly) => {
+      const raw = itemLocalToStage(lx, ly, cx, cy, rotRad);
+      if (invZ < 0.99) return { x: Math.max(visL, Math.min(visR, raw.x)), y: Math.max(visT, Math.min(visB, raw.y)) };
+      return clampHandlePt(raw);
+    };
     const pts = { cx, cy, box, hw, hh, hR, invZ, rotRad, topMid: itemLocalToStage(0, -hh, cx, cy, rotRad), rotate: toS(0, -hh - rotOff), delete: toS(hw, -hh), resize: toS(hw, hh) };
     if (it.kind === 'text' || isTextableShape(it)) pts.editText = toS(-hw, -hh);
-    if (isStyleableArrow(it)) { pts.arrowStyle = toS(-hw, -hh); pts.arrowSize = toS(0, hh); }
-    if (isAsymShape(it)) pts.flipDir = toS(-hw, hh);
+    if (isStyleableArrow(it)) { pts.arrowStyle = toS(-hw, -hh); pts.arrowSize = toS(0, hh); pts.arrowThick = toS(-hw, hh); }
+    else if (isAsymShape(it)) pts.flipDir = toS(-hw, hh);
     else pts.dupC = toS(-hw, hh);
     if (isClosedShape(it)) pts.fillPhoto = toS(0, hh);
     if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); pts.bend = toS(g.mx, g.my); pts.bendOrigin = itemLocalToStage(g.mx, 0, cx, cy, rotRad); }
@@ -1242,8 +1308,22 @@ window.OverlayEditor = (function () {
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, Math.max(3.5 * iz, hr * 0.88), 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = bdW; ctx.stroke();
     ctx.beginPath(); ctx.arc(p.rotate.x, p.rotate.y, hr * 0.24, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
     if (p.editText) { const isEd = (editingId === it.id); ctx.beginPath(); ctx.arc(p.editText.x, p.editText.y, hr, 0, Math.PI * 2); ctx.fillStyle = isEd ? '#059669' : '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 1.15).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(isEd ? '✓' : 'T', p.editText.x, p.editText.y + hr * 0.05); }
-    if (p.arrowStyle) { const isTri = it.arrowHeadStyle === 'tri', ar = hr * 0.48; ctx.beginPath(); ctx.arc(p.arrowStyle.x, p.arrowStyle.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#7c3aed'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); if (isTri) { ctx.moveTo(p.arrowStyle.x + ar, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - ar * 0.8, p.arrowStyle.y - ar * 0.9); ctx.lineTo(p.arrowStyle.x - ar * 0.8, p.arrowStyle.y + ar * 0.9); } else { ctx.moveTo(p.arrowStyle.x + ar, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - ar * 0.9, p.arrowStyle.y - ar * 0.9); ctx.lineTo(p.arrowStyle.x - ar * 0.4, p.arrowStyle.y); ctx.lineTo(p.arrowStyle.x - ar * 0.9, p.arrowStyle.y + ar * 0.9); } ctx.closePath(); ctx.fill(); }
-    if (p.arrowSize) { const sc = Number(it.arrowHeadScale) || 1; ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 0.85).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.9 ? 'S' : (sc < 1.2 ? 'M' : (sc < 1.6 ? 'L' : 'XL')), p.arrowSize.x, p.arrowSize.y + hr * 0.05); }
+    if (p.arrowStyle) {
+      const ax = p.arrowStyle.x, ay = p.arrowStyle.y, ar = hr * 0.48;
+      ctx.beginPath(); ctx.arc(ax, ay, hr, 0, Math.PI * 2); ctx.fillStyle = '#7c3aed'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff';
+      if (it.shape === 'dotArrow') {
+        const ts = it.dotTailStyle || 'dot';
+        if (ts === 'dot') { ctx.beginPath(); ctx.arc(ax, ay, hr * 0.34, 0, Math.PI * 2); ctx.fill(); }
+        else if (ts === 'square') { const ss = hr * 0.62; ctx.fillRect(ax - ss * 0.5, ay - ss * 0.5, ss, ss); }
+        else if (ts === 'trailRect') { const th = Math.max(1.2 * iz, hr * 0.24); ctx.fillRect(ax - hr * 0.56, ay - th * 0.5, hr * 0.20, th); ctx.fillRect(ax - hr * 0.24, ay - th * 0.5, hr * 0.30, th); ctx.fillRect(ax + hr * 0.18, ay - th * 0.5, hr * 0.40, th); }
+        else { ctx.beginPath(); ctx.arc(ax - hr * 0.42, ay, hr * 0.12, 0, Math.PI * 2); ctx.arc(ax - hr * 0.06, ay, hr * 0.17, 0, Math.PI * 2); ctx.arc(ax + hr * 0.36, ay, hr * 0.22, 0, Math.PI * 2); ctx.fill(); }
+      } else {
+        const isTri = it.arrowHeadStyle === 'tri';
+        ctx.beginPath(); if (isTri) { ctx.moveTo(ax + ar, ay); ctx.lineTo(ax - ar * 0.8, ay - ar * 0.9); ctx.lineTo(ax - ar * 0.8, ay + ar * 0.9); } else { ctx.moveTo(ax + ar, ay); ctx.lineTo(ax - ar * 0.9, ay - ar * 0.9); ctx.lineTo(ax - ar * 0.4, ay); ctx.lineTo(ax - ar * 0.9, ay + ar * 0.9); } ctx.closePath(); ctx.fill();
+      }
+    }
+    if (p.arrowSize) { const sc = Number(it.arrowHeadScale) || 0.8; ctx.beginPath(); ctx.arc(p.arrowSize.x, p.arrowSize.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 0.80).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(sc < 0.45 ? 'XS' : (sc < 0.68 ? 'S' : (sc < 0.95 ? 'M' : (sc < 1.28 ? 'L' : (sc < 1.65 ? 'XL' : '2X')))), p.arrowSize.x, p.arrowSize.y + hr * 0.05); }
+    if (p.arrowThick) { const tw = Math.max(1, Math.round(Number(it.strokeWidth) || 3)), tx = p.arrowThick.x, ty = p.arrowThick.y; ctx.beginPath(); ctx.arc(tx, ty, hr, 0, Math.PI * 2); ctx.fillStyle = '#0f766e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(tx - hr * 0.48, ty - hr * 0.42, hr * 0.96, Math.max(1.1 * iz, Math.min(hr * 0.36, (tw / 12) * hr * 0.42))); ctx.font = '900 ' + (hr * 0.72).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(tw), tx, ty + hr * 0.28); }
     if (p.flipDir) { ctx.beginPath(); ctx.arc(p.flipDir.x, p.flipDir.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.save(); ctx.translate(p.flipDir.x, p.flipDir.y); const fr = hr * 0.43; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.0 * iz, hr * 0.16); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, fr, -Math.PI * 0.75, Math.PI * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(fr * 0.55, -fr * 1.05); ctx.lineTo(fr * 1.05, -fr * 0.48); ctx.lineTo(fr * 0.34, -fr * 0.37); ctx.stroke(); ctx.restore(); }
     if (p.dupC) { const holding = dupHold && dupHold.id === it.id; ctx.beginPath(); ctx.arc(p.dupC.x, p.dupC.y, hr, 0, Math.PI * 2); ctx.fillStyle = holding ? '#059669' : '#6366f1'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 ' + (hr * 1.12).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', p.dupC.x, p.dupC.y + hr * 0.05); if (holding) { const pr = Math.max(0, Math.min(1, dupHold.prog || 0)); ctx.beginPath(); ctx.arc(p.dupC.x, p.dupC.y, hr + 2.8 * iz, -Math.PI * 0.5, -Math.PI * 0.5 + pr * Math.PI * 2); ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.6 * iz; ctx.lineCap = 'round'; ctx.stroke(); } }
     if (p.fillPhoto) { const fs = hr / HANDLE_R; ctx.beginPath(); ctx.arc(p.fillPhoto.x, p.fillPhoto.y, hr, 0, Math.PI * 2); ctx.fillStyle = panOn ? '#059669' : '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.save(); ctx.translate(p.fillPhoto.x, p.fillPhoto.y); ctx.scale(fs, fs); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.strokeRect(-4.6, -3.6, 9.2, 7.2); ctx.beginPath(); ctx.arc(-1.8, -1.2, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-4, 2.8); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.6); ctx.lineTo(2.8, -0.4); ctx.lineTo(4.2, 2.8); ctx.stroke(); ctx.restore(); }
@@ -1327,7 +1407,7 @@ window.OverlayEditor = (function () {
       if (!compareOrig) drawCutoutOverlay();
       ctx.restore();
 
-      if (!compareOrig && canvasMode.mode === 'crop') drawCropOverlay();
+      if (!compareOrig && canvasMode.mode === 'crop' && !cropApplied) drawCropOverlay();
       if (compareOrig) {
         ctx.save(); drawRoundRectPath(ctx, imgRect.x + 6, imgRect.y + 6, 62, 20, 99);
         ctx.fillStyle = 'rgba(15,23,42,0.82)'; ctx.fill(); ctx.fillStyle = '#fef08a';
@@ -1359,7 +1439,7 @@ window.OverlayEditor = (function () {
   function hitTestHandles(pt, it) {
     const p = getHandlePtsStage(it), hitR = HANDLE_HIT / Math.max(1, drawView.zoom || 1);
     const check = (k) => p[k] && Math.hypot(pt.x - p[k].x, pt.y - p[k].y) <= hitR;
-    if (check('bend')) return 'bend'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize';
+    if (check('bend')) return 'bend'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize'; if (check('arrowThick')) return 'arrowThick';
     if (check('fillPhoto')) return 'fillPhoto'; if (check('flipDir')) return 'flipDir'; if (check('dupC')) return 'dupC'; if (check('delete')) return 'delete'; if (check('resize')) return 'resize'; if (check('rotate')) return 'rotate';
     return null;
   }
@@ -1421,26 +1501,36 @@ window.OverlayEditor = (function () {
     dupHoldRaf = requestAnimationFrame(tick);
   }
   function clearAllPointers() {
-    cancelDupHold();
+    cancelDupHold(); clearPendingTouch(); preDragCursor = null; stabPt = null;
     if (canvas && stagePointers.size) { stagePointers.forEach((_, pid) => { try { canvas.releasePointerCapture(pid); } catch (__) {} }); }
     stagePointers.clear(); stagePinch = null; drag = null; liveResizeBadge = '';
     if (drawCursor) { drawCursor.drawing = false; drawCursor.moving = false; }
   }
   function beginUniversalPinch() {
-    cancelDupHold();
-    stopViewAnim();
+    cancelDupHold(); clearPendingTouch(); stopViewAnim();
+    const now = performance.now();
+    if (preDragCursor && (now - preDragCursor.ts) < 280) {
+      drawCursor.tipX = preDragCursor.tipX; drawCursor.tipY = preDragCursor.tipY;
+      drawCursor.padX = preDragCursor.padX; drawCursor.padY = preDragCursor.padY;
+    }
+    preDragCursor = null;
     if (activeDrawStroke) {
       const curLy = getActiveDrawLayerObj(false);
-      if (activeDrawStroke.pts.length <= 5 && curLy && Array.isArray(curLy.ops)) { curLy.ops.pop(); if (undoStack.length) undoStack.pop(); rebuildDrawLayer(); }
+      const isShort = activeDrawStroke.pts.length <= 10 || (drag && (now - (drag.startT || 0)) < 200);
+      if (isShort && curLy && Array.isArray(curLy.ops)) { curLy.ops.pop(); if (undoStack.length) undoStack.pop(); rebuildDrawLayer(); }
       else commitLiveStrokeToLayer(activeDrawStroke);
       activeDrawStroke = null;
     }
-    if (drag && !drag.moved && drag.kind !== 'stagePan' && drag.kind !== 'drawMove' && drag.kind !== 'cutMove' && drag.kind !== 'cutVtx' && drag.kind !== 'cutResize' && drag.kind !== 'cutFree' && undoStack.length) undoStack.pop();
-    drag = null; drawCursor.drawing = false; drawCursor.moving = false;
+    if (drag && drag.kind === 'move' && drag.id && (now - (drag.startT || 0)) < 240) {
+      const mit = items.find((x) => x.id === drag.id);
+      if (mit) { mit.x = drag.origX; mit.y = drag.origY; }
+      if (undoStack.length) undoStack.pop();
+    } else if (drag && !drag.moved && drag.kind !== 'stagePan' && drag.kind !== 'drawMove' && drag.kind !== 'cutMove' && drag.kind !== 'cutVtx' && drag.kind !== 'cutResize' && drag.kind !== 'cutRotate' && drag.kind !== 'cutFree' && drag.kind !== 'cropTapOut' && undoStack.length) undoStack.pop();
+    drag = null; stabPt = null; drawCursor.drawing = false; drawCursor.moving = false;
     const arr = Array.from(stagePointers.values());
     const dist = Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
     stagePinch = {
-      startDist: dist, lastDist: dist, lastT: performance.now(), shrinkVel: 0,
+      startDist: dist, lastDist: dist, lastT: now, shrinkVel: 0,
       startMidX: (arr[0].x + arr[1].x) * 0.5, startMidY: (arr[0].y + arr[1].y) * 0.5,
       startZoom: drawView.zoom, startPanX: drawView.panX, startPanY: drawView.panY
     };
@@ -1458,9 +1548,9 @@ window.OverlayEditor = (function () {
       let ox = 0, oy = 0;
       if (!isPencil) {
         const isDirect = (hand === 'direct');
-        const mp = drawCursor.visible && window.DrawEngine.getMovePadPos ? window.DrawEngine.getMovePadPos(drawCursor.padX, drawCursor.padY, hand, stageW, stageH) : null;
+        const mp = getCurMovePad(hand), cp = getClampedTouchPad();
         const dMove = mp ? Math.hypot(pt.x - mp.x, pt.y - mp.y) : 999;
-        const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) : 999;
+        const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - cp.x, pt.y - cp.y) : 999;
         if (dMove <= 24 && (isDirect || dMove < dPad)) {
           drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
           drag = { kind: 'drawMove', pointerId: e.pointerId, byMovePad: true, startX: pt.x, startY: pt.y, startPadX: drawCursor.padX, startPadY: drawCursor.padY, startTipX: drawCursor.tipX, startTipY: drawCursor.tipY, hand };
@@ -1558,7 +1648,7 @@ window.OverlayEditor = (function () {
     if (e.pointerType === 'pen') triggerActivePenAutoOn();
     if (e.pointerType === 'touch') {
       if (hasActivePenPtr()) return;
-      if ((canvasMode.mode === 'draw' || canvasMode.pencilMode) && Math.max(Number(e.width) || 0, Number(e.height) || 0) > 34) return;
+      if (canvasMode.pencilMode && Math.max(Number(e.width) || 0, Number(e.height) || 0) > 44) return;
     }
     const pt = getLocalPt(e), vpt = screenToViewStage(pt);
     pendingPhotoItem = null;
@@ -1581,59 +1671,84 @@ window.OverlayEditor = (function () {
       const isPencil = !!canvasMode.pencilMode || e.pointerType === 'pen';
       const hand = canvasMode.drawHand || 'right', isTouchPtr = (e.pointerType === 'touch');
       const variant = canvasMode.drawVariant != null ? Number(canvasMode.drawVariant) : window.DrawEngine.getDefaultVariant(tool);
-      let ox = 0, oy = 0;
-      if (!isPencil) {
-        const isDirect = (hand === 'direct');
-        const mp = drawCursor.visible && window.DrawEngine.getMovePadPos ? window.DrawEngine.getMovePadPos(drawCursor.padX, drawCursor.padY, hand, stageW, stageH) : null;
-        const dMove = mp ? Math.hypot(pt.x - mp.x, pt.y - mp.y) : 999;
-        const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - drawCursor.padX, pt.y - drawCursor.padY) : 999;
-        if (dMove <= 24 && (isDirect || dMove < dPad)) {
-          drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
-          drag = { kind: 'drawMove', pointerId: e.pointerId, byMovePad: true, startX: pt.x, startY: pt.y, startPadX: drawCursor.padX, startPadY: drawCursor.padY, startTipX: drawCursor.tipX, startTipY: drawCursor.tipY, hand };
+      preDragCursor = { tipX: drawCursor.tipX, tipY: drawCursor.tipY, padX: drawCursor.padX, padY: drawCursor.padY, ts: performance.now() };
+      const beginDrawExec = (ox, oy) => {
+        const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr, isPencil);
+        stabPt = { x: tip.x, y: tip.y };
+        drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
+        const np = screenToDrawNorm(tip), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
+        if (tool === 'eyedropper') {
+          const rad = window.DrawEngine.getVariantMeta('eyedropper', variant).radius || 0;
+          drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, rad);
+          drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, sampleRad: rad, startT: performance.now() };
           requestDraw(); return;
         }
-        const hitPad = !isDirect && dPad <= 34;
-        if (!isDirect && !hitPad) {
+        if (tool === 'fill') {
+          drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, variant, startT: performance.now() };
+          requestDraw(); return;
+        }
+        pushUndo();
+        const activeLy = getActiveDrawLayerObj(true);
+        if (activeLy.visible === false) activeLy.visible = true;
+        syncSideLayerTabs();
+        const p0 = readPressure(e);
+        const firstPt = p0 > 0 ? { x: np.x, y: np.y, v: 0, p: p0 } : { x: np.x, y: np.y, v: 0 };
+        const stroke = { type: 'stroke', tool, variant, color: canvasMode.drawColor || '#ef4444', size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12), opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, pts: [firstPt] };
+        activeLy.ops.push(stroke); activeDrawStroke = stroke;
+        const dims = ensureDrawCanvases(srcBg, activeLy.id);
+        if (dims && dims.lc) {
+          clearLiveStrokeCanvas();
+          const tCtx = (tool === 'eraser') ? dims.lc.getContext('2d') : liveStrokeCanvas.getContext('2d');
+          window.DrawEngine.renderStrokeSegment(tCtx, stroke, 0, dims.lw, dims.lh, tool === 'highlighter');
+        }
+        drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, layerId: activeLy.id, lastX: tip.x, lastY: tip.y, lastT: performance.now(), startT: performance.now(), moved: true };
+        requestDraw();
+      };
+      if (isPencil) {
+        if (isTouchPtr && !canvasMode.zoomLock) {
+          clearPendingTouch();
+          pendingTouch = { pointerId: e.pointerId, startX: pt.x, startY: pt.y, exec: () => beginDrawExec(0, 0) };
+          pendingTouchTimer = setTimeout(flushPendingTouch, 45);
+          return;
+        }
+        beginDrawExec(0, 0); return;
+      }
+      const isDirect = (hand === 'direct');
+      const mp = getCurMovePad(hand), cp = getClampedTouchPad();
+      const dMove = mp ? Math.hypot(pt.x - mp.x, pt.y - mp.y) : 999;
+      const dPad = (!isDirect && drawCursor.visible) ? Math.hypot(pt.x - cp.x, pt.y - cp.y) : 999;
+      if (dMove <= 24 && (isDirect || dMove < dPad)) {
+        drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
+        drag = { kind: 'drawMove', pointerId: e.pointerId, byMovePad: true, startX: pt.x, startY: pt.y, startPadX: drawCursor.padX, startPadY: drawCursor.padY, startTipX: drawCursor.tipX, startTipY: drawCursor.tipY, hand, startT: performance.now() };
+        requestDraw(); return;
+      }
+      const hitPad = !isDirect && dPad <= 34;
+      if (!isDirect && !hitPad) {
+        const doFallbackMove = () => {
           const hitEmoji = drawCursor.visible && Math.hypot(pt.x - drawCursor.tipX, pt.y - drawCursor.tipY) <= 34;
           const eox = hitEmoji ? (drawCursor.tipX - pt.x) : 0, eoy = hitEmoji ? (drawCursor.tipY - pt.y) : 0;
           const tipX = pt.x + eox, tipY = pt.y + eoy, pad = window.DrawEngine.tipToPad(tipX, tipY, hand, true, false);
           drawCursor.visible = true; drawCursor.drawing = false; drawCursor.moving = true;
           drawCursor.tipX = tipX; drawCursor.tipY = tipY; drawCursor.padX = pad.x; drawCursor.padY = pad.y;
-          drag = { kind: 'drawMove', pointerId: e.pointerId, ox: eox, oy: eoy, hand };
-          requestDraw(); return;
+          drag = { kind: 'drawMove', pointerId: e.pointerId, ox: eox, oy: eoy, hand, startT: performance.now() };
+          requestDraw();
+        };
+        if (isTouchPtr) {
+          clearPendingTouch();
+          pendingTouch = { pointerId: e.pointerId, startX: pt.x, startY: pt.y, exec: doFallbackMove };
+          pendingTouchTimer = setTimeout(flushPendingTouch, 65);
+          return;
         }
-        if (hitPad) { ox = drawCursor.padX - pt.x; oy = drawCursor.padY - pt.y; }
+        doFallbackMove(); return;
       }
-      const padX = pt.x + ox, padY = pt.y + oy, tip = window.DrawEngine.padToTip(padX, padY, hand, isTouchPtr, isPencil);
-      stabPt = { x: tip.x, y: tip.y };
-      drawCursor.visible = true; drawCursor.padX = padX; drawCursor.padY = padY; drawCursor.tipX = tip.x; drawCursor.tipY = tip.y; drawCursor.drawing = true; drawCursor.moving = false;
-      const np = screenToDrawNorm(tip), srcBg = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas;
-      if (tool === 'eyedropper') {
-        const rad = window.DrawEngine.getVariantMeta('eyedropper', variant).radius || 0;
-        drawCursor.pickColor = window.DrawEngine.sampleColorAt(srcBg, getVisibleLayerEntries(), np.x, np.y, rad);
-        drag = { kind: 'drawPick', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, sampleRad: rad };
-        requestDraw(); return;
+      const ox = hitPad ? (cp.x - pt.x) : 0, oy = hitPad ? (cp.y - pt.y) : 0;
+      if (isDirect && isTouchPtr) {
+        clearPendingTouch();
+        pendingTouch = { pointerId: e.pointerId, startX: pt.x, startY: pt.y, exec: () => beginDrawExec(0, 0) };
+        pendingTouchTimer = setTimeout(flushPendingTouch, 55);
+        return;
       }
-      if (tool === 'fill') {
-        drag = { kind: 'drawFill', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, variant };
-        requestDraw(); return;
-      }
-      pushUndo();
-      const activeLy = getActiveDrawLayerObj(true);
-      if (activeLy.visible === false) activeLy.visible = true;
-      syncSideLayerTabs();
-      const p0 = readPressure(e);
-      const firstPt = p0 > 0 ? { x: np.x, y: np.y, v: 0, p: p0 } : { x: np.x, y: np.y, v: 0 };
-      const stroke = { type: 'stroke', tool, variant, color: canvasMode.drawColor || '#ef4444', size: window.DrawEngine.sliderToSizeNorm(canvasMode.drawSize || 12), opacity: canvasMode.drawOpacity != null ? canvasMode.drawOpacity : 100, pts: [firstPt] };
-      activeLy.ops.push(stroke); activeDrawStroke = stroke;
-      const dims = ensureDrawCanvases(srcBg, activeLy.id);
-      if (dims && dims.lc) {
-        clearLiveStrokeCanvas();
-        const tCtx = (tool === 'eraser') ? dims.lc.getContext('2d') : liveStrokeCanvas.getContext('2d');
-        window.DrawEngine.renderStrokeSegment(tCtx, stroke, 0, dims.lw, dims.lh, tool === 'highlighter');
-      }
-      drag = { kind: 'drawStroke', pointerId: e.pointerId, ox, oy, hand, isTouch: isTouchPtr, isPencil, layerId: activeLy.id, lastX: tip.x, lastY: tip.y, lastT: performance.now(), moved: true };
-      requestDraw(); return;
+      beginDrawExec(ox, oy); return;
     }
 
     if (canvasMode.mode === 'filterBrush' || canvasMode.mode === 'fxBrush') {
@@ -1644,6 +1759,10 @@ window.OverlayEditor = (function () {
     }
 
     if (canvasMode.mode === 'crop') {
+      if (cropApplied) {
+        if (isViewZoomed()) drag = { kind: 'stagePan', pointerId: e.pointerId, startX: pt.x, startY: pt.y, origPanX: drawView.panX, origPanY: drawView.panY };
+        return;
+      }
       const geo = filterCfg.geo || (window.ProEffects ? window.ProEffects.defaultGeo() : { cropRect: { x: 0, y: 0, w: 1, h: 1 } });
       const cr = Object.assign({ x: 0, y: 0, w: 1, h: 1 }, geo.cropRect || {});
       const cx = imgRect.x + cr.x * imgRect.w, cy = imgRect.y + cr.y * imgRect.h, cw = cr.w * imgRect.w, ch = cr.h * imgRect.h, tol = 20 / Math.max(1, drawView.zoom * 0.75);
@@ -1652,7 +1771,7 @@ window.OverlayEditor = (function () {
       else if (Math.hypot(vpt.x - cx, vpt.y - (cy + ch)) <= tol) handle = 'sw'; else if (Math.hypot(vpt.x - (cx + cw), vpt.y - (cy + ch)) <= tol) handle = 'se';
       else if (vpt.x >= cx && vpt.x <= cx + cw && vpt.y >= cy && vpt.y <= cy + ch) handle = 'move';
       if (handle) { pushUndo(); drag = { kind: 'crop', handle, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, orig: Object.assign({}, cr), moved: false }; }
-      else if (isViewZoomed()) { drag = { kind: 'stagePan', pointerId: e.pointerId, startX: pt.x, startY: pt.y, origPanX: drawView.panX, origPanY: drawView.panY }; }
+      else { drag = { kind: 'cropTapOut', pointerId: e.pointerId, startX: pt.x, startY: pt.y, origPanX: drawView.panX, origPanY: drawView.panY, moved: false }; }
       return;
     }
 
@@ -1660,8 +1779,18 @@ window.OverlayEditor = (function () {
     if (curSel) {
       const h = hitTestHandles(vpt, curSel);
       if (h === 'editText') { releasePtr(e.pointerId); if (onInlineEditCb) onInlineEditCb(cloneItems([curSel])[0], getItemScreenBox(curSel.id)); return; }
-      if (h === 'arrowStyle') { releasePtr(e.pointerId); pushUndo(); curSel.arrowHeadStyle = (curSel.arrowHeadStyle === 'tri') ? 'swallow' : 'tri'; notifySelect(); notifyChange(true); requestDraw(); return; }
-      if (h === 'arrowSize') { releasePtr(e.pointerId); pushUndo(); const steps = [0.75, 1.0, 1.4, 1.8]; const cur = Number(curSel.arrowHeadScale) || 1.0; const idx = steps.findIndex((v) => Math.abs(v - cur) < 0.12); curSel.arrowHeadScale = steps[(idx + 1) % steps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
+      if (h === 'arrowStyle') {
+        releasePtr(e.pointerId); pushUndo();
+        if (curSel.shape === 'dotArrow') {
+          const seq = ['dot', 'square', 'trailRect', 'trailDot'];
+          curSel.dotTailStyle = seq[(seq.indexOf(curSel.dotTailStyle || 'dot') + 1) % seq.length];
+        } else {
+          curSel.arrowHeadStyle = (curSel.arrowHeadStyle === 'tri') ? 'swallow' : 'tri';
+        }
+        notifySelect(); notifyChange(true); requestDraw(); return;
+      }
+      if (h === 'arrowSize') { releasePtr(e.pointerId); pushUndo(); const steps = [0.35, 0.55, 0.80, 1.10, 1.45, 1.85]; const cur = Number(curSel.arrowHeadScale) || 0.80; const idx = steps.findIndex((v) => Math.abs(v - cur) < 0.08); curSel.arrowHeadScale = steps[(idx + 1) % steps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
+      if (h === 'arrowThick') { releasePtr(e.pointerId); pushUndo(); const tSteps = [1, 2, 3, 5, 8, 12]; const curW = Math.round(Number(curSel.strokeWidth) || 3); const ti = tSteps.findIndex((v) => v >= curW); curSel.strokeWidth = tSteps[((ti < 0 ? tSteps.length - 1 : ti) + 1) % tSteps.length]; notifySelect(); notifyChange(true); requestDraw(); return; }
       if (h === 'fillPhoto') { releasePtr(e.pointerId); if (onShapePhotoCb) onShapePhotoCb(cloneItems([curSel])[0]); return; }
       if (h === 'flipDir') { releasePtr(e.pointerId); flipSelectedAsym(); return; }
       if (h === 'dupC') { startDupHold(curSel.id, e.pointerId, pt.x, pt.y); return; }
@@ -1679,7 +1808,7 @@ window.OverlayEditor = (function () {
       if (shapePhotoPanId && shapePhotoPanId !== hit.id) shapePhotoPanId = null;
       pushUndo();
       if (shapePhotoPanId === hit.id && hit.fillImgUrl) drag = { kind: 'panShapePhoto', id: hit.id, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, origOx: Number(hit.fillImgOffX) || 0, origOy: Number(hit.fillImgOffY) || 0, moved: false };
-      else drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, origX: hit.x, origY: hit.y, moved: false };
+      else drag = { kind: 'move', id: hit.id, pointerId: e.pointerId, startX: vpt.x, startY: vpt.y, origX: hit.x, origY: hit.y, startT: performance.now(), moved: false };
       notifySelect(); requestDraw();
     } else {
       selectedId = null; shapePhotoPanId = null; notifySelect();
@@ -1716,10 +1845,21 @@ window.OverlayEditor = (function () {
       if (nz > 1.005) clampViewPan(); else { drawView.panX *= 0.4; drawView.panY *= 0.4; }
       syncSideLayerTabs(); requestDraw(); return;
     }
+    if (pendingTouch && e.pointerId === pendingTouch.pointerId) {
+      if (Math.hypot(pt.x - pendingTouch.startX, pt.y - pendingTouch.startY) >= 6.5) flushPendingTouch();
+      else return;
+    }
     if (!drag || e.pointerId !== drag.pointerId) return;
     e.preventDefault();
     const vpt = screenToViewStage(pt);
 
+    if (drag.kind === 'cropTapOut') {
+      if (Math.hypot(pt.x - drag.startX, pt.y - drag.startY) > 6) {
+        drag.moved = true;
+        if (isViewZoomed()) { drawView.panX = drag.origPanX + (pt.x - drag.startX); drawView.panY = drag.origPanY + (pt.y - drag.startY); clampViewPan(); syncSideLayerTabs(); requestDraw(); }
+      }
+      return;
+    }
     if (drag.kind === 'stagePan') {
       drawView.panX = drag.origPanX + (pt.x - drag.startX);
       drawView.panY = drag.origPanY + (pt.y - drag.startY);
@@ -1798,9 +1938,9 @@ window.OverlayEditor = (function () {
       }
       const activeLc = drawLayerCanvases.get(drag.layerId || (filterCfg && filterCfg.activeDrawLayer) || 'L1');
       if (activeDrawStroke && activeLc && liveStrokeCanvas) {
-        const evList = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
+        const evList = (drag.isPencil && typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
         const samples = (evList && evList.length) ? evList : [e];
-        const minStep = drag.isPencil ? Math.max(0.45, 0.7 / Math.max(1, drawView.zoom * 0.5)) : 1.3;
+        const minStep = drag.isPencil ? Math.max(0.45, 0.7 / Math.max(1, drawView.zoom * 0.5)) : 1.6;
         const stabLv = drag.isPencil ? (canvasMode.stabilizer != null ? Number(canvasMode.stabilizer) : 1) : 0;
         for (let si = 0; si < samples.length; si++) {
           const se = samples[si], spt = getLocalPt(se);
@@ -1859,7 +1999,7 @@ window.OverlayEditor = (function () {
         liveResizeBadge = '크기 ' + Math.max(2, Math.min(60, Math.round(clamped * 200)));
       } else if (it.kind === 'emoji') { it.sizeRatio = Math.max(0.08, Math.min(0.65, drag.startSize * mult)); }
       else if (it.kind === 'stickerImg') { it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = Math.max(0.06, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
-      else { it.w = Math.max(0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow') ? Math.max(0.06, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
+      else { const isAr = (it.shape === 'line' || it.shape === 'arrow' || it.shape === 'dblArrow' || it.shape === 'dotArrow'); it.w = Math.max(isAr ? 0.04 : 0.06, Math.min(0.96, (Math.abs(loc.lx) * 2) / Math.max(1, imgRect.w))); it.h = isAr ? Math.max(0.05, drag.startH) : Math.max(0.05, Math.min(0.96, (Math.abs(loc.ly) * 2) / Math.max(1, imgRect.h))); }
       requestDraw();
     } else if (drag.kind === 'rotate') {
       drag.moved = true; let deg = drag.startRot + ((Math.atan2(vpt.y - drag.cy, vpt.x - drag.cx) - drag.startAng) * 180) / Math.PI;
@@ -1895,9 +2035,17 @@ window.OverlayEditor = (function () {
         return;
       }
     }
+    if (pendingTouch && e.pointerId === pendingTouch.pointerId) { flushPendingTouch(); }
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const prevDrag = drag, kind = prevDrag.kind; drag = null; stabPt = null;
+    const prevDrag = drag, kind = prevDrag.kind; drag = null; stabPt = null; preDragCursor = null;
     if (kind === 'brush' && brushThrottleTimer) { clearTimeout(brushThrottleTimer); brushThrottleTimer = 0; rebuildFilteredCache(); }
+    if (kind === 'cropTapOut') {
+      if (!prevDrag.moved) {
+        cropApplied = true; rebuildFilteredCache(); requestDraw(); notifyChange(true);
+        if (onToastCb) onToastCb('자르기 즉시 적용 완료 (비율 버튼을 누르면 다시 조절 가능)');
+      }
+      return;
+    }
     if (kind === 'stagePan') { clampViewPan(); syncSideLayerTabs(); requestDraw(); return; }
     if (kind === 'drawMove') { drawCursor.moving = false; requestDraw(); return; }
     if (kind === 'cutFree') {
@@ -1980,7 +2128,7 @@ window.OverlayEditor = (function () {
     if (baseCanvas) { baseCanvas.width = 0; baseCanvas.height = 0; baseCanvas = null; }
     if (filteredCanvas) { filteredCanvas.width = 0; filteredCanvas.height = 0; filteredCanvas = null; }
     if (!srcCanvas || !(srcCanvas.width > 0 && srcCanvas.height > 0)) { baseW = 0; baseH = 0; stopBlinkTimer(); syncSideLayerTabs(); requestDraw(); return; }
-    const capBase = (Number(navigator.deviceMemory) || 4) >= 4 ? 1024 : 720;
+    const capBase = (window.innerWidth || 360) >= 768 ? 1024 : 800;
     const sc = Math.min(1, capBase / Math.max(1, Math.max(srcCanvas.width, srcCanvas.height)));
     baseW = Math.max(32, Math.round(srcCanvas.width * sc)); baseH = Math.max(32, Math.round(srcCanvas.height * sc));
     baseCanvas = document.createElement('canvas'); baseCanvas.width = baseW; baseCanvas.height = baseH;
@@ -2005,6 +2153,7 @@ window.OverlayEditor = (function () {
   function setCanvasMode(m) {
     const prev = canvasMode.mode, prevTool = canvasMode.drawTool, prevVar = canvasMode.drawVariant;
     canvasMode = Object.assign({ mode: 'normal' }, m || {});
+    if (canvasMode.mode === 'crop' && (prev !== 'crop' || (m && m.reopenCrop))) cropApplied = false;
     if (prev === 'crop' || canvasMode.mode === 'crop') rebuildFilteredCache();
     if (canvasMode.mode === 'draw') {
       if (prev !== 'draw') rebuildDrawLayer();
@@ -2030,9 +2179,9 @@ window.OverlayEditor = (function () {
 
   function addShape(shapeType, style) {
     if (!baseCanvas) return null; compareOrig = false; pushUndo();
-    const isLine = (shapeType === 'line' || shapeType === 'arrow' || shapeType === 'dblArrow' || shapeType === 'tape' || shapeType === 'tapeDot' || shapeType === 'laceStrip');
+    const isLine = (shapeType === 'line' || shapeType === 'arrow' || shapeType === 'dblArrow' || shapeType === 'dotArrow' || shapeType === 'tape' || shapeType === 'tapeDot' || shapeType === 'laceStrip');
     const isSq = (shapeType === 'button4' || shapeType === 'button2' || shapeType === 'pin' || shapeType === 'clip');
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5, w: isLine ? 0.44 : (isSq ? 0.18 : 0.34), h: isLine ? 0.12 : (isSq ? 0.18 : 0.26), rot: 0, tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0, fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: 'swallow', arrowHeadScale: 1.0, color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100, innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3 };
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5, w: isLine ? 0.40 : (isSq ? 0.18 : 0.34), h: isLine ? 0.11 : (isSq ? 0.18 : 0.26), rot: 0, tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0, fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: shapeType === 'dotArrow' ? 'tri' : 'swallow', dotTailStyle: 'dot', arrowHeadScale: 0.80, color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100, innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3 };
     items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
   }
   function setShapePhoto(id, url) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || !url) return false; compareOrig = false; pushUndo(); it.fillImgUrl = url; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return true; }
@@ -2099,7 +2248,7 @@ window.OverlayEditor = (function () {
     if (patch.fontSize != null && it.kind === 'text') { const nextR = Math.max(0.01, Math.min(0.30, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.005, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.01, Math.min(0.30, (r.sizeRatio || nextR) * mult)); }); }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'dotTailStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;
@@ -2127,6 +2276,7 @@ window.OverlayEditor = (function () {
     if (!patch) return; compareOrig = false; if (recordUndo) pushUndo();
     const next = cloneFilter(filterCfg);
     Object.keys(patch).forEach((k) => { if (k === 'adj' && patch.adj) next.adj = Object.assign(next.adj || {}, patch.adj); else if (k === 'geo' && patch.geo) next.geo = Object.assign(next.geo || {}, patch.geo); else if (k === 'fx' && patch.fx) next.fx = Object.assign(next.fx || {}, patch.fx); else next[k] = patch[k]; });
+    if (patch.geo && patch.geo.cropRect) cropApplied = false;
     filterCfg = next; rebuildFilteredCache(); requestDraw(); notifyChange(true);
   }
   function setCompareOrig(on) { compareOrig = !!on; syncBlinkTimer(); computeImgRect(); syncSideLayerTabs(); requestDraw(); return compareOrig; }

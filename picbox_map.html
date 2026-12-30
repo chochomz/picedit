@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PicBox v2.8.0 · 인터랙티브 아키텍처 & 작업지시 코드맵</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #111827; --card: #1e293b; --card-hi: #263449;
+      --bd: #334155; --txt: #f1f5f9; --sub: #94a3b8;
+      --call: #38bdf8; --event: #fbbf24; --store: #34d399; --ext: #c084fc; --warn: #f87171;
+      --in-col: #fb923c; --out-col: #38bdf8; --sel-col: #fde047;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--txt); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 12.5px; line-height: 1.4; }
+    button, input { font-family: inherit; font-size: inherit; }
+
+    .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .topbar { flex: 0 0 auto; background: var(--panel); border-bottom: 1px solid var(--bd); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .top-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand { font-size: 15px; font-weight: 900; letter-spacing: -0.3px; display: flex; align-items: center; gap: 7px; }
+    .ver { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: rgba(56,189,248,.16); color: var(--call); border: 1px solid rgba(56,189,248,.35); }
+    .search { flex: 1; min-width: 190px; max-width: 320px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--bd); background: #0b1220; color: var(--txt); outline: none; }
+    .search:focus { border-color: var(--call); }
+    .toggles { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+    .etog { height: 26px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--bd); background: #0b1220; color: var(--sub); font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .etog .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .etog.on { color: #fff; background: #1e293b; border-color: #64748b; }
+    .btn-reset { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 11px; font-weight: 800; cursor: pointer; }
+
+    .feat-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .feat-bar::-webkit-scrollbar { height: 4px; }
+    .feat-bar::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+    .fchip { flex: 0 0 auto; height: 27px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--bd); background: #162033; color: #cbd5e1; font-size: 11.2px; font-weight: 700; cursor: pointer; transition: all .14s ease; }
+    .fchip:hover { border-color: #64748b; color: #fff; }
+    .fchip.active { background: #0284c7; border-color: #38bdf8; color: #fff; box-shadow: 0 0 0 1px rgba(56,189,248,.4); }
+    .fchip.warn { border-color: rgba(248,113,113,.5); color: #fca5a5; }
+    .fchip.warn.active { background: #b91c1c; border-color: #f87171; color: #fff; }
+
+    .main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 330px; overflow: hidden; }
+    @media (max-width: 1020px) { .main { grid-template-columns: 1fr; grid-template-rows: 1fr 270px; } }
+
+    .canvas-scroll { position: relative; overflow: auto; padding: 16px 18px 24px; background: radial-gradient(circle at 1px 1px, rgba(148,163,184,.12) 1px, transparent 0); background-size: 18px 18px; }
+    .board { position: relative; min-width: 1160px; display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 26px; align-items: start; }
+    .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+
+    .col { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 10px; }
+    .col-hd { padding: 6px 10px; border-radius: 8px; background: rgba(15,23,42,.86); border: 1px solid var(--bd); font-size: 11.5px; font-weight: 900; color: #cbd5e1; display: flex; align-items: center; justify-content: space-between; letter-spacing: -0.2px; }
+    .col-hd span { font-size: 10px; font-weight: 700; color: var(--sub); }
+
+    .node { position: relative; padding: 9px 10px; border-radius: 10px; background: var(--card); border: 1.6px solid var(--bd); cursor: pointer; transition: transform .14s ease, opacity .18s ease, border-color .16s ease, box-shadow .16s ease; }
+    .node:hover { transform: translateY(-1px); border-color: #64748b; background: var(--card-hi); }
+    .node.type-html  { border-left: 4px solid #f97316; }
+    .node.type-css   { border-left: 4px solid #60a5fa; }
+    .node.type-hub   { border-left: 4px solid #10b981; background: #192b36; }
+    .node.type-mod   { border-left: 4px solid #38bdf8; }
+    .node.type-store { border-left: 4px solid #34d399; border-style: dashed; border-left-style: solid; }
+    .node.type-ext   { border-left: 4px solid #c084fc; border-style: dotted; border-left-style: solid; }
+    .node.type-warn  { border-left: 4px solid #f87171; background: #2a1920; border-style: dashed; border-left-style: solid; }
+
+    .node.dim { opacity: 0.18; filter: grayscale(60%); }
+    .node.sel { opacity: 1 !important; border-color: var(--sel-col) !important; box-shadow: 0 0 0 2px rgba(253,224,71,.35), 0 8px 20px rgba(0,0,0,.45); z-index: 6; }
+    .node.rel-in  { opacity: 1 !important; border-color: var(--in-col) !important; box-shadow: 0 0 0 1.5px rgba(251,146,60,.38); }
+    .node.rel-out { opacity: 1 !important; border-color: var(--out-col) !important; box-shadow: 0 0 0 1.5px rgba(56,189,248,.38); }
+    .node.rel-feat { opacity: 1 !important; border-color: #38bdf8 !important; box-shadow: 0 0 0 1.5px rgba(56,189,248,.32); }
+
+    .n-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .n-title { font-size: 12.2px; font-weight: 900; color: #fff; }
+    .n-tag { font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 5px; background: rgba(148,163,184,.16); color: #cbd5e1; white-space: nowrap; }
+    .n-file { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; color: #7dd3fc; margin-bottom: 4px; word-break: break-all; }
+    .n-desc { font-size: 11px; color: var(--sub); line-height: 1.38; word-break: keep-all; }
+    .n-badge { position: absolute; top: -8px; right: 8px; padding: 1px 6px; border-radius: 99px; font-size: 9.5px; font-weight: 900; display: none; }
+    .node.sel .n-badge { display: inline-block; background: var(--sel-col); color: #0f172a; }
+    .node.rel-in .n-badge { display: inline-block; background: var(--in-col); color: #0f172a; }
+    .node.rel-out .n-badge { display: inline-block; background: var(--out-col); color: #0f172a; }
+
+    .pipe-bar { margin-top: 16px; min-width: 1160px; padding: 10px 14px; border-radius: 10px; background: #131f33; border: 1px solid var(--bd); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .pipe-ttl { font-size: 11.5px; font-weight: 900; color: #fde047; margin-right: 4px; }
+    .pstep { padding: 3px 8px; border-radius: 6px; background: #1e293b; border: 1px solid #475569; font-size: 10.8px; font-weight: 700; color: #e2e8f0; cursor: pointer; }
+    .pstep:hover { border-color: var(--call); color: #fff; }
+    .parr { color: #64748b; font-weight: 900; }
+
+    .inspector { background: var(--panel); border-left: 1px solid var(--bd); padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    @media (max-width: 1020px) { .inspector { border-left: 0; border-top: 1px solid var(--bd); } }
+    .ins-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--bd); }
+    .ins-title { font-size: 14.5px; font-weight: 900; color: #fff; }
+    .ins-file { font-family: ui-monospace, monospace; font-size: 11px; color: #7dd3fc; margin-top: 2px; }
+    .btn-copy { width: 100%; height: 34px; border: 0; border-radius: 8px; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; font-size: 12px; font-weight: 900; cursor: pointer; }
+    .btn-copy:active { transform: scale(.98); }
+    .ins-sec { background: #162033; border: 1px solid #263449; border-radius: 9px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; }
+    .ins-k { font-size: 10.8px; font-weight: 900; color: #94a3b8; display: flex; align-items: center; justify-content: space-between; }
+    .ins-v { font-size: 11.5px; color: #e2e8f0; line-height: 1.5; word-break: keep-all; }
+    .code-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cpill { font-family: ui-monospace, monospace; font-size: 10.2px; padding: 2px 6px; border-radius: 5px; background: #0b1220; border: 1px solid #334155; color: #bae6fd; }
+    .link-list { display: flex; flex-direction: column; gap: 4px; }
+    .lrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 7px; border-radius: 6px; background: #0f172a; border: 1px solid #263449; cursor: pointer; font-size: 11px; }
+    .lrow:hover { border-color: #64748b; }
+    .lrow strong { color: #f8fafc; font-weight: 800; }
+    .lrow span { color: var(--sub); font-size: 10px; text-align: right; }
+    .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--sub); padding-top: 4px; border-top: 1px dashed var(--bd); }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #10b981; color: #052e16; font-weight: 900; padding: 7px 14px; border-radius: 99px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 99; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="top-row">
+      <div class="brand">📦 PicBox 아키텍처 · 작업지시 코드맵 <span class="ver">v2.8.0</span></div>
+      <input type="search" id="searchIn" class="search" placeholder="기능·파일·DOM ID·키 검색 (예: 워드창, PDF, 오리기, IndexedDB)" />
+      <div class="toggles" id="edgeToggles">
+        <button type="button" class="etog on" data-et="call"><i class="dot" style="background:var(--call)"></i>직접호출</button>
+        <button type="button" class="etog on" data-et="event"><i class="dot" style="background:var(--event)"></i>이벤트·메시지</button>
+        <button type="button" class="etog on" data-et="store"><i class="dot" style="background:var(--store)"></i>저장소·JSON</button>
+        <button type="button" class="etog on" data-et="ext"><i class="dot" style="background:var(--ext)"></i>외부·라이브러리</button>
+        <button type="button" id="btnReset" class="btn-reset">초기화</button>
+      </div>
+    </div>
+    <div class="feat-bar" id="featBar"></div>
+  </header>
+
+  <main class="main">
+    <section class="canvas-scroll" id="canvasScroll">
+      <div class="board" id="board">
+        <svg class="svg-layer" id="svgLayer"></svg>
+      </div>
+      <div class="pipe-bar" id="pipeBar">
+        <span class="pipe-ttl">🎨 04 캔버스 실제 합성 순서 (OverlayEditor.compositeToCanvas):</span>
+        <button type="button" class="pstep" data-jump="pro_effects">① 자르기·회전 (ProEffects.applyGeometry)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="pro_filters">② 19보정 + LUT 21필터 (ProFilters)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="pro_effects">③ 24효과 + 부분모자이크 (ProEffects)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="pro_effects">④ 15테두리·액자 (renderPhotoWithBorder)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="draw_engine">⑤ 그리기 L1→L2 + 오리기 (DrawEngine)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="overlay_editor">⑥ 도형·문자·스티커 (OverlayEditor)</button><span class="parr">→</span>
+        <button type="button" class="pstep" data-jump="filter_engine">⑦ 3D구부림·찢김 (FilterEngine)</button>
+      </div>
+    </section>
+
+    <aside class="inspector" id="inspector"></aside>
+  </main>
+</div>
+<div id="toast" class="toast">복사 완료</div>
+
+<script>
+(function () {
+  const COLS = [
+    { id: 0, title: '1. 진입 · 보안 · 테마', sub: 'HTML · CSS · PWA' },
+    { id: 1, title: '2. 중앙 컨트롤러', sub: '전체 상태 · 워크플로우' },
+    { id: 2, title: '3. 01~03 · 05 엔진', sub: '규격 · 크롭 · 변환저장' },
+    { id: 3, title: '4. 04 스튜디오 허브', sub: '8대 도구 UI · 캔버스' },
+    { id: 4, title: '5. 04 하위엔진 · 저장소', sub: '필터·효과·그리기·DB·API' }
+  ];
+
+  const NODES = [
+    // Col 0
+    { id: 'index_html', col: 0, type: 'html', title: '메인 앱 뼈대', tag: 'HTML', file: 'index.html',
+      desc: '로그인 게이트, 상단 말씀·5기능바, 01~05 아코디언 카드, 각종 모달 및 전체 스크립트 로드 순서 정의',
+      globals: ['CSP 헤더', 'OG 메타'], doms: ['#loginStage', '#workspace', '.acc-card[data-step="1~5"]', '#ovRichEditor', '#helpFrame'],
+      tip: '스크립트 로드 순서가 전역 window.* 의존성을 결정함. 새 JS 추가 시 index.html + sw.js ASSETS 둘 다 추가 필요.' },
+    { id: 'gate_js', col: 0, type: 'mod', title: '보안·게이트·공유', tag: 'AppGate', file: 'js/gate.js',
+      desc: '4자리 접속코드 검증(5회오류 30초잠금), 도메인/iframe/DevTools 방어, 3초 당김 새로고침(PTR), 카톡 링크공유, 홈추가·나가기·메일 모달, 통계 hit 전송',
+      globals: ['window.AppGate', 'window.AppModal'], doms: ['#gateInput', '#loginSlots', '#btnLoginAbout', '#btnHelp', '#btnLogout', '#appWebModal', '#ptrBar'],
+      tip: '로그아웃 시 CustomEvent("app:logout") 발행 → 앱 전체 메모리 정리 트리거.' },
+    { id: 'skin_sys', col: 0, type: 'css', title: '30종 테마 & 스타일', tag: 'AppSkin', file: 'js/skin.js + css/app.css + css/skins.css',
+      desc: '사진관 10종 + 입체·질감 20종 스킨 전환, 계절 자동감지, 04 8대 기능 4종 디자인(A+E~D+E), 워드창/모달/다크모드 스타일',
+      globals: ['window.AppSkin'], doms: ['body[data-skin]', 'body[data-season]', 'body[data-skin-dark]', '#skinModal', '#proToolGrid'],
+      tip: 'skins.css 하단 버전 블록(V251~V279)이 뒤쪽 우선순위로 덮어씀. UI 수정 시 해당 V블록 확인 필수.' },
+    { id: 'help_html', col: 0, type: 'html', title: '사용설명서 (iframe)', tag: 'HELP', file: 'picbox_help.html',
+      desc: '01~05 기능 가이드, 실시간 검색 하이라이트, 현재 테마 자동 연동',
+      globals: ['PICBOX_SYNC_THEME', 'PICBOX_CLOSE_HELP'], doms: ['#helpSearch', '#jumpBar', '#guideWrap'],
+      tip: 'index.html의 #helpFrame 안에서 열리며 postMessage로 닫기 및 테마 동기화.' },
+    { id: 'admin_html', col: 0, type: 'html', title: '말씀·통계 관리자', tag: 'ADMIN', file: 'logos_display.html',
+      desc: 'PBKDF2-SHA256 이메일 인증, 일간/주간/누적 통계 차트, 말씀 CRUD 및 안개효과 테스트, GitHub API 원클릭 배포',
+      globals: ['PBKDF2-SHA256', 'AES-GCM PAT'], doms: ['#statsCard', '#verseList', '#btnGhPush'],
+      tip: 'data/logos_data.json을 GitHub API로 직접 PUT하며, 로컬 테스트용 picbox_logos_cache도 갱신.' },
+    { id: 'sw_js', col: 0, type: 'mod', title: 'PWA 서비스워커', tag: 'SW', file: 'sw.js',
+      desc: '핵심 HTML/CSS/JS는 Network-First, 이미지/라이브러리는 Cache-First, HARD_CLEAR_CACHE 메시지 처리',
+      globals: ['CACHE_NAME: picbox-v2.8.0', 'picbox-fonts-v2'], doms: [],
+      tip: '⚠️ stats-tracker.js가 index.html에는 있지만 sw.js ASSETS 배열에는 누락되어 있음.' },
+    { id: 'stats_tracker', col: 0, type: 'warn', title: '통계 추적기 (미업로드)', tag: '⚠️ 점검', file: 'js/stats-tracker.js?v=2.9.1',
+      desc: 'index.html에서 로드되나 업로드 파일 목록 및 sw.js ASSETS 캐시 목록에는 빠져 있는 파일',
+      globals: [], doms: [],
+      tip: '오프라인 캐시 일관성을 위해 sw.js ASSETS 반영 또는 gate.js 통계 로직과 중복 여부 확인 권장.' },
+
+    // Col 1
+    { id: 'app_js', col: 1, type: 'hub', title: '메인 오케스트레이터', tag: '중앙 허브', file: 'js/app.js',
+      desc: '전체 앱 state, 01~05 아코디언 전환, 02 사진 슬롯/선택적용/모두적용, 04 워드창 리치에디터(HWP 커서서식/↵/이모지/자동대비), 04 창비우기 10회 Undo, 05 2-트랙 미리보기·기기별 저장/공유, 상단 말씀 5종 롤링',
+      globals: ['window.__PICBOX_VER'], doms: ['#ovRichEditor', '#ovWordBar', '#ovColorPalette', '#photoSlots', '#pvThumbGrid', '#btnMainSave', '#mainVerseText'],
+      tip: '거의 모든 UI 이벤트와 모듈 간 브리지(ProStudio hooks ↔ OverlayEditor ↔ PresetDB)가 여기 모여 있음.' },
+
+    // Col 2
+    { id: 'presets_js', col: 2, type: 'mod', title: '01 용도·규격 프리셋', tag: 'AppPresets', file: 'js/presets.js',
+      desc: '증명(여권/반명함 등 5종), 인물(원본/상반신/4:5/전신), 사물(1:1/4:3/4:5), 풍경(16:9/21:9/3:1), 일상고화질, 사용자지정 총 17종 규격 데이터',
+      globals: ['window.AppPresets'], doms: ['#modeBar', '#presetList', '#cropFrameBar'],
+      tip: '규격 추가/픽셀/mm 수정은 이 파일 1곳만 고치면 01·03·05에 자동 반영.' },
+    { id: 'crop_snap', col: 2, type: 'mod', title: '03 정밀 크롭·자석스냅', tag: 'CropSnapEngine', file: 'js/crop-snap.js',
+      desc: '인라인 Web Worker로 인물(피부색·정수리)·사물외곽·지평선 분석, 자석 흡착, 다중 규격선 비교, 지능형 선색상, 핀치줌/회전 캔버스',
+      globals: ['window.CropSnapEngine', 'Inline WebWorker'], doms: ['#cropStage', '#adjSlider', '#btnSnapToggle', '#btnFramesToggle'],
+      tip: '04번 자르기(ProEffects.geo)와 완전히 독립된 03 전용 규격 크롭 엔진.' },
+    { id: 'converter_js', col: 2, type: 'mod', title: '02/05 디코딩·변환·저장', tag: 'ImageConverter', file: 'js/converter.js',
+      desc: '매직바이트 보안검사(SVG 차단), 기기별 한도(폰30/태블릿350/PC1000), 안전 다운샘플/스트리밍 메타, JPEG/PNG DPI 메타주입, 목표KB 이진탐색 압축, 무왜곡 2-up PDF, ZIP',
+      globals: ['window.ImageConverter'], doms: ['#fileInput', '#btnFileZip'],
+      tip: '저장 화질, 용량 제한, PDF 배치, 지원 파일 포맷 수정 시 핵심 파일.' },
+    { id: 'gif_encoder', col: 2, type: 'mod', title: '05 GIF 인코더', tag: 'SimpleGifEncoder', file: 'js/gif-encoder.js',
+      desc: '순수 JS 미디언컷 256색 양자화 + LZW 압축으로 개별 GIF 및 움짤(0.5초/1초) 생성',
+      globals: ['window.SimpleGifEncoder'], doms: ['#gifOptRow'],
+      tip: 'converter.js의 toGifBlob / toGifBlobFromFrames에서만 호출.' },
+
+    // Col 3
+    { id: 'pro_studio', col: 3, type: 'hub', title: '04 8대 도구 UI 스튜디오', tag: 'ProStudio', file: 'js/pro-studio.js',
+      desc: '필터·보정·효과·자르기회전·배경테두리·텍스트·그리기·스티커 8대 패널 동적 렌더, 한글18/영문18 폰트 지연로더, HSV 색도표, 스마트 연번 파서, 내 저장 문구, 04 배경지 생성기, 내 작품 5칸 UI',
+      globals: ['window.ProStudio'], doms: ['#proStudioHost', '#proToolGrid', '#proToolPanel', '#psLocalImgInput', '.cp-backdrop'],
+      tip: '04번 하단 도구 UI·버튼·슬라이더를 바꾸려면 pro-studio.js(단, 문자 입력창·공통색상바는 index.html + app.js)를 수정.' },
+    { id: 'overlay_editor', col: 3, type: 'hub', title: '04 통합 캔버스 엔진', tag: 'OverlayEditor', file: 'js/overlay-editor.js',
+      desc: '04 실시간 미리보기 및 최종 고화질 합성(compositeToCanvas), 도형28/문자/이모지/사진스티커 렌더링, 선택 점선틀·핸들(T/X/C복제/회전/확대/화살표굽힘/사진채우기), 전 도구 핀치줌, 측면 L1/L2/자석 원형탭, 오리기 인터랙션',
+      globals: ['window.OverlayEditor'], doms: ['#ovStage', '.ov-canvas', '.ov-side-layers'],
+      tip: '04 화면에 그려지는 모든 시각 요소와 터치/드래그 조작의 핵심.' },
+
+    // Col 4
+    { id: 'pro_filters', col: 4, type: 'mod', title: 'LUT 필터 21 & 보정 19', tag: 'ProFilters', file: 'js/pro-filters.js',
+      desc: '3차 에르미트 스플라인 톤커브 LUT 21종, 2겹 필터, 손가락 부분필터 마스크, 정밀 보정 19항목(노출/명암/HSL/언샤프/Clarity), 히스토그램 자동보정, 필터 썸네일 생성, 내 필터 저장',
+      globals: ['window.ProFilters'], doms: ['.ps-thumb-strip'],
+      tip: '색감·보정 수치·필터 프리셋 조정 시 이 파일만 수정하면 미리보기와 최종 저장에 동시 반영.' },
+    { id: 'pro_effects', col: 4, type: 'mod', title: '효과 26 · 테두리 15 · 기하', tag: 'ProEffects', file: 'js/pro-effects.js',
+      desc: '9비율 자르기/90도/수평회전, 26종 특수효과(최대 6개 누적 fxStack + 부분 모자이크/흐림 칠하기), 15종 테두리·액자 스킨(폴라로이드/필름/빈티지/45도액자/네온/우표 등)',
+      globals: ['window.ProEffects'], doms: [],
+      tip: '3D구부림(pageCurl)과 찢김(tornEdge)만 레거시 filter-engine.js로 위임함.' },
+    { id: 'filter_engine', col: 4, type: 'mod', title: '3D구부림·찢김 후처리', tag: 'FilterEngine', file: 'js/filter-engine.js',
+      desc: '3D 페이지 말림(curl)·종이접기(fold)·들뜸(lift) 및 찢긴 가장자리(tornEdge) 후처리 렌더러',
+      globals: ['window.FilterEngine'], doms: [],
+      tip: '이름은 FilterEngine이지만 현재는 ProEffects.applyPostDecor에서 3D구부림/찢김 전용으로 사용.' },
+    { id: 'draw_engine', col: 4, type: 'mod', title: '고DPI 그리기·오리기·2레이어', tag: 'DrawEngine', file: 'js/draw-engine.js',
+      desc: '펜·연필·붓·브러쉬·스프레이(💨🫧🌫️)·형광펜·채우기·스포이드·오리기(사각/다각/가위)·지우개(각 3형태, 최대100px), L1/L2 2레이어 합성, 오른손/왼손/직접 터치판 커서',
+      globals: ['window.DrawEngine'], doms: ['.ps-draw-box'],
+      tip: '브러시 질감·오리기 합성·커서 이모지 오프셋 수정 시 이 파일 담당.' },
+    { id: 'preset_db', col: 4, type: 'store', title: '내 작품 5칸 영구 DB', tag: 'PresetDB', file: 'js/preset-db.js',
+      desc: 'IndexedDB(picbox_work_presets_v1)에 04 작업물 5칸 통째(배경Blob·개체·테두리·필터·그리기·첨부이미지) 저장/복원 + localStorage 4:3 고속 썸네일 캐시',
+      globals: ['window.PresetDB'], doms: ['.ps-mywork-row'],
+      tip: '로그아웃/캐시초기화 후에도 유지되는 기기 영구 저장소.' },
+    { id: 'bg_templates', col: 4, type: 'warn', title: '50종 파스텔 템플릿 (미연결)', tag: '⚠️ 고아파일', file: 'js/bg-templates.js',
+      desc: '카드·엽서·편지지·그림·쪽지 각 10종(총 50종) 편집가능 템플릿 생성 엔진이나 index.html에 미로드 상태',
+      globals: ['window.BgTemplates'], doms: [],
+      tip: '⚠️ 현재 어떤 파일도 호출하지 않음. 04 배경만들기에 연동하거나 미사용 시 정리 필요.' },
+    { id: 'storage_hub', col: 4, type: 'store', title: '브라우저 저장소 · 데이터', tag: 'Storage', file: 'localStorage / Cookie / IndexedDB / logos_data.json',
+      desc: 'picbox_skin, picbox_season, picbox_logos_cache, picbox_stats_url, picbox_custom_filters_v2, picbox_saved_phrases_v2, picbox_recent_colors_v2, picbox_work_meta_v1, picbox_word_marks, data/logos_data.json',
+      globals: ['localStorage', 'Cookie', 'IndexedDB', 'CacheStorage'], doms: [],
+      tip: '여러 HTML과 모듈이 공유하는 상태 저장소. 키 이름 변경 시 읽기/쓰기 양쪽 동기화 필수.' },
+    { id: 'external_api', col: 4, type: 'ext', title: '외부 API & 라이브러리', tag: 'External', file: 'lib/jspdf + lib/fflate + Kakao + Fonts + AppsScript + GitHub',
+      desc: 'jsPDF(PDF), fflate(ZIP), Kakao SDK(링크공유), Google Fonts(36종 폰트), Google Apps Script(통계), GitHub Contents API(말씀 배포)',
+      globals: ['window.jspdf', 'window.fflate', 'window.Kakao'], doms: [],
+      tip: '외부 도메인 추가 시 index.html / logos_display.html의 CSP(Content-Security-Policy)도 반드시 함께 수정.' }
+  ];
+
+  // edge type: call | event | store | ext
+  const EDGES = [
+    // index_html loads
+    { from: 'index_html', to: 'skin_sys', type: 'call', label: 'CSS·테마 로드' },
+    { from: 'index_html', to: 'gate_js', type: 'call', label: '로그인·보안 로드' },
+    { from: 'index_html', to: 'app_js', type: 'call', label: '메인 스크립트' },
+    { from: 'index_html', to: 'help_html', type: 'event', label: 'iframe(#helpFrame)' },
+    { from: 'index_html', to: 'stats_tracker', type: 'call', label: 'script 로드(SW누락)' },
+
+    // gate & skin & sw & admin
+    { from: 'gate_js', to: 'sw_js', type: 'event', label: 'register / HARD_CLEAR' },
+    { from: 'gate_js', to: 'app_js', type: 'event', label: 'app:logout / AppGate' },
+    { from: 'gate_js', to: 'skin_sys', type: 'event', label: 'app:logout' },
+    { from: 'gate_js', to: 'overlay_editor', type: 'event', label: 'app:logout 정리' },
+    { from: 'gate_js', to: 'pro_studio', type: 'event', label: 'app:logout Blob정리' },
+    { from: 'gate_js', to: 'help_html', type: 'event', label: '열기 / CLOSE_HELP' },
+    { from: 'gate_js', to: 'storage_hub', type: 'store', label: '통계URL·잠금·로컬통계' },
+    { from: 'gate_js', to: 'external_api', type: 'ext', label: 'Kakao SDK · AppsScript' },
+
+    { from: 'skin_sys', to: 'help_html', type: 'event', label: 'PICBOX_SYNC_THEME' },
+    { from: 'skin_sys', to: 'storage_hub', type: 'store', label: 'picbox_skin/season' },
+    { from: 'help_html', to: 'storage_hub', type: 'store', label: '테마 쿠키 읽기' },
+
+    { from: 'admin_html', to: 'storage_hub', type: 'store', label: 'logos_cache / stats_url' },
+    { from: 'admin_html', to: 'external_api', type: 'ext', label: 'GitHub API · AppsScript' },
+
+    // app.js orchestrator
+    { from: 'app_js', to: 'presets_js', type: 'call', label: '17규격 조회' },
+    { from: 'app_js', to: 'crop_snap', type: 'call', label: '03 크롭·스냅 제어' },
+    { from: 'app_js', to: 'converter_js', type: 'call', label: '02로딩·05변환저장' },
+    { from: 'app_js', to: 'pro_studio', type: 'call', label: '04 훅 주입·연동' },
+    { from: 'app_js', to: 'overlay_editor', type: 'call', label: '04 캔버스·워드편집' },
+    { from: 'app_js', to: 'preset_db', type: 'call', label: '내작품 저장/로드' },
+    { from: 'app_js', to: 'storage_hub', type: 'store', label: 'logos_data · word_marks' },
+
+    // converter
+    { from: 'converter_js', to: 'gif_encoder', type: 'call', label: 'GIF 인코딩' },
+    { from: 'converter_js', to: 'external_api', type: 'ext', label: 'jsPDF · fflate' },
+
+    // pro-studio & overlay-editor
+    { from: 'pro_studio', to: 'overlay_editor', type: 'call', label: '도형·문자·필터·그리기 명령' },
+    { from: 'pro_studio', to: 'pro_filters', type: 'call', label: '필터·자동보정·썸네일' },
+    { from: 'pro_studio', to: 'pro_effects', type: 'call', label: '효과·테두리·자르기' },
+    { from: 'pro_studio', to: 'draw_engine', type: 'call', label: '도구·변형 메타' },
+    { from: 'pro_studio', to: 'converter_js', type: 'call', label: '안전 이미지 로딩' },
+    { from: 'pro_studio', to: 'preset_db', type: 'call', label: '5칸 목록·삭제' },
+    { from: 'pro_studio', to: 'storage_hub', type: 'store', label: '문구·색상·연번·폰트캐시' },
+    { from: 'pro_studio', to: 'external_api', type: 'ext', label: 'Google Fonts 지연로드' },
+
+    { from: 'overlay_editor', to: 'pro_filters', type: 'call', label: '필터·보정 합성' },
+    { from: 'overlay_editor', to: 'pro_effects', type: 'call', label: '기하·효과·테두리 합성' },
+    { from: 'overlay_editor', to: 'draw_engine', type: 'call', label: '획·채우기·오리기·커서' },
+    { from: 'overlay_editor', to: 'pro_studio', type: 'event', label: '폰트 지연로드 콜백' },
+
+    // sub engines
+    { from: 'pro_effects', to: 'filter_engine', type: 'call', label: '3D구부림·찢김 위임' },
+    { from: 'pro_filters', to: 'draw_engine', type: 'call', label: '레이어 복제·활성체크' },
+    { from: 'pro_filters', to: 'storage_hub', type: 'store', label: 'custom_filters_v2' },
+    { from: 'preset_db', to: 'storage_hub', type: 'store', label: 'IndexedDB + meta캐시' }
+  ];
+
+  const FEATURES = [
+    { id: 'all', label: '전체 보기', nodes: null, summary: 'PicBox v2.8.0 전체 22개 구성요소와 호출·이벤트·저장소 연결을 모두 표시합니다. 카드나 상단 기능 칩을 클릭해 보세요.' },
+    { id: 'f_auth', label: '🔐 로그인·보안·공유', nodes: ['index_html','gate_js','sw_js','storage_hub','external_api'],
+      summary: '4자리 코드 검증, 도메인/iframe/개발자도구 차단, 3초 당김 강제새로고침(SW 캐시삭제), 카톡 피드 공유, 나가기(app:logout) 처리 흐름입니다.' },
+    { id: 'f_skin', label: '🎨 30종 테마·UI', nodes: ['index_html','skin_sys','help_html','storage_hub'],
+      summary: '사진관 10종 + 입체질감 20종 테마 전환, 04 8대 기능 4종 디자인(A+E~D+E), picbox_help.html과 postMessage 실시간 동기화 흐름입니다.' },
+    { id: 'f_s1', label: '01 용도·규격', nodes: ['index_html','presets_js','app_js','crop_snap'],
+      summary: '4모드·17규격·포맷(JPG/PNG/GIF/PDF)·DPI·용량 제한 선택 및 기기 해상도 상한선(enforceMobileLimits) 검증 흐름입니다.' },
+    { id: 'f_s25', label: '02·05 불러오기·저장/PDF', nodes: ['index_html','app_js','converter_js','gif_encoder','overlay_editor','external_api'],
+      summary: '02 매직바이트 검증 로딩 → 05 개별·꾸밈 / 모두저장 2-트랙 미리보기 → 기기 맞춤 저장(iOS 10장분할, PC 폴더스트리밍, 무왜곡 2-up PDF, ZIP, GIF) 흐름입니다.' },
+    { id: 'f_s3', label: '03 사진 맞추기', nodes: ['index_html','app_js','crop_snap','presets_js'],
+      summary: 'Web Worker 인물/사물/지평선 분석, 자석 스냅, 다중 규격선 비교, 확대/회전(±15°) 및 04 캔버스 전달 흐름입니다.' },
+    { id: 'f_s4_flt', label: '04 필터·보정·효과', nodes: ['app_js','pro_studio','overlay_editor','pro_filters','pro_effects','filter_engine','storage_hub'],
+      summary: 'LUT 21필터(2겹·부분칠), 정밀 19보정(자동보정), 26종 효과(최대6누적·3D구부림·찢김·부분모자이크) 파이프라인입니다.' },
+    { id: 'f_s4_bg', label: '04 배경·테두리·내작품', nodes: ['app_js','pro_studio','overlay_editor','pro_effects','preset_db','storage_hub','bg_templates'],
+      summary: '04 전용 배경 만들기(단색/그라데/표지/투명PNG), 15종 테두리·액자, IndexedDB 내 작품 5칸 영구저장 흐름입니다. (bg-templates.js는 미연결 상태)' },
+    { id: 'f_s4_txt', label: '04 문자·워드창·글꼴', nodes: ['index_html','skin_sys','app_js','pro_studio','overlay_editor','storage_hub','external_api'],
+      summary: 'HWP식 커서 서식 워드창(#ovRichEditor), ↵ 표시, 문자용 이모지, 한글18/영문18 지연로딩 폰트, 자동대비, 연번 넣기, 내 저장 문구(서식포함) 흐름입니다.' },
+    { id: 'f_s4_stk', label: '04 도형·스티커', nodes: ['index_html','app_js','pro_studio','overlay_editor','converter_js'],
+      summary: '28종 도형(화살표 굽힘/촉변경, 도형 안 사진 채우기/이동/확대/선OFF, 모자이크 가리기), 이모지, 웹북 장식, 내사진 스티커 흐름입니다.' },
+    { id: 'f_s4_drw', label: '04 그리기·레이어·오리기', nodes: ['skin_sys','app_js','pro_studio','overlay_editor','draw_engine'],
+      summary: '10종 도구(각 3형태·1~100px), L1/L2 2레이어, 오리기(사각/다각/가위), 오른손·왼손·직접 터치판, 전 도구 핀치줌 + 측면 원형탭 흐름입니다.' },
+    { id: 'f_logos', label: '📖 말씀·통계·도움말', nodes: ['index_html','gate_js','app_js','admin_html','help_html','storage_hub','external_api'],
+      summary: '상단 성경 말씀 5종 롤링, 관리자 페이지(PBKDF2·GitHub API), Apps Script 통계 집계, iframe 도움말 연동 흐름입니다.' },
+    { id: 'f_warn', label: '⚠️ 점검필요 (미연결/누락)', nodes: ['bg_templates','stats_tracker','sw_js','index_html','filter_engine','pro_effects'],
+      summary: '① bg-templates.js 미연결(고아파일), ② stats-tracker.js의 sw.js ASSETS 누락, ③ filter-engine.js가 3D구부림·찢김 전용 레거시로 남아있는 구조 점검 뷰입니다.', warn: true }
+  ];
+
+  const EDGE_COLORS = { call: '#38bdf8', event: '#fbbf24', store: '#34d399', ext: '#c084fc' };
+  const EDGE_DASH   = { call: '', event: '6 4', store: '3 3', ext: '2 4' };
+
+  const state = { featId: 'all', selNodeId: null, search: '', edgeOn: { call: true, event: true, store: true, ext: true } };
+  const $ = (id) => document.getElementById(id);
+  const nodeMap = new Map(NODES.map((n) => [n.id, n]));
+  const nodeEls = new Map();
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2100);
+  }
+
+  function renderFeatBar() {
+    const bar = $('featBar'); bar.textContent = '';
+    FEATURES.forEach((f) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fchip' + (f.warn ? ' warn' : '') + (state.featId === f.id ? ' active' : '');
+      b.textContent = f.label;
+      b.onclick = () => { state.featId = f.id; state.selNodeId = null; renderFeatBar(); applyHighlight(); renderInspector(); };
+      bar.appendChild(b);
+    });
+  }
+
+  function renderBoard() {
+    const board = $('board');
+    const svg = $('svgLayer');
+    board.querySelectorAll('.col').forEach((c) => c.remove());
+    nodeEls.clear();
+
+    COLS.forEach((c) => {
+      const colEl = document.createElement('div'); colEl.className = 'col';
+      const hd = document.createElement('div'); hd.className = 'col-hd';
+      hd.innerHTML = c.title + '<span>' + c.sub + '</span>';
+      colEl.appendChild(hd);
+
+      NODES.filter((n) => n.col === c.id).forEach((n) => {
+        const card = document.createElement('div');
+        card.className = 'node type-' + n.type;
+        card.dataset.id = n.id;
+        card.innerHTML =
+          '<span class="n-badge"></span>' +
+          '<div class="n-top"><strong class="n-title">' + n.title + '</strong><span class="n-tag">' + n.tag + '</span></div>' +
+          '<div class="n-file">' + n.file + '</div>' +
+          '<div class="n-desc">' + n.desc + '</div>';
+        card.onclick = (ev) => {
+          ev.stopPropagation();
+          state.selNodeId = (state.selNodeId === n.id) ? null : n.id;
+          applyHighlight();
+          renderInspector();
+        };
+        colEl.appendChild(card);
+        nodeEls.set(n.id, card);
+      });
+      board.appendChild(colEl);
+    });
+    board.appendChild(svg);
+  }
+
+  function getActiveSets() {
+    const q = state.search.trim().toLowerCase();
+    const feat = FEATURES.find((f) => f.id === state.featId) || FEATURES[0];
+    const featSet = feat.nodes ? new Set(feat.nodes) : null;
+
+    if (state.selNodeId) {
+      const inSet = new Set(), outSet = new Set();
+      EDGES.forEach((e) => {
+        if (!state.edgeOn[e.type]) return;
+        if (e.to === state.selNodeId) inSet.add(e.from);
+        if (e.from === state.selNodeId) outSet.add(e.to);
+      });
+      return { mode: 'node', sel: state.selNodeId, inSet, outSet };
+    }
+    if (q) {
+      const hitSet = new Set();
+      NODES.forEach((n) => {
+        const hay = [n.title, n.tag, n.file, n.desc, n.tip, ...(n.globals || []), ...(n.doms || [])].join(' ').toLowerCase();
+        if (hay.includes(q)) hitSet.add(n.id);
+      });
+      return { mode: 'search', hitSet };
+    }
+    if (featSet) return { mode: 'feat', featSet };
+    return { mode: 'all' };
+  }
+
+  function applyHighlight() {
+    const info = getActiveSets();
+    nodeEls.forEach((el, id) => {
+      el.classList.remove('dim', 'sel', 'rel-in', 'rel-out', 'rel-feat');
+      const badge = el.querySelector('.n-badge');
+      if (badge) badge.textContent = '';
+
+      if (info.mode === 'node') {
+        if (id === info.sel) { el.classList.add('sel'); if (badge) badge.textContent = '선택됨'; }
+        else if (info.inSet.has(id) && info.outSet.has(id)) { el.classList.add('rel-in'); if (badge) badge.textContent = '양방향 연동'; }
+        else if (info.inSet.has(id)) { el.classList.add('rel-in'); if (badge) badge.textContent = '↑ 영향받음(호출자)'; }
+        else if (info.outSet.has(id)) { el.classList.add('rel-out'); if (badge) badge.textContent = '↓ 참조대상'; }
+        else el.classList.add('dim');
+      } else if (info.mode === 'search') {
+        if (info.hitSet.has(id)) el.classList.add('rel-feat');
+        else el.classList.add('dim');
+      } else if (info.mode === 'feat') {
+        if (info.featSet.has(id)) el.classList.add('rel-feat');
+        else el.classList.add('dim');
+      }
+    });
+    drawEdges(info);
+  }
+
+  function drawEdges(info) {
+    const svg = $('svgLayer'), board = $('board');
+    if (!svg || !board) return;
+    const br = board.getBoundingClientRect();
+    svg.setAttribute('width', board.scrollWidth);
+    svg.setAttribute('height', board.scrollHeight);
+    svg.innerHTML =
+      '<defs>' +
+      Object.keys(EDGE_COLORS).map((k) =>
+        '<marker id="arr_' + k + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+        '<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="' + EDGE_COLORS[k] + '" /></marker>'
+      ).join('') + '</defs>';
+
+    EDGES.forEach((e, idx) => {
+      if (!state.edgeOn[e.type]) return;
+      const elA = nodeEls.get(e.from), elB = nodeEls.get(e.to);
+      if (!elA || !elB) return;
+
+      let active = true;
+      if (info.mode === 'node') active = (e.from === info.sel || e.to === info.sel);
+      else if (info.mode === 'feat') active = (info.featSet.has(e.from) && info.featSet.has(e.to));
+      else if (info.mode === 'search') active = (info.hitSet.has(e.from) || info.hitSet.has(e.to));
+
+      const rA = elA.getBoundingClientRect(), rB = elB.getBoundingClientRect();
+      const aL = rA.left - br.left, aR = rA.right - br.left, aCy = rA.top - br.top + rA.height * 0.5;
+      const bL = rB.left - br.left, bR = rB.right - br.left, bCy = rB.top - br.top + rB.height * 0.5;
+      const jitter = ((idx % 5) - 2) * 3.5;
+
+      let d = '';
+      if (Math.abs(aL - bL) < 25) {
+        // 같은 컬럼 내 수직 연결 (우측 아크)
+        const xOut = aR, y1 = aCy + jitter, y2 = bCy + jitter, bend = 22 + (idx % 3) * 7;
+        d = `M ${xOut} ${y1} C ${xOut + bend} ${y1}, ${xOut + bend} ${y2}, ${xOut} ${y2}`;
+      } else if (aR < bL) {
+        const x1 = aR, x2 = bL, y1 = aCy + jitter, y2 = bCy + jitter, dx = Math.max(28, (x2 - x1) * 0.42);
+        d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      } else {
+        const x1 = aL, x2 = bR, y1 = aCy + jitter, y2 = bCy + jitter, dx = Math.max(28, (x1 - x2) * 0.42);
+        d = `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
+      }
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', EDGE_COLORS[e.type]);
+      path.setAttribute('stroke-width', active ? (info.mode === 'all' ? '1.35' : '2.2') : '1');
+      if (EDGE_DASH[e.type]) path.setAttribute('stroke-dasharray', EDGE_DASH[e.type]);
+      path.setAttribute('opacity', active ? (info.mode === 'all' ? '0.42' : '0.94') : '0.07');
+      if (active) path.setAttribute('marker-end', 'url(#arr_' + e.type + ')');
+      svg.appendChild(path);
+    });
+  }
+
+  function buildPromptContext() {
+    if (state.selNodeId) {
+      const n = nodeMap.get(state.selNodeId);
+      const ins = EDGES.filter((e) => e.to === n.id).map((e) => nodeMap.get(e.from).file + ' (' + e.label + ')');
+      const outs = EDGES.filter((e) => e.from === n.id).map((e) => nodeMap.get(e.to).file + ' (' + e.label + ')');
+      return [
+        `[PicBox v2.8.0 작업 지시 컨텍스트]`,
+        `- 수정 중심: ${n.title} (${n.file})`,
+        `- 역할: ${n.desc}`,
+        n.globals.length ? `- 전역/식별자: ${n.globals.join(', ')}` : '',
+        n.doms.length ? `- 주요 DOM/CSS: ${n.doms.join(', ')}` : '',
+        ins.length ? `- 수정 시 영향받는 상위 모듈: ${ins.join(' / ')}` : '',
+        outs.length ? `- 참조하는 하위 모듈/저장소: ${outs.join(' / ')}` : '',
+        `- 주의사항: ${n.tip}`,
+        `- 요청 내용: (여기에 원하는 수정 사항 작성)`
+      ].filter(Boolean).join('\n');
+    }
+    const feat = FEATURES.find((f) => f.id === state.featId) || FEATURES[0];
+    const targetNodes = feat.nodes ? feat.nodes.map((id) => nodeMap.get(id)).filter(Boolean) : NODES;
+    return [
+      `[PicBox v2.8.0 기능별 작업 지시 컨텍스트]`,
+      `- 대상 기능: ${feat.label}`,
+      `- 요약: ${feat.summary}`,
+      `- 관련 파일(${targetNodes.length}개): ${targetNodes.map((n) => n.file).join(', ')}`,
+      `- 요청 내용: (여기에 원하는 수정 사항 작성)`
+    ].join('\n');
+  }
+
+  function renderInspector() {
+    const box = $('inspector'); box.textContent = '';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button'; copyBtn.className = 'btn-copy';
+    copyBtn.textContent = '📋 AI 작업 지시용 컨텍스트 복사';
+    copyBtn.onclick = async () => {
+      const txt = buildPromptContext();
+      try { await navigator.clipboard.writeText(txt); toast('작업 지시용 컨텍스트 복사 완료!'); }
+      catch (_) { prompt('아래 텍스트를 복사하세요:', txt); }
+    };
+
+    if (state.selNodeId) {
+      const n = nodeMap.get(state.selNodeId);
+      const hd = document.createElement('div'); hd.className = 'ins-head';
+      hd.innerHTML = '<div><div class="ins-title">' + n.title + '</div><div class="ins-file">' + n.file + '</div></div><span class="n-tag">' + n.tag + '</span>';
+      box.append(hd, copyBtn);
+
+      const mkSec = (k, htmlBody) => {
+        const s = document.createElement('div'); s.className = 'ins-sec';
+        s.innerHTML = '<div class="ins-k">' + k + '</div>' + htmlBody;
+        box.appendChild(s);
+      };
+      mkSec('기능 요약', '<div class="ins-v">' + n.desc + '</div>');
+      mkSec('💡 작업 지시 팁', '<div class="ins-v" style="color:#fde68a;">' + n.tip + '</div>');
+      if (n.globals.length) mkSec('전역 객체 / 심볼', '<div class="code-pills">' + n.globals.map((g) => '<span class="cpill">' + g + '</span>').join('') + '</div>');
+      if (n.doms.length) mkSec('관련 DOM / CSS 선택자', '<div class="code-pills">' + n.doms.map((d) => '<span class="cpill">' + d + '</span>').join('') + '</div>');
+
+      const ins = EDGES.filter((e) => e.to === n.id);
+      const outs = EDGES.filter((e) => e.from === n.id);
+
+      const mkLinkSec = (title, list, isIn) => {
+        const s = document.createElement('div'); s.className = 'ins-sec';
+        const k = document.createElement('div'); k.className = 'ins-k';
+        k.innerHTML = title + '<span>' + list.length + '건</span>';
+        s.appendChild(k);
+        const wrap = document.createElement('div'); wrap.className = 'link-list';
+        if (!list.length) { wrap.innerHTML = '<div class="ins-v" style="color:var(--sub);">없음</div>'; }
+        else list.forEach((e) => {
+          const peer = nodeMap.get(isIn ? e.from : e.to);
+          const row = document.createElement('div'); row.className = 'lrow';
+          row.innerHTML = '<strong>' + peer.title + '</strong><span>' + e.label + '</span>';
+          row.onclick = () => { state.selNodeId = peer.id; applyHighlight(); renderInspector(); nodeEls.get(peer.id)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); };
+          wrap.appendChild(row);
+        });
+        s.appendChild(wrap); box.appendChild(s);
+      };
+      mkLinkSec('🟠 수정 시 영향받는 곳 (상위 호출자)', ins, true);
+      mkLinkSec('🔵 이 모듈이 참조하는 곳 (하위 의존)', outs, false);
+    } else {
+      const feat = FEATURES.find((f) => f.id === state.featId) || FEATURES[0];
+      const hd = document.createElement('div'); hd.className = 'ins-head';
+      hd.innerHTML = '<div><div class="ins-title">' + feat.label + '</div><div class="ins-file">' + (feat.nodes ? feat.nodes.length + '개 핵심 모듈 연결' : '전체 ' + NODES.length + '개 모듈 · ' + EDGES.length + '개 연결') + '</div></div>';
+      box.append(hd, copyBtn);
+
+      const s1 = document.createElement('div'); s1.className = 'ins-sec';
+      s1.innerHTML = '<div class="ins-k">범위 요약</div><div class="ins-v">' + feat.summary + '</div>';
+      box.appendChild(s1);
+
+      const list = feat.nodes ? feat.nodes.map((id) => nodeMap.get(id)).filter(Boolean) : NODES;
+      const s2 = document.createElement('div'); s2.className = 'ins-sec';
+      s2.innerHTML = '<div class="ins-k">포함된 파일 (클릭해 상세·영향범위 확인)<span>' + list.length + '</span></div>';
+      const wrap = document.createElement('div'); wrap.className = 'link-list';
+      list.forEach((n) => {
+        const row = document.createElement('div'); row.className = 'lrow';
+        row.innerHTML = '<strong>' + n.title + '</strong><span>' + n.file.split(' ')[0] + '</span>';
+        row.onclick = () => { state.selNodeId = n.id; applyHighlight(); renderInspector(); nodeEls.get(n.id)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); };
+        wrap.appendChild(row);
+      });
+      s2.appendChild(wrap); box.appendChild(s2);
+    }
+
+    const leg = document.createElement('div'); leg.className = 'legend';
+    leg.innerHTML = '<span>🟡 선택모듈</span><span>🟠 호출자(영향범위)</span><span>🔵 참조대상</span><span>실선: 직접호출</span><span>점선: 이벤트·저장소·외부</span>';
+    box.appendChild(leg);
+  }
+
+  $('searchIn').addEventListener('input', (e) => {
+    state.search = e.target.value || '';
+    state.selNodeId = null;
+    applyHighlight(); renderInspector();
+  });
+  $('edgeToggles').addEventListener('click', (e) => {
+    const b = e.target.closest('.etog'); if (!b) return;
+    const et = b.dataset.et;
+    state.edgeOn[et] = !state.edgeOn[et];
+    b.classList.toggle('on', state.edgeOn[et]);
+    applyHighlight();
+  });
+  $('btnReset').addEventListener('click', () => {
+    state.featId = 'all'; state.selNodeId = null; state.search = '';
+    $('searchIn').value = '';
+    Object.keys(state.edgeOn).forEach((k) => { state.edgeOn[k] = true; });
+    document.querySelectorAll('.etog').forEach((b) => b.classList.add('on'));
+    renderFeatBar(); applyHighlight(); renderInspector();
+  });
+  $('board').addEventListener('click', () => {
+    if (state.selNodeId) { state.selNodeId = null; applyHighlight(); renderInspector(); }
+  });
+  $('pipeBar').addEventListener('click', (e) => {
+    const b = e.target.closest('.pstep'); if (!b) return;
+    state.selNodeId = b.dataset.jump;
+    applyHighlight(); renderInspector();
+    nodeEls.get(state.selNodeId)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+  });
+
+  window.addEventListener('resize', () => applyHighlight());
+  renderFeatBar(); renderBoard(); applyHighlight(); renderInspector();
+})();
+</script>
+</body>
+</html>

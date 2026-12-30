@@ -1970,3 +1970,31 @@ body[data-skin-dark="1"] .ps-draw-top.ps-draw-top-clean .ps-dt-btn.ps-dt-pencil.
 .stage-scroll-wrap.pencil-active .edge-scroll-rail { pointer-events: none !important; opacity: 0.14 !important; touch-action: none !important; }
 @media (max-width: 360px) { .ps-draw-top.ps-draw-top-clean .ps-dt-em { font-size: 13px; } .ps-draw-top.ps-draw-top-clean .ps-dt-lb { font-size: 8.8px; } }
 /* === PICBOX_V281_END === */
+
+/* === PICBOX_V282_START === */
+.ps-vpen-wrap {
+  width: 21px; height: 21px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(15, 23, 42, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: background .16s ease, transform .14s ease;
+}
+body[data-skin-dark="1"] .ps-vpen-wrap {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+.ps-dt-btn.ps-dt-pencil.active .ps-vpen-wrap {
+  background: #0284c7;
+  box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.85);
+  transform: scale(1.06);
+}
+.ps-vpen-svg { width: 16px; height: 16px; display: block; }
+.ov-side-layers[data-dir="right"] .ov-slay-btn.is-magnet.has-sep-after,
+.ov-side-layers[data-dir="left"] .ov-slay-btn.is-magnet.has-sep-after {
+  margin-bottom: 18px !important;
+}
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn.is-magnet.has-sep-after,
+.ov-side-layers[data-dir="top"] .ov-slay-btn.is-magnet.has-sep-after {
+  margin-right: 18px !important;
+}
+/* === PICBOX_V282_END === */

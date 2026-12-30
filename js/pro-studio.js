@@ -641,6 +641,17 @@ window.ProStudio = (function () {
     r.setAttribute('fill', 'none'); r.setAttribute('stroke', 'currentColor'); r.setAttribute('stroke-width', '2.1'); r.setAttribute('stroke-dasharray', '3.2 2.2');
     s.appendChild(r); return s;
   }
+  function makeVerticalPencilSvg() {
+    const s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ps-dt-svg ps-vpen-svg');
+    const add = (tag, attrs) => { const n = document.createElementNS(SVG_NS, tag); Object.keys(attrs).forEach((k) => n.setAttribute(k, String(attrs[k]))); s.appendChild(n); };
+    add('rect', { x: 9.2, y: 2.0, width: 5.6, height: 2.7, rx: 1.3, fill: '#ffffff', stroke: '#334155', 'stroke-width': 1.05 });
+    add('rect', { x: 9.2, y: 5.2, width: 5.6, height: 11.4, rx: 0.7, fill: '#ffffff', stroke: '#334155', 'stroke-width': 1.05 });
+    add('line', { x1: 12, y1: 6.2, x2: 12, y2: 15.6, stroke: 'rgba(51,65,85,0.28)', 'stroke-width': 0.9 });
+    add('polygon', { points: '9.3,16.7 14.7,16.7 12,22.2', fill: '#ffffff', stroke: '#334155', 'stroke-width': 1.05, 'stroke-linejoin': 'round' });
+    add('circle', { cx: 12, cy: 21.7, r: 0.85, fill: '#334155' });
+    return s;
+  }
   let activeStripDrag = null, stripGlobalBound = false;
   function ensureStripGlobalListeners() {
     if (stripGlobalBound) return;
@@ -831,7 +842,7 @@ window.ProStudio = (function () {
     const cSec = el('div', 'ps-sec-card');
     const cHd = el('div', 'ps-sec-hd');
     const cT = el('span', 'ps-sec-title'); cT.append(el('span', 'ps-sec-num', '1'), document.createTextNode('자르기 (9비율)'));
-    cHd.append(cT, el('span', 'ps-sec-sub', '03 규격과 독립'));
+    cHd.append(cT, el('span', 'ps-sec-sub', '빈곳 터치 시 즉시 적용'));
     cSec.appendChild(cHd);
     const grid = el('div', 'ps-btn-grid cols-5');
     (PE.CROP_ASPECTS || []).forEach((asp) => {
@@ -1699,16 +1710,19 @@ window.ProStudio = (function () {
     const handKey = subState.drawHand || 'right';
 
     const isPenOn = !!subState.pencilMode;
-    const bPencil = mkTopBtn('✏️', '', '정전식·액티브 펜슬 모드 (0px 정밀 타점 · 터치판 숨김)', isPenOn, () => {
+    const bPencil = el('button', 'ps-dt-btn ps-dt-pencil' + (isPenOn ? ' active' : ''));
+    bPencil.type = 'button'; bPencil.title = '정전식·액티브 펜슬 모드 (0px 정밀 타점 · 터치판 숨김)';
+    const penWrap = el('span', 'ps-vpen-wrap'); penWrap.appendChild(makeVerticalPencilSvg());
+    bPencil.appendChild(penWrap);
+    bPencil.addEventListener('click', () => {
       if (!ensureReady()) return;
       subState.pencilMode = !subState.pencilMode;
       if (!subState.pencilMode) subState.zoomLock = false;
       notifyCanvasMode();
       if (hooks && hooks.onPencilModeChange) hooks.onPencilModeChange(subState.pencilMode);
-      toast(subState.pencilMode ? '✏️ 펜슬 모드 ON (0px 정밀 타점 · 손떨림 보정)' : '👆 손가락 터치 모드 복귀 (터치판·45° 이동판)');
+      toast(subState.pencilMode ? '펜슬 모드 ON (0px 정밀 타점 · 손떨림 보정)' : '손가락 터치 모드 복귀 (터치판·이동판)');
       renderActivePanel();
     });
-    bPencil.classList.add('ps-dt-pencil');
     const bHand = mkTopBtn(handIcoMap[handKey] || '👉', handMap[handKey] || '오른손', '터치판 위치 전환 (오른손·왼손·직접)', !isPenOn, () => {
       if (!ensureReady()) return;
       if (subState.pencilMode) {
@@ -1901,7 +1915,7 @@ window.ProStudio = (function () {
     box.appendChild(slBox);
 
     wrap.appendChild(box);
-    wrap.appendChild(el('div', 'ps-mini-tip', isPenOn ? '✏️ 펜슬 정밀 모드 (0px 타점) · 두 손가락 확대/빠른 축소 복귀 · 손바닥 닿음 시 [🔒줌잠금]' : '45° 반투명 [이동] 판으로 위치 이동 · [터치판]으로 실행 · 두 손가락 확대/빠른 축소 복귀'));
+    wrap.appendChild(el('div', 'ps-mini-tip', isPenOn ? '✏️ 펜슬 정밀 모드 (0px 타점) · 두 손가락 확대/빠른 축소 복귀 · 손바닥 닿음 시 [🔒줌잠금]' : '펜 머리쪽 [이동] 판으로 위치 이동 · [터치판]으로 실행 · 두 손가락 확대/빠른 축소 복귀'));
   }
 
   function renderActivePanel() {
