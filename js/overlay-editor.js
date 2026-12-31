@@ -75,8 +75,8 @@ window.OverlayEditor = (function () {
 
   const HANDLE_R = 10, HANDLE_HIT = 20, ROT_OFFSET = 22, SNAP_PX = 7;
   const OPEN_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'tape', 'tapeDot', 'pin', 'clip', 'laceStrip', 'button4', 'button2']);
-  const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought']);
-  const ASYM_SHAPES = new Set(['blockArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudBurst', 'patchHeart', 'labelTag', 'pin', 'clip']);
+  const TAIL_SHAPES = new Set(['bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloudThought', 'cloudThought2', 'cloudThought3']);
+  const ASYM_SHAPES = new Set(['blockArrow', 'triangle', 'heart', 'bubble', 'bubbleOval', 'bubbleRect', 'bubbleShout', 'cloud', 'cloudFluffy', 'cloudThought', 'cloudThought2', 'cloudThought3', 'cloudBurst', 'drop', 'shield', 'patchHeart', 'labelTag', 'pin', 'clip']);
   const NON_TEXT_SHAPES = new Set(['line', 'arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'pin', 'clip']);
   const FILLED_SPECIAL_SHAPES = new Set(['tape', 'tapeDot', 'laceStrip', 'button4', 'button2', 'patchRect', 'patchHeart', 'labelTag']);
   const BENDABLE_ARROWS = new Set(['arrow', 'dblArrow', 'curveArrow', 'dotArrow', 'blockArrow']);
@@ -1113,6 +1113,12 @@ window.OverlayEditor = (function () {
     else if (sh === 'ribbon') { const n = Math.min(hw * 0.28, hh * 0.85); c.beginPath(); c.moveTo(-hw, -hh); c.lineTo(hw, -hh); c.lineTo(hw - n, 0); c.lineTo(hw, hh); c.lineTo(-hw, hh); c.lineTo(-hw + n, 0); c.closePath(); }
     else if (sh === 'cross') { const ax = hw * 0.34, ay = hh * 0.34; c.beginPath(); c.moveTo(-ax, -hh); c.lineTo(ax, -hh); c.lineTo(ax, -ay); c.lineTo(hw, -ay); c.lineTo(hw, ay); c.lineTo(ax, ay); c.lineTo(ax, hh); c.lineTo(-ax, hh); c.lineTo(-ax, ay); c.lineTo(-hw, ay); c.lineTo(-hw, -ay); c.lineTo(-ax, -ay); c.closePath(); }
     else if (sh === 'labelTag') { c.beginPath(); c.moveTo(-hw + hw * 0.25, -hh); c.lineTo(hw, -hh); c.lineTo(hw, hh); c.lineTo(-hw + hw * 0.25, hh); c.lineTo(-hw, 0); c.closePath(); textBox = { cx: hw * 0.14, cy: 0, bw: box.w * 0.72, bh: box.h * 0.78 }; }
+    else if (sh === 'drop') { c.beginPath(); c.moveTo(0, -hh); c.bezierCurveTo(hw * 0.42, -hh * 0.25, hw, hh * 0.12, hw * 0.88, hh * 0.48); c.bezierCurveTo(hw * 0.74, hh * 0.92, hw * 0.34, hh, 0, hh); c.bezierCurveTo(-hw * 0.34, hh, -hw * 0.74, hh * 0.92, -hw * 0.88, hh * 0.48); c.bezierCurveTo(-hw, hh * 0.12, -hw * 0.42, -hh * 0.25, 0, -hh); c.closePath(); textBox = { cx: 0, cy: hh * 0.24, bw: box.w * 0.66, bh: box.h * 0.56 }; }
+    else if (sh === 'cloudThought2') { const d = tailDir || 'bottom', ox = d === 'left' ? hw * 0.16 : (d === 'right' ? -hw * 0.16 : 0), oy = d === 'top' ? hh * 0.18 : (d === 'bottom' ? -hh * 0.18 : 0); c.beginPath(); c.ellipse(ox, oy, hw * 0.84, hh * 0.66, 0, 0, Math.PI * 2); textBox = { cx: ox, cy: oy, bw: box.w * 0.68, bh: box.h * 0.56 }; }
+    else if (sh === 'cloudThought3') { const d = tailDir || 'bottom', ox = d === 'left' ? hw * 0.14 : (d === 'right' ? -hw * 0.14 : 0), oy = d === 'top' ? hh * 0.18 : (d === 'bottom' ? -hh * 0.18 : 0); c.beginPath(); c.moveTo(ox - hw * 0.48, oy + hh * 0.42); c.bezierCurveTo(ox - hw * 0.94, oy + hh * 0.42, ox - hw * 0.94, oy - hh * 0.12, ox - hw * 0.56, oy - hh * 0.20); c.bezierCurveTo(ox - hw * 0.52, oy - hh * 0.72, ox - hw * 0.08, oy - hh * 0.78, ox + hw * 0.04, oy - hh * 0.48); c.bezierCurveTo(ox + hw * 0.22, oy - hh * 0.80, ox + hw * 0.68, oy - hh * 0.68, ox + hw * 0.62, oy - hh * 0.18); c.bezierCurveTo(ox + hw * 0.94, oy - hh * 0.08, ox + hw * 0.94, oy + hh * 0.42, ox + hw * 0.48, oy + hh * 0.42); c.closePath(); textBox = { cx: ox, cy: oy, bw: box.w * 0.70, bh: box.h * 0.58 }; }
+    else if (sh === 'star6') { c.beginPath(); for (let k = 0; k < 12; k++) { const a = -Math.PI * 0.5 + (k * Math.PI) / 6, r = (k % 2 === 0) ? 1 : 0.54; if (k === 0) c.moveTo(Math.cos(a) * hw * r, Math.sin(a) * hh * r); else c.lineTo(Math.cos(a) * hw * r, Math.sin(a) * hh * r); } c.closePath(); textBox = { cx: 0, cy: 0, bw: box.w * 0.62, bh: box.h * 0.62 }; }
+    else if (sh === 'capsule') { drawRoundRectPath(c, -hw, -hh, box.w, box.h, Math.min(hw, hh)); }
+    else if (sh === 'shield') { c.beginPath(); c.moveTo(0, -hh); c.lineTo(hw * 0.92, -hh * 0.68); c.lineTo(hw * 0.92, hh * 0.02); c.bezierCurveTo(hw * 0.92, hh * 0.56, hw * 0.42, hh * 0.84, 0, hh); c.bezierCurveTo(-hw * 0.42, hh * 0.84, -hw * 0.92, hh * 0.56, -hw * 0.92, hh * 0.02); c.lineTo(-hw * 0.92, -hh * 0.68); c.closePath(); textBox = { cx: 0, cy: -hh * 0.06, bw: box.w * 0.68, bh: box.h * 0.68 }; }
     return textBox;
   }
   function drawSpecialVectorShape(c, sh, box, col, lw) {
@@ -1173,6 +1179,26 @@ window.OverlayEditor = (function () {
     tmp.width = 0; tmp.height = 0;
   }
   const MAX_CURVE_PTS = 5;
+  function isVertTextCurve(it, box) {
+    if (!it || it.kind !== 'text') return false;
+    if (it.align === 'vertical') return true;
+    const m = box && box.rich;
+    return !!(m && m.lines && m.lines.length >= 2 && box.h > box.w * 1.38);
+  }
+  function shadeHex3d(hex, mult) {
+    const rgb = hexToRgbSimple(hex);
+    if (!rgb) return 'rgba(15,23,42,0.55)';
+    const ch = rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * mult))));
+    return 'rgb(' + ch[0] + ',' + ch[1] + ',' + ch[2] + ')';
+  }
+  function getShape3dVec(it, box) {
+    if (!isClosedShape(it)) return null;
+    const d = Math.max(0, Math.min(1.2, Number(it.depth3d) || 0));
+    if (!it.is3d && d <= 0.005) return null;
+    const ang = it.ang3d != null ? Number(it.ang3d) : 0.785;
+    const len = d * Math.min(box.w, box.h) * 0.52;
+    return { dx: Math.cos(ang) * len, dy: Math.sin(ang) * len, len, d, ang };
+  }
   function hasCurveActive(it) {
     return !!(it && it.kind === 'text' && Array.isArray(it.curvePts) && it.curvePts.some((cp) => Math.abs(Number(cp && cp.dy) || 0) > 0.004));
   }
@@ -1227,7 +1253,7 @@ window.OverlayEditor = (function () {
     return s.match(/(?:[\u2600-\u27BF\u2B50\u2B55\u231A-\u23FA\u25AA-\u25FE\u2934-\u2935\u3030\u303D\u3297\u3299]|[\uD83C-\uDBFF][\uDC00-\uDFFF])(?:\uFE0F|\u200D(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])\uFE0F?)*|[\s\S]/g) || Array.from(s);
   }
   function drawCurvedTextBlock(c, it, box, bgs, fallbackColor, align, shadowOn, customBgColor, bgFill, bgAlpha, strokePad, shadowAmt, useStroke) {
-    const m = box.rich, isVert = (it.align === 'vertical');
+    const m = box.rich, isVert = isVertTextCurve(it, box);
     const span = isVert ? Math.max(m.totalH, box.h * 0.85, 24) : Math.max(m.maxW, box.w * 0.85, 24);
     const lut = buildTextCurveLUT(it.curvePts, span);
     const stMul = (strokePad != null ? Math.max(0, Math.min(300, Number(strokePad))) : 100) / 100;
@@ -1255,28 +1281,32 @@ window.OverlayEditor = (function () {
       const stretchK = m.totalH > lut.totalS ? (lut.totalS / Math.max(1, m.totalH)) : 1;
       for (let li = 0; li < m.lines.length; li++) {
         const ln = m.lines[li], stepH = ln.lineH * stretchK;
-        const seg = ln.segs[0];
-        if (seg && seg.text) {
-          const col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
+        if (ln.segs.length) {
           const pt = sampleTextCurveAtS(lut, curS + stepH * 0.5);
-          c.save(); c.translate(pt.y, pt.x); c.rotate(-pt.ang * 0.65);
-          c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
-          if (doShadow) { c.shadowColor = light ? 'rgba(0,0,0,0.64)' : 'rgba(255,255,255,0.70)'; c.shadowBlur = Math.max(0.8, seg.fpx * (shadowOn ? 0.18 : 0.11) * shMul); c.shadowOffsetY = Math.max(0.4, seg.fpx * (shadowOn ? 0.08 : 0.04) * shMul); }
-          if (doStroke && !emRe.test(seg.text)) {
-            let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
-            if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha != null ? bgAlpha : 0.9})`; }
-            c.strokeStyle = stCol; c.lineWidth = Math.max(0.4, seg.fpx * 0.14 * stMul); c.strokeText(seg.text, -seg.w * 0.5, 0);
-          }
-          c.fillStyle = col; c.fillText(seg.text, -seg.w * 0.5, 0);
-          if (seg.underline && seg.underline !== 'none' && seg.w > 0.6) {
-            const ulW = Math.max(0.45, seg.fpx * 0.058), ulY = Math.min(stepH * 0.44, seg.fpx * 0.46);
-            c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = seg.ulColor || col; c.lineWidth = ulW; c.lineCap = 'butt';
-            if (seg.underline === 'dashed') c.setLineDash([Math.max(1.4, seg.fpx * 0.22), Math.max(1.0, seg.fpx * 0.15)]); else c.setLineDash([]);
-            if (seg.underline === 'double') {
-              const gap = Math.max(0.85, Math.min(ulW * 1.9, seg.fpx * 0.12));
-              c.beginPath(); c.moveTo(-seg.w * 0.52, ulY - gap); c.lineTo(seg.w * 0.52, ulY - gap); c.moveTo(-seg.w * 0.52, ulY); c.lineTo(seg.w * 0.52, ulY); c.stroke();
-            } else { c.beginPath(); c.moveTo(-seg.w * 0.52, ulY); c.lineTo(seg.w * 0.52, ulY); c.stroke(); }
-            c.setLineDash([]);
+          c.save(); c.translate(pt.y, pt.x); c.rotate(-pt.ang * 0.55);
+          let lx = -ln.lineW * 0.5;
+          for (let si = 0; si < ln.segs.length; si++) {
+            const seg = ln.segs[si], col = seg.color || fallbackColor || '#ffffff', light = isLightColor(col);
+            c.save();
+            c.font = `${seg.bold ? '700' : '400'} ${seg.fpx}px ${seg.fontFamily || "'Noto Sans KR', sans-serif"}, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'`;
+            if (doShadow) { c.shadowColor = light ? 'rgba(0,0,0,0.64)' : 'rgba(255,255,255,0.70)'; c.shadowBlur = Math.max(0.8, seg.fpx * (shadowOn ? 0.18 : 0.11) * shMul); c.shadowOffsetY = Math.max(0.4, seg.fpx * (shadowOn ? 0.08 : 0.04) * shMul); }
+            if (doStroke && !emRe.test(seg.text)) {
+              let stCol = light ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)';
+              if (customBgColor) { const rgb = hexToRgbSimple(customBgColor); if (rgb) stCol = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${bgAlpha != null ? bgAlpha : 0.9})`; }
+              c.strokeStyle = stCol; c.lineWidth = Math.max(0.4, seg.fpx * 0.14 * stMul); c.strokeText(seg.text, lx, 0);
+            }
+            c.fillStyle = col; c.fillText(seg.text, lx, 0);
+            if (seg.underline && seg.underline !== 'none' && seg.w > 0.6) {
+              const ulW = Math.max(0.45, seg.fpx * 0.058), ulY = Math.min(stepH * 0.44, seg.fpx * 0.46);
+              c.shadowBlur = 0; c.shadowOffsetY = 0; c.strokeStyle = seg.ulColor || col; c.lineWidth = ulW; c.lineCap = 'butt';
+              if (seg.underline === 'dashed') c.setLineDash([Math.max(1.4, seg.fpx * 0.22), Math.max(1.0, seg.fpx * 0.15)]); else c.setLineDash([]);
+              if (seg.underline === 'double') {
+                const gap = Math.max(0.85, Math.min(ulW * 1.9, seg.fpx * 0.12));
+                c.beginPath(); c.moveTo(lx, ulY - gap); c.lineTo(lx + seg.w, ulY - gap); c.moveTo(lx, ulY); c.lineTo(lx + seg.w, ulY); c.stroke();
+              } else { c.beginPath(); c.moveTo(lx, ulY); c.lineTo(lx + seg.w, ulY); c.stroke(); }
+              c.setLineDash([]);
+            }
+            c.restore(); lx += seg.w;
           }
           c.restore();
         }
@@ -1326,8 +1356,8 @@ window.OverlayEditor = (function () {
   }
   function getCurveDotsStage(it) {
     if (!it || it.kind !== 'text' || curveEditId !== it.id) return [];
-    const isVert = (it.align === 'vertical');
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
+    const isVert = isVertTextCurve(it, box);
     const span = isVert ? Math.max(box.rich.totalH, box.h * 0.85, 24) : Math.max(box.rich.maxW, box.w * 0.85, 24);
     const cx = imgRect.x + it.x * imgRect.w, cy = imgRect.y + it.y * imgRect.h, rotRad = ((it.rot || 0) * Math.PI) / 180;
     const list = (Array.isArray(it.curvePts) && it.curvePts.length) ? it.curvePts : [{ u: 0.5, dy: 0 }];
@@ -1399,17 +1429,44 @@ window.OverlayEditor = (function () {
         else { buildBentBlockArrowPath(c, box, g); if (it.fill) c.fill(); else c.stroke(); }
         textBox = { cx: g.mx, cy: g.my, bw: box.w * 0.58, bh: box.h * 0.48 };
       } else {
+        const v3 = getShape3dVec(it, box);
+        const isSolid3d = !!it.fill || FILLED_SPECIAL_SHAPES.has(sh) || !!(fillImg && fillImg.naturalWidth > 0);
+        if (v3 && v3.len > 0.8 && !hasMask) {
+          const layers = Math.max(4, Math.min(26, Math.ceil(v3.len * 1.15)));
+          c.save(); c.translate(v3.dx * 1.12, v3.dy * 1.12); buildClosedShapePath(c, sh, box, it.tailDir); c.fillStyle = 'rgba(15,23,42,0.20)'; c.fill(); c.restore();
+          for (let k = layers; k >= 1; k--) {
+            const t = k / layers, sideCol = shadeHex3d(col, 0.56 + (1 - t) * 0.24);
+            c.save(); c.translate(v3.dx * t, v3.dy * t); buildClosedShapePath(c, sh, box, it.tailDir);
+            if (isSolid3d) { c.fillStyle = sideCol; c.fill(); } else { c.strokeStyle = sideCol; c.lineWidth = lw; c.stroke(); }
+            c.restore();
+          }
+        }
         if (hasMask) { c.save(); c.globalAlpha = 1; renderMaskedRegion(c, it, srcImgCanvas, originX, originY, refW, refH, cx, cy, rotRad, box); c.restore(); textBox = buildClosedShapePath(c, sh, box, it.tailDir); }
         else if (fillImg && fillImg.naturalWidth > 0) { c.save(); textBox = buildClosedShapePath(c, sh, box, it.tailDir); c.clip(); drawFilledShapeImage(c, fillImg, box, it); c.restore(); if (!it.fillImgNoStroke) { buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); } }
         else {
           textBox = buildClosedShapePath(c, sh, box, it.tailDir);
           if (sh === 'patchRect' || sh === 'patchHeart' || sh === 'labelTag') { c.fillStyle = col; c.fill(); c.save(); c.strokeStyle = isLightColor(col) ? '#785e43' : '#f8fafc'; c.lineWidth = Math.max(1.3, lw * 0.65); c.setLineDash([4, 3]); c.scale(0.88, 0.88); buildClosedShapePath(c, sh, box, it.tailDir); c.stroke(); c.restore(); if (sh === 'labelTag') { c.beginPath(); c.arc(-hw * 0.64, 0, Math.min(hw, hh) * 0.14, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); } }
-          else { if (it.fill) c.fill(); else c.stroke(); }
-          if (sh === 'cloudThought') {
+          else {
+            if (it.fill) { c.fill(); if (v3 && v3.len > 0.8) { c.save(); c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = Math.max(1, lw * 0.55); c.stroke(); c.restore(); } }
+            else c.stroke();
+          }
+          if (sh === 'cloudThought' || sh === 'cloudThought2' || sh === 'cloudThought3') {
             const d = it.tailDir || 'bottom', r1 = Math.min(hw, hh) * 0.14, r2 = r1 * 0.62;
-            const p1 = d === 'bottom' ? [-hw * 0.25, hh * 0.66] : (d === 'top' ? [-hw * 0.25, -hh * 0.66] : (d === 'left' ? [-hw * 0.72, hh * 0.20] : [hw * 0.72, hh * 0.20]));
-            const p2 = d === 'bottom' ? [-hw * 0.40, hh * 0.88] : (d === 'top' ? [-hw * 0.40, -hh * 0.88] : (d === 'left' ? [-hw * 0.90, hh * 0.36] : [hw * 0.90, hh * 0.36]));
-            [[p1, r1], [p2, r2]].forEach(([pt, rr]) => { c.beginPath(); c.arc(pt[0], pt[1], rr, 0, Math.PI * 2); if (it.fill) c.fill(); else c.stroke(); });
+            let p1, p2;
+            if (sh === 'cloudThought2') {
+              p1 = d === 'bottom' ? [hw * 0.28, hh * 0.64] : (d === 'top' ? [hw * 0.28, -hh * 0.64] : (d === 'left' ? [-hw * 0.72, -hh * 0.18] : [hw * 0.72, -hh * 0.18]));
+              p2 = d === 'bottom' ? [hw * 0.48, hh * 0.88] : (d === 'top' ? [hw * 0.48, -hh * 0.88] : (d === 'left' ? [-hw * 0.90, -hh * 0.34] : [hw * 0.90, -hh * 0.34]));
+            } else if (sh === 'cloudThought3') {
+              p1 = d === 'bottom' ? [0, hh * 0.66] : (d === 'top' ? [0, -hh * 0.66] : (d === 'left' ? [-hw * 0.74, 0] : [hw * 0.74, 0]));
+              p2 = d === 'bottom' ? [0, hh * 0.90] : (d === 'top' ? [0, -hh * 0.90] : (d === 'left' ? [-hw * 0.92, 0] : [hw * 0.92, 0]));
+            } else {
+              p1 = d === 'bottom' ? [-hw * 0.25, hh * 0.66] : (d === 'top' ? [-hw * 0.25, -hh * 0.66] : (d === 'left' ? [-hw * 0.72, hh * 0.20] : [hw * 0.72, hh * 0.20]));
+              p2 = d === 'bottom' ? [-hw * 0.40, hh * 0.88] : (d === 'top' ? [-hw * 0.40, -hh * 0.88] : (d === 'left' ? [-hw * 0.90, hh * 0.36] : [hw * 0.90, hh * 0.36]));
+            }
+            [[p1, r1], [p2, r2]].forEach(([pt, rr]) => {
+              if (v3 && v3.len > 0.8) { c.save(); c.beginPath(); c.arc(pt[0] + v3.dx * 0.5, pt[1] + v3.dy * 0.5, rr, 0, Math.PI * 2); c.fillStyle = shadeHex3d(col, 0.64); c.fill(); c.restore(); }
+              c.beginPath(); c.arc(pt[0], pt[1], rr, 0, Math.PI * 2); if (it.fill) c.fill(); else c.stroke();
+            });
           }
         }
       }
@@ -1455,7 +1512,7 @@ window.OverlayEditor = (function () {
   function clampHandlePt(pt) { const pad = 13; return { x: Math.max(pad, Math.min(Math.max(pad, stageW - pad), pt.x)), y: Math.max(pad, Math.min(Math.max(pad, stageH - pad), pt.y)) }; }
   function getTextCurveBoundsLocal(it, box) {
     if (!it || !hasCurveActive(it)) return { cxOff: 0, cyOff: 0, halfW: box.w * 0.5, halfH: box.h * 0.5 };
-    const m = box.rich, isVert = (it.align === 'vertical');
+    const m = box.rich, isVert = isVertTextCurve(it, box);
     const span = isVert ? Math.max(m.totalH, box.h * 0.85, 24) : Math.max(m.maxW, box.w * 0.85, 24);
     const lut = buildTextCurveLUT(it.curvePts, span);
     const perpHalf = (isVert ? box.w : box.h) * 0.5;
@@ -1510,6 +1567,8 @@ window.OverlayEditor = (function () {
     else pts.dupC = toS(-hw, hh);
     if (isClosedShape(it)) pts.fillPhoto = toS(0, hh);
     if (isBendableArrow(it)) { const g = getArrowCurveGeom(it, box); pts.bend = toS(g.mx, g.my); pts.bendOrigin = itemLocalToStage(g.mx, 0, cx, cy, rotRad); }
+    const v3 = getShape3dVec(it, box);
+    if (v3) { const dLen = Math.max(12 * invZ, v3.len), hx3 = Math.cos(v3.ang) * dLen, hy3 = Math.sin(v3.ang) * dLen; pts.handle3d = toS(hx3, hy3); pts.origin3d = { x: cx, y: cy }; }
     return pts;
   }
   function drawSelectionUI(it) {
@@ -1548,6 +1607,7 @@ window.OverlayEditor = (function () {
     ctx.beginPath(); ctx.arc(p.delete.x, p.delete.y, hr, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8 * iz, hr * 0.17); ctx.beginPath(); ctx.moveTo(p.delete.x - arm, p.delete.y - arm); ctx.lineTo(p.delete.x + arm, p.delete.y + arm); ctx.moveTo(p.delete.x + arm, p.delete.y - arm); ctx.lineTo(p.delete.x - arm, p.delete.y + arm); ctx.stroke();
     if (p.bend) { if (Math.hypot(p.bend.x - p.bendOrigin.x, p.bend.y - p.bendOrigin.y) > 2 * iz) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.72)'; ctx.lineWidth = 1.1 * iz; ctx.setLineDash([2.5 * iz, 2 * iz]); ctx.beginPath(); ctx.moveTo(p.bendOrigin.x, p.bendOrigin.y); ctx.lineTo(p.bend.x, p.bend.y); ctx.stroke(); ctx.restore(); } ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, Math.max(3.6 * iz, hr * 0.92), 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.beginPath(); ctx.arc(p.bend.x, p.bend.y, hr * 0.28, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); }
+    if (p.handle3d) { ctx.save(); ctx.strokeStyle = 'rgba(16,185,129,0.75)'; ctx.lineWidth = 1.15 * iz; ctx.setLineDash([2.5 * iz, 2 * iz]); ctx.beginPath(); ctx.moveTo(p.origin3d.x, p.origin3d.y); ctx.lineTo(p.handle3d.x, p.handle3d.y); ctx.stroke(); ctx.setLineDash([]); const r3 = Math.max(4.8 * iz, hr * 0.96); ctx.beginPath(); ctx.arc(p.handle3d.x, p.handle3d.y, r3, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = bdW; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '900 ' + (r3 * 0.85).toFixed(1) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('3D', p.handle3d.x, p.handle3d.y + r3 * 0.05); ctx.restore(); }
     if (it.kind === 'text' && curveEditId === it.id) {
       const cDots = getCurveDotsStage(it);
       if (cDots.length) {
@@ -1692,7 +1752,7 @@ window.OverlayEditor = (function () {
   function hitTestHandles(pt, it) {
     const p = getHandlePtsStage(it), hitR = HANDLE_HIT / Math.max(1, drawView.zoom || 1);
     const check = (k) => p[k] && Math.hypot(pt.x - p[k].x, pt.y - p[k].y) <= hitR;
-    if (check('bend')) return 'bend'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize'; if (check('arrowThick')) return 'arrowThick';
+    if (check('bend')) return 'bend'; if (check('handle3d')) return 'handle3d'; if (check('editText')) return 'editText'; if (check('arrowStyle')) return 'arrowStyle'; if (check('arrowSize')) return 'arrowSize'; if (check('arrowThick')) return 'arrowThick';
     if (check('fillPhoto')) return 'fillPhoto'; if (check('flipDir')) return 'flipDir'; if (check('dupC')) return 'dupC'; if (check('delete')) return 'delete'; if (check('resize')) return 'resize'; if (check('rotate')) return 'rotate';
     return null;
   }
@@ -1702,7 +1762,7 @@ window.OverlayEditor = (function () {
       const it = items[i], box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), { lx, ly } = toItemLocal(pt, it);
       if (Math.abs(lx) <= box.w * 0.5 + 10 * iz && Math.abs(ly) <= box.h * 0.5 + 10 * iz) return it;
       if (hasCurveActive(it)) {
-        const isVert = (it.align === 'vertical');
+        const isVert = isVertTextCurve(it, box);
         const span = isVert ? Math.max(box.rich.totalH, box.h * 0.85, 24) : Math.max(box.rich.maxW, box.w * 0.85, 24);
         const lut = buildTextCurveLUT(it.curvePts, span);
         const hitPad = Math.max(18 * iz, (isVert ? box.w : box.h) * 0.58);
@@ -2072,6 +2132,7 @@ window.OverlayEditor = (function () {
       if (h === 'delete') { releasePtr(e.pointerId); deleteSelected(); return; }
       if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); const bNow = curSel.kind === 'text' ? measureItemBoxPx(ctx, curSel, imgRect.w, imgRect.h) : null; const visW = bNow ? (bNow.w / Math.max(1, imgRect.w)) : (curSel.maxWidthRatio || 0.86); const oneChW = (bNow && bNow.rich && bNow.rich.maxFontPx ? bNow.rich.maxFontPx : 18) / Math.max(1, imgRect.w); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startVisualW: visW, startOneCharW: oneChW, startLH: Number(curSel.lineHeight) || 1.3, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
+      if (h === 'handle3d') { pushUndo(); drag = { kind: 'depth3d', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
     }
     const hit = hitTestItem(vpt);
@@ -2325,6 +2386,14 @@ window.OverlayEditor = (function () {
         if (dy === 0 && !wasZero && navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
       }
       requestDraw();
+    } else if (drag.kind === 'depth3d') {
+      drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(vpt, it);
+      const maxL = Math.max(12, Math.min(box.w, box.h) * 0.52), len = Math.hypot(loc.lx, loc.ly);
+      let d = Math.max(0, Math.min(1.2, len / maxL));
+      if (d < 0.04) d = 0;
+      it.is3d = true; it.depth3d = Math.round(d * 1000) / 1000;
+      if (len > 4) it.ang3d = Math.round(Math.atan2(loc.ly, loc.lx) * 1000) / 1000;
+      requestDraw();
     } else if (drag.kind === 'bend') {
       drag.moved = true; const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h), loc = toItemLocal(vpt, it), hw = box.w * 0.5;
       const clX = Math.max(-hw * 0.84, Math.min(hw * 0.84, loc.lx)); let clY = Math.max(-box.w * 1.15, Math.min(box.w * 1.15, loc.ly));
@@ -2494,7 +2563,8 @@ window.OverlayEditor = (function () {
     if (!baseCanvas) return null; compareOrig = false; pushUndo();
     const isLine = (shapeType === 'line' || shapeType === 'arrow' || shapeType === 'dblArrow' || shapeType === 'dotArrow' || shapeType === 'tape' || shapeType === 'tapeDot' || shapeType === 'laceStrip');
     const isSq = (shapeType === 'button4' || shapeType === 'button2' || shapeType === 'pin' || shapeType === 'clip');
-    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5, w: isLine ? 0.40 : (isSq ? 0.18 : 0.34), h: isLine ? 0.11 : (isSq ? 0.18 : 0.26), rot: 0, tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0, fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: shapeType === 'dotArrow' ? 'tri' : 'swallow', dotTailStyle: 'dot', arrowHeadScale: 0.80, color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: !!(style && style.fill), opacity: Number(style && style.opacity) || 100, innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3 };
+    const want3d = !!(style && style.shape3d && !OPEN_SHAPES.has(shapeType || 'rect'));
+    const item = { id: 'ov_' + Date.now() + '_' + Math.floor(Math.random() * 10000), kind: 'shape', shape: shapeType || 'rect', x: 0.5, y: 0.5, w: isLine ? 0.40 : (isSq ? 0.18 : 0.34), h: isLine ? 0.11 : (isSq ? 0.18 : 0.26), rot: 0, tailDir: 'bottom', bendX: shapeType === 'curveArrow' ? -0.04 : 0, bendY: shapeType === 'curveArrow' ? -0.28 : 0, maskMode: (style && style.maskMode) || 'mosaic', maskAmt: 0, fillImgUrl: '', fillImgZoom: 1, fillImgOffX: 0, fillImgOffY: 0, fillImgNoStroke: false, arrowHeadStyle: shapeType === 'dotArrow' ? 'tri' : 'swallow', dotTailStyle: 'dot', arrowHeadScale: 0.80, is3d: want3d, depth3d: want3d ? 0.38 : 0, ang3d: 0.785, color: (style && style.color) || '#ef4444', strokeWidth: Number(style && style.strokeWidth) || 3, fill: want3d ? true : !!(style && style.fill), opacity: Number(style && style.opacity) || 100, innerText: '', innerRuns: [], textFontFamily: (style && style.fontFamily) || "'Noto Sans KR', sans-serif", textBold: style && style.bold !== undefined ? !!style.bold : false, textBgStyle: 'none', textSizeRatio: 0.08, lineHeight: 1.3 };
     items.push(item); selectedId = item.id; notifySelect(); notifyChange(true); requestDraw(); return item;
   }
   function setShapePhoto(id, url) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || !url) return false; compareOrig = false; pushUndo(); it.fillImgUrl = url; it.fillImgZoom = 1; it.fillImgOffX = 0; it.fillImgOffY = 0; loadStickerImage(url); notifySelect(); notifyChange(true); requestDraw(); return true; }
@@ -2561,7 +2631,7 @@ window.OverlayEditor = (function () {
     if (patch.fontSize != null && it.kind === 'text') { const nextR = Math.max(0.01, Math.min(0.30, Number(patch.fontSize) / 200)), mult = nextR / Math.max(0.005, it.fontRatio || 0.10); it.fontRatio = nextR; if (Array.isArray(it.runs)) it.runs.forEach((r) => { r.sizeRatio = Math.max(0.01, Math.min(0.30, (r.sizeRatio || nextR) * mult)); }); }
     if (patch.runs !== undefined && it.kind === 'text') { it.runs = cloneRuns(patch.runs); it.text = it.runs.map((r) => r.text).join(''); preloadRunFonts(it.runs); }
     if (patch.innerRuns !== undefined && it.kind === 'shape') { it.innerRuns = cloneRuns(patch.innerRuns); it.innerText = it.innerRuns.map((r) => r.text).join(''); preloadRunFonts(it.innerRuns); }
-    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'dotTailStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio', 'curvePts'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
+    ['text', 'color', 'strokeWidth', 'fill', 'opacity', 'fontFamily', 'bold', 'bgStyle', 'strokeOn', 'bgPad', 'strokePad', 'shadowAmt', 'bgColor', 'bgOpacity', 'lineHeight', 'align', 'shadow', 'w', 'h', 'tailDir', 'bendX', 'bendY', 'maskMode', 'maskAmt', 'innerText', 'clipShape', 'textColor', 'textFontFamily', 'textBold', 'textBgStyle', 'textSizeRatio', 'arrowHeadStyle', 'dotTailStyle', 'arrowHeadScale', 'fillImgZoom', 'fillImgOffX', 'fillImgOffY', 'fillImgNoStroke', 'maxWidthRatio', 'curvePts', 'is3d', 'depth3d', 'ang3d'].forEach((k) => { if (patch[k] !== undefined) it[k] = patch[k]; });
     if (it.kind === 'text' && Array.isArray(it.runs) && it.runs.length && patch.runs === undefined) { if (patch.fontFamily !== undefined) it.runs.forEach((r) => { r.fontFamily = patch.fontFamily; }); if (patch.color !== undefined) it.runs.forEach((r) => { r.color = patch.color; }); if (patch.bold !== undefined) it.runs.forEach((r) => { r.bold = !!patch.bold; }); if (patch.align !== undefined) it.runs.forEach((r) => { r.align = patch.align; }); if (patch.ulColor !== undefined) it.runs.forEach((r) => { r.ulColor = patch.ulColor; }); }
     if (patch.fontFamily && it.kind === 'text') preloadRunFonts([{ fontFamily: patch.fontFamily, bold: it.bold }]);
     syncAutoNumTpl(it); requestDraw(); notifyChange(true); return true;

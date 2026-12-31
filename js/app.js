@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.7';
+  window.__PICBOX_VER = '2.8.8';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -14,7 +14,7 @@
     isSaving: false, saveAborted: false,
     ovStyle: {
       tab: 'shape', color: '#ef4444', bgColor: '', bgOpacity: 85, colorTarget: 'text',
-      inlineAdjMode: 'size', lineHeight: 1.3, strokeWidth: 3, fill: false,
+      inlineAdjMode: 'size', lineHeight: 1.3, strokeWidth: 3, fill: false, shape3d: false,
       fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: false, underline: 'none', ulColor: '', align: 'center',
       bgStyle: 'stroke', strokeOn: true, bgPad: 100, strokePad: 100, shadowAmt: 100, sizeSliderMode: '', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 12, maskMode: 'mosaic', maskAmt: 0
     }
@@ -1038,6 +1038,8 @@
     if (sel.kind === 'shape') {
       if (window.ProStudio && window.ProStudio.getTool() !== 'sticker') window.ProStudio.setTool('sticker');
       state.ovStyle.fill = !!sel.fill; state.ovStyle.strokeWidth = sel.strokeWidth || 3;
+      const on3d = !!(sel.is3d || (Number(sel.depth3d) || 0) > 0.005);
+      if ($('btnOvShape3D')) { $('btnOvShape3D').classList.toggle('active', on3d || !!state.ovStyle.shape3d); $('btnOvShape3D').setAttribute('aria-pressed', (on3d || !!state.ovStyle.shape3d) ? 'true' : 'false'); }
       if ($('ovShapeFill')) $('ovShapeFill').checked = state.ovStyle.fill; if ($('ovStrokeSlider')) $('ovStrokeSlider').value = String(state.ovStyle.strokeWidth); if ($('ovStrokeVal')) $('ovStrokeVal').textContent = `${state.ovStyle.strokeWidth}px`;
       const sg = $('ovShapeGrid'); if (sg) sg.querySelectorAll('.ov-shape-btn').forEach((b) => b.classList.toggle('active', b.dataset.shape === sel.shape));
       syncTextColorTargetUI();
@@ -2384,6 +2386,21 @@
     const ensureEditReady = () => { if (state.editIdx < 0 || !getEditPhoto()) { flashOvEmptyNotice(); return false; } return !!(isUnlocked() && window.OverlayEditor); };
     on('ovShapeGrid', 'click', (e) => { const b = e.target.closest('.ov-shape-btn'); if (!b || !ensureEditReady()) return; closeInlineEdit(true); const item = window.OverlayEditor.addShape(b.dataset.shape, state.ovStyle); if (item) toast(window.OverlayEditor.isTextableShape(item) ? '도형 추가 · 좌상단 T 문자 · 하단 사진 아이콘' : '도형 추가 · 드래그로 이동·크기·회전'); });
     on('ovShapeFill', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.fill = !!e.target.checked; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ fill: state.ovStyle.fill }, true); });
+    on('btnOvShape3D', 'click', () => {
+      if (!isUnlocked()) return;
+      state.ovStyle.shape3d = !state.ovStyle.shape3d;
+      if ($('btnOvShape3D')) { $('btnOvShape3D').classList.toggle('active', state.ovStyle.shape3d); $('btnOvShape3D').setAttribute('aria-pressed', state.ovStyle.shape3d ? 'true' : 'false'); }
+      const sel = window.OverlayEditor ? window.OverlayEditor.getSelected() : null;
+      if (sel && window.OverlayEditor.isClosedShape(sel)) {
+        if (state.ovStyle.shape3d) {
+          state.ovStyle.fill = true; if ($('ovShapeFill')) $('ovShapeFill').checked = true;
+          window.OverlayEditor.updateSelected({ is3d: true, depth3d: Math.max(0.36, Number(sel.depth3d) || 0), ang3d: sel.ang3d != null ? sel.ang3d : 0.785, fill: true }, true);
+        } else {
+          window.OverlayEditor.updateSelected({ is3d: false, depth3d: 0 }, true);
+        }
+      }
+      toast(state.ovStyle.shape3d ? '🧊 3D 도형 ON · 닫힌 도형 추가 시 입체 3D로 생성(녹색 3D 점 조절)' : '3D 도형 OFF (일반 2D 도형)');
+    });
     on('btnOvMaskToggle', 'click', () => { if (!ensureEditReady()) return; const next = state.ovStyle.maskAmt > 0 ? 0 : 45; state.ovStyle.maskAmt = next; if ($('ovMaskSlider')) $('ovMaskSlider').value = String(next); if ($('ovMaskVal')) $('ovMaskVal').textContent = next > 0 ? (next + '%') : 'OFF'; window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: next }, true); toast(next > 0 ? ('가리기 ON (' + (state.ovStyle.maskMode === 'blur' ? '흐림 ' : '모자이크 ') + next + '%)') : '가리기 OFF'); });
     on('ovMaskModeChk', 'change', (e) => { if (!isUnlocked() || syncingOvUI) return; state.ovStyle.maskMode = e.target.checked ? 'blur' : 'mosaic'; const amt = state.ovStyle.maskAmt > 0 ? state.ovStyle.maskAmt : 45; state.ovStyle.maskAmt = amt; if ($('ovMaskSlider')) $('ovMaskSlider').value = String(amt); if ($('ovMaskVal')) $('ovMaskVal').textContent = amt + '%'; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: amt }, true); });
     on('ovMaskSlider', 'input', (e) => { if (!isUnlocked() || syncingOvUI) return; const v = Number(e.target.value) || 0; state.ovStyle.maskAmt = v; if ($('ovMaskVal')) $('ovMaskVal').textContent = v > 0 ? (v + '%') : 'OFF'; if (window.OverlayEditor) window.OverlayEditor.updateSelected({ maskMode: state.ovStyle.maskMode, maskAmt: v }, false); });

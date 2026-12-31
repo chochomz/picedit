@@ -2108,3 +2108,24 @@ body[data-skin-dark="1"] .ov-wcurve-wrap {
 }
 .ov-wc-svg { width: 14px !important; height: 14px !important; }
 /* === PICBOX_V286_END === */
+
+/* === PICBOX_V288_START === */
+.ov-3d-btn {
+  flex: 0 0 auto; height: 22px; padding: 0 8px; border-radius: 99px;
+  border: 1.2px solid var(--tool-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #ffffff); color: var(--pb-txt, #334155);
+  font-size: 10px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 3px;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ov-3d-btn.active {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+  color: #047857;
+  box-shadow: inset 0 0 0 0.8px #10b981;
+}
+body[data-skin-dark="1"] .ov-3d-btn.active {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+/* === PICBOX_V288_END === */
