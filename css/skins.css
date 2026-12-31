@@ -2085,3 +2085,26 @@ body[data-skin-dark="1"] .ov-wcurve-wrap {
 }
 .ov-wc-svg { width: 15px; height: 15px; display: block; pointer-events: none; }
 /* === PICBOX_V285_END === */
+
+/* === PICBOX_V286_START === */
+.ov-wb-row { overflow: visible !important; }
+.ov-wb-curve { position: relative; min-width: 24px !important; height: 24px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+.ov-wcurve-wrap {
+  position: relative;
+  width: 20px !important; height: 20px !important;
+  border-radius: 5px !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28) !important;
+  transform: none !important;
+}
+.ov-wb-curve.active .ov-wcurve-wrap {
+  background: #059669 !important;
+  box-shadow: inset 0 0 0 1.2px #6ee7b7 !important;
+  transform: none !important;
+}
+.ov-wb-curve.has-curve .ov-wcurve-wrap::after {
+  content: ""; position: absolute; top: 1.5px; right: 1.5px;
+  width: 4.5px; height: 4.5px; border-radius: 50%;
+  background: #34d399; pointer-events: none;
+}
+.ov-wc-svg { width: 14px !important; height: 14px !important; }
+/* === PICBOX_V286_END === */

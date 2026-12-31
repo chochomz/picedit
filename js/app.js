@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.5';
+  window.__PICBOX_VER = '2.8.6';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -930,17 +930,18 @@
     const btn = $('btnWordCurve'), bar = $('ovWordCurveBar'), stat = $('ovCurveStat');
     if (!btn || !bar) return;
     const cs = (window.OverlayEditor && window.OverlayEditor.getCurveState) ? window.OverlayEditor.getCurveState() : { isText: false, active: false, count: 0, max: 5, hasCurve: false };
-    const isCurveOn = !!(cs.active || cs.hasCurve);
-    btn.classList.toggle('active', isCurveOn);
-    btn.setAttribute('aria-pressed', cs.active ? 'true' : 'false');
+    const isEditOn = !!cs.active;
+    btn.classList.toggle('active', isEditOn);
+    btn.classList.toggle('has-curve', !isEditOn && !!cs.hasCurve);
+    btn.setAttribute('aria-pressed', isEditOn ? 'true' : 'false');
     const svgEl = $('ovWordCurveSvg');
-    if (svgEl && svgEl.dataset.state !== (isCurveOn ? 'on' : 'off')) {
-      svgEl.dataset.state = isCurveOn ? 'on' : 'off';
-      svgEl.innerHTML = isCurveOn
+    if (svgEl && svgEl.dataset.state !== (isEditOn ? 'on' : 'off')) {
+      svgEl.dataset.state = isEditOn ? 'on' : 'off';
+      svgEl.innerHTML = isEditOn
         ? '<path d="M2.5 14.5 C7 5, 11 5, 12 12 C13 19, 17 19, 21.5 9.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="7.2" r="2.2" fill="#ffffff"/><circle cx="16" cy="16.8" r="2.2" fill="#ffffff"/>'
         : '<line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.8" fill="#ffffff"/>';
     }
-    bar.classList.toggle('hidden', !cs.active);
+    bar.classList.toggle('hidden', !isEditOn);
     if (stat) stat.textContent = '변곡 ' + (cs.count || 0) + '/' + (cs.max || 5);
     if ($('btnCurveAdd')) $('btnCurveAdd').disabled = !cs.active || cs.count >= (cs.max || 5);
     if ($('btnCurveDel')) $('btnCurveDel').disabled = !cs.active || cs.count <= 1;

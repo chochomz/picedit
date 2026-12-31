@@ -1040,7 +1040,7 @@ window.OverlayEditor = (function () {
       const runs = normalizeRuns(it.runs, it.text || '텍스트', it);
       const isBoxBg = (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill');
       const bgScale = isBoxBg ? Math.max(0.3, Math.min(2.4, (Number(it.bgPad) || 100) / 100)) : 1;
-      const wrapRatio = (it.maxWidthRatio != null && Number(it.maxWidthRatio) > 0) ? Math.max(0.22, Math.min(0.94, Number(it.maxWidthRatio))) : 0.88;
+      const wrapRatio = (it.maxWidthRatio != null && Number(it.maxWidthRatio) > 0) ? Math.max(0.08, Math.min(0.94, Number(it.maxWidthRatio))) : 0.88;
       const estF = Math.max(3, (it.fontRatio || 0.10) * refMin);
       const estPadX = ((it.bgStyle === 'pill') ? estF * 1.12 : (isBoxBg ? estF * 0.88 : estF * 0.36)) * bgScale;
       const maxTextW = Math.max(16, refW * wrapRatio - estPadX);
@@ -1453,14 +1453,39 @@ window.OverlayEditor = (function () {
 
   function itemLocalToStage(lx, ly, cx, cy, rotRad) { const c = Math.cos(rotRad), s = Math.sin(rotRad); return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c }; }
   function clampHandlePt(pt) { const pad = 13; return { x: Math.max(pad, Math.min(Math.max(pad, stageW - pad), pt.x)), y: Math.max(pad, Math.min(Math.max(pad, stageH - pad), pt.y)) }; }
+  function getTextCurveBoundsLocal(it, box) {
+    if (!it || !hasCurveActive(it)) return { cxOff: 0, cyOff: 0, halfW: box.w * 0.5, halfH: box.h * 0.5 };
+    const m = box.rich, isVert = (it.align === 'vertical');
+    const span = isVert ? Math.max(m.totalH, box.h * 0.85, 24) : Math.max(m.maxW, box.w * 0.85, 24);
+    const lut = buildTextCurveLUT(it.curvePts, span);
+    const perpHalf = (isVert ? box.w : box.h) * 0.5;
+    const tipPad = Math.max(4, (m.maxFontPx || 14) * 0.24);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < lut.xs.length; i += 2) {
+      const sx = isVert ? lut.ys[i] : lut.xs[i], sy = isVert ? lut.xs[i] : lut.ys[i];
+      if (isVert) {
+        if (sx - perpHalf < minX) minX = sx - perpHalf; if (sx + perpHalf > maxX) maxX = sx + perpHalf;
+        if (sy - tipPad < minY) minY = sy - tipPad; if (sy + tipPad > maxY) maxY = sy + tipPad;
+      } else {
+        if (sx - tipPad < minX) minX = sx - tipPad; if (sx + tipPad > maxX) maxX = sx + tipPad;
+        if (sy - perpHalf < minY) minY = sy - perpHalf; if (sy + perpHalf > maxY) maxY = sy + perpHalf;
+      }
+    }
+    if (!isFinite(minX)) return { cxOff: 0, cyOff: 0, halfW: box.w * 0.5, halfH: box.h * 0.5 };
+    return { cxOff: (minX + maxX) * 0.5, cyOff: (minY + maxY) * 0.5, halfW: Math.max(box.w * 0.5, (maxX - minX) * 0.5), halfH: Math.max(box.h * 0.5, (maxY - minY) * 0.5) };
+  }
   function getHandlePtsStage(it) {
-    const cx = imgRect.x + it.x * imgRect.w, cy = imgRect.y + it.y * imgRect.h;
+    const origCx = imgRect.x + it.x * imgRect.w, origCy = imgRect.y + it.y * imgRect.h;
     const invZ = 1 / Math.max(1, drawView.zoom || 1);
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
+    const rotRad = ((it.rot || 0) * Math.PI) / 180;
+    const tb = (it.kind === 'text' && hasCurveActive(it)) ? getTextCurveBoundsLocal(it, box) : { cxOff: 0, cyOff: 0, halfW: box.w * 0.5, halfH: box.h * 0.5 };
+    const bc = (tb.cxOff || tb.cyOff) ? itemLocalToStage(tb.cxOff, tb.cyOff, origCx, origCy, rotRad) : { x: origCx, y: origCy };
+    const cx = bc.x, cy = bc.y;
     const isBgText = (it.kind === 'text' && (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill'));
     const padBox = (it.kind === 'text' ? (isBgText ? 2.5 : 2) : 4) * invZ;
-    const hw = box.w * 0.5 + padBox, hh = box.h * 0.5 + padBox, rotRad = ((it.rot || 0) * Math.PI) / 180;
-    const minHalf = Math.min(box.w, box.h) * 0.5;
+    const hw = tb.halfW + padBox, hh = tb.halfH + padBox;
+    const minHalf = Math.min(tb.halfW, tb.halfH);
     const scaleT = Math.max(0, Math.min(1, (minHalf - 8) / 36));
     const hR = (5 + scaleT * (HANDLE_R - 5)) * invZ;
     const rotOff = Math.max(12, Math.min(ROT_OFFSET, minHalf * 0.65 + 10)) * invZ;
@@ -1475,7 +1500,7 @@ window.OverlayEditor = (function () {
       if (invZ < 0.99) return { x: Math.max(visL, Math.min(visR, raw.x)), y: Math.max(visT, Math.min(visB, raw.y)) };
       return clampHandlePt(raw);
     };
-    const pts = { cx, cy, box, hw, hh, hR, invZ, rotRad, topMid: itemLocalToStage(0, -hh, cx, cy, rotRad), rotate: toS(0, -hh - rotOff), delete: toS(hw, -hh), resize: toS(hw, hh) };
+    const pts = { origCx, origCy, cx, cy, box, hw, hh, hR, invZ, rotRad, topMid: itemLocalToStage(0, -hh, cx, cy, rotRad), rotate: toS(0, -hh - rotOff), delete: toS(hw, -hh), resize: toS(hw, hh) };
     if (it.kind === 'text' || isTextableShape(it)) pts.editText = toS(-hw, -hh);
     if (isStyleableArrow(it)) { pts.arrowStyle = toS(-hw, -hh); pts.arrowSize = toS(0, hh); pts.arrowThick = toS(-hw, hh); }
     else if (isAsymShape(it)) pts.flipDir = toS(-hw, hh);
@@ -1529,7 +1554,7 @@ window.OverlayEditor = (function () {
         for (let i = 0; i <= 40; i++) {
           const ki = Math.round((i / 40) * 64);
           const lx = isVert ? lut.ys[ki] : lut.xs[ki], ly = isVert ? lut.xs[ki] : lut.ys[ki];
-          const sp = itemLocalToStage(lx, ly, p.cx, p.cy, p.rotRad);
+          const sp = itemLocalToStage(lx, ly, p.origCx, p.origCy, p.rotRad);
           if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
         }
         ctx.strokeStyle = 'rgba(16,185,129,0.78)'; ctx.lineWidth = 1.4 * iz; ctx.setLineDash([3.5 * iz, 2.5 * iz]); ctx.stroke(); ctx.setLineDash([]);
@@ -2042,7 +2067,7 @@ window.OverlayEditor = (function () {
       if (h === 'flipDir') { releasePtr(e.pointerId); flipSelectedAsym(); return; }
       if (h === 'dupC') { startDupHold(curSel.id, e.pointerId, pt.x, pt.y); return; }
       if (h === 'delete') { releasePtr(e.pointerId); deleteSelected(); return; }
-      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startLH: Number(curSel.lineHeight) || 1.3, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
+      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); const bNow = curSel.kind === 'text' ? measureItemBoxPx(ctx, curSel, imgRect.w, imgRect.h) : null; const visW = bNow ? (bNow.w / Math.max(1, imgRect.w)) : (curSel.maxWidthRatio || 0.86); const oneChW = (bNow && bNow.rich && bNow.rich.maxFontPx ? bNow.rich.maxFontPx : 18) / Math.max(1, imgRect.w); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startVisualW: visW, startOneCharW: oneChW, startLH: Number(curSel.lineHeight) || 1.3, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
     }
@@ -2240,20 +2265,31 @@ window.OverlayEditor = (function () {
       const mult = proj <= 0.05 ? 0.05 : Math.max(0.05, Math.min(6, proj * 0.72 + axisMax * 0.28));
       if (it.kind === 'text') {
         const dlx = loc.lx - (drag.startLocX || 0), dly = loc.ly - (drag.startLocY || 0);
-        const adx = Math.abs(dlx), ady = Math.abs(dly);
-        if (!drag.textAxis && Math.hypot(dlx, dly) >= 9 / Math.max(1, drawView.zoom || 1)) {
-          drag.textAxis = (it.align !== 'vertical' && adx >= ady * 1.45) ? 'width' : 'scale';
+        const adx = Math.abs(dlx), ady = Math.abs(dly), invZ = 1 / Math.max(1, drawView.zoom || 1);
+        if (Math.hypot(dlx, dly) >= 7 * invZ) {
+          if (it.align !== 'vertical' && adx >= ady * 1.15) drag.textAxis = 'width';
+          else if (!drag.textAxis || (ady >= adx * 1.6 && ady >= 18 * invZ)) drag.textAxis = 'scale';
         }
         if (drag.textAxis === 'width') {
-          const nextW = Math.max(0.16, Math.min(0.94, (drag.startMaxW || 0.86) + (dlx * 2) / Math.max(1, imgRect.w)));
+          const chW = drag.startOneCharW || 0.06, baseW = drag.startVisualW || drag.startMaxW || 0.6;
+          const minW = Math.max(0.08, chW * 1.25);
+          const nextW = Math.max(minW, Math.min(0.94, baseW + (dlx * 2) / Math.max(1, imgRect.w)));
           it.maxWidthRatio = Math.round(nextW * 1000) / 1000;
-          liveResizeBadge = '폭 ' + Math.round(it.maxWidthRatio * 100) + '%';
+          const baseLH = drag.startLH || 1.3, narrowLimit = chW * 2.55;
+          if (nextW <= narrowLimit) {
+            const nt = Math.max(0, Math.min(1, (narrowLimit - nextW) / Math.max(0.02, narrowLimit - minW)));
+            it.lineHeight = Math.round(Math.max(0.86, baseLH + (0.90 - baseLH) * nt) * 100) / 100;
+            liveResizeBadge = '세로 ' + Math.round(it.maxWidthRatio * 100) + '%';
+          } else {
+            it.lineHeight = baseLH;
+            liveResizeBadge = '폭 ' + Math.round(it.maxWidthRatio * 100) + '%';
+          }
         } else {
-          const smoothM = proj <= 0.08 ? 0.08 : Math.max(0.08, Math.min(5.0, proj));
+          const smoothM = proj <= 0.12 ? 0.12 : Math.max(0.12, Math.min(5.0, proj));
           const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * smoothM));
           const ratio = clamped / Math.max(0.005, drag.startFontRatio);
           it.fontRatio = clamped;
-          it.maxWidthRatio = Math.max(0.16, Math.min(0.94, (drag.startMaxW || 0.86) * ratio));
+          it.maxWidthRatio = Math.max(0.08, Math.min(0.94, (drag.startVisualW || drag.startMaxW || 0.86) * ratio));
           if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.01, Math.min(0.30, (r.sizeRatio || drag.startFontRatio) * ratio)) }));
           liveResizeBadge = '크기 ' + Math.max(2, Math.min(60, Math.round(clamped * 200)));
         }
@@ -2691,7 +2727,7 @@ window.OverlayEditor = (function () {
     isClosedShape, isTextableShape, isAsymShape, flipSelectedAsym, canUndo: () => undoStack.length > 0, canRedo: () => redoStack.length > 0,
     addShape, setShapePhoto, clearShapePhoto, setShapePhotoPan, isShapePhotoPan: () => !!shapePhotoPanId, getActiveBlobUrls, addEmoji, addPhotoSticker, addText,
     moveItemByScreenDelta(id, dx, dy) { const it = items.find((x) => x.id === (id || selectedId)); if (!it) return null; const vr = getViewImgRect(); it.x = Math.max(0.03, Math.min(0.97, it.x + dx / Math.max(1, vr.w))); it.y = Math.max(0.03, Math.min(0.97, it.y + dy / Math.max(1, vr.h))); syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id); },
-    setMaxWidthRatio(id, ratio) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || it.kind !== 'text') return null; it.maxWidthRatio = Math.max(0.18, Math.min(0.94, Math.round(Number(ratio) * 1000) / 1000)); syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id); },
+    setMaxWidthRatio(id, ratio) { const it = items.find((x) => x.id === (id || selectedId)); if (!it || it.kind !== 'text') return null; it.maxWidthRatio = Math.max(0.08, Math.min(0.94, Math.round(Number(ratio) * 1000) / 1000)); syncAutoNumTpl(it); requestDraw(); notifyChange(true); return getItemScreenBox(it.id); },
     sampleItemBgHex(id) { const it = items.find((x) => x.id === (id || selectedId)); const src = (!compareOrig && filteredCanvas) ? filteredCanvas : baseCanvas; if (!it || !src || !window.DrawEngine || !window.DrawEngine.sampleColorAt) return ''; return window.DrawEngine.sampleColorAt(src, getVisibleLayerEntries(), it.x, it.y, 2); },
     updateSelected: (p, r) => updateItem(selectedId, p, r), updateItem, scaleItem,
     duplicateSelected, reorderSelected, deleteSelected, clearAll, undo, redo, compositeToCanvas,
