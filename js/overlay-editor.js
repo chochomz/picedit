@@ -1480,6 +1480,9 @@ window.OverlayEditor = (function () {
     const box = measureItemBoxPx(ctx, it, imgRect.w, imgRect.h);
     const rotRad = ((it.rot || 0) * Math.PI) / 180;
     const tb = (it.kind === 'text' && hasCurveActive(it)) ? getTextCurveBoundsLocal(it, box) : { cxOff: 0, cyOff: 0, halfW: box.w * 0.5, halfH: box.h * 0.5 };
+    if (it.kind === 'text' && drag && drag.kind === 'resize' && drag.id === it.id && drag.textAxis === 'width' && it.maxWidthRatio > 0) {
+      tb.halfW = Math.max(box.w * 0.5, it.maxWidthRatio * imgRect.w * 0.5);
+    }
     const bc = (tb.cxOff || tb.cyOff) ? itemLocalToStage(tb.cxOff, tb.cyOff, origCx, origCy, rotRad) : { x: origCx, y: origCy };
     const cx = bc.x, cy = bc.y;
     const isBgText = (it.kind === 'text' && (it.bgStyle === 'rectBg' || it.bgStyle === 'roundBg' || it.bgStyle === 'pill'));
@@ -2266,30 +2269,31 @@ window.OverlayEditor = (function () {
       if (it.kind === 'text') {
         const dlx = loc.lx - (drag.startLocX || 0), dly = loc.ly - (drag.startLocY || 0);
         const adx = Math.abs(dlx), ady = Math.abs(dly), invZ = 1 / Math.max(1, drawView.zoom || 1);
-        if (Math.hypot(dlx, dly) >= 7 * invZ) {
-          if (it.align !== 'vertical' && adx >= ady * 1.15) drag.textAxis = 'width';
-          else if (!drag.textAxis || (ady >= adx * 1.6 && ady >= 18 * invZ)) drag.textAxis = 'scale';
+        if (!drag.textAxis) {
+          if (Math.hypot(dlx, dly) < 11 * invZ) { requestDraw(); return; }
+          drag.textAxis = (it.align !== 'vertical' && adx >= ady * 1.3) ? 'width' : 'scale';
         }
         if (drag.textAxis === 'width') {
           const chW = drag.startOneCharW || 0.06, baseW = drag.startVisualW || drag.startMaxW || 0.6;
           const minW = Math.max(0.08, chW * 1.25);
           const nextW = Math.max(minW, Math.min(0.94, baseW + (dlx * 2) / Math.max(1, imgRect.w)));
-          it.maxWidthRatio = Math.round(nextW * 1000) / 1000;
-          const baseLH = drag.startLH || 1.3, narrowLimit = chW * 2.55;
+          it.maxWidthRatio = nextW;
+          const baseLH = drag.startLH || 1.3, narrowLimit = chW * 2.45;
           if (nextW <= narrowLimit) {
             const nt = Math.max(0, Math.min(1, (narrowLimit - nextW) / Math.max(0.02, narrowLimit - minW)));
-            it.lineHeight = Math.round(Math.max(0.86, baseLH + (0.90 - baseLH) * nt) * 100) / 100;
-            liveResizeBadge = '세로 ' + Math.round(it.maxWidthRatio * 100) + '%';
+            it.lineHeight = Math.max(0.86, baseLH + (0.90 - baseLH) * nt);
+            liveResizeBadge = '세로 ' + Math.round(nextW * 100) + '%';
           } else {
             it.lineHeight = baseLH;
-            liveResizeBadge = '폭 ' + Math.round(it.maxWidthRatio * 100) + '%';
+            liveResizeBadge = '폭 ' + Math.round(nextW * 100) + '%';
           }
         } else {
-          const smoothM = proj <= 0.12 ? 0.12 : Math.max(0.12, Math.min(5.0, proj));
+          const radM = Math.hypot(vx, vy) / Math.max(10, drag.startDist);
+          const smoothM = Math.max(0.15, Math.min(5.0, radM));
           const clamped = Math.max(0.01, Math.min(0.30, drag.startFontRatio * smoothM));
           const ratio = clamped / Math.max(0.005, drag.startFontRatio);
           it.fontRatio = clamped;
-          it.maxWidthRatio = Math.max(0.08, Math.min(0.94, (drag.startVisualW || drag.startMaxW || 0.86) * ratio));
+          it.maxWidthRatio = Math.max(0.08, Math.min(0.94, (drag.startMaxW || 0.86) * ratio));
           if (drag.startRuns && drag.startRuns.length) it.runs = drag.startRuns.map((r) => Object.assign({}, r, { sizeRatio: Math.max(0.01, Math.min(0.30, (r.sizeRatio || drag.startFontRatio) * ratio)) }));
           liveResizeBadge = '크기 ' + Math.max(2, Math.min(60, Math.round(clamped * 200)));
         }
@@ -2398,7 +2402,7 @@ window.OverlayEditor = (function () {
     }
     const didMove = prevDrag.moved, dragId = prevDrag.id; snapLines = []; lastSnapKey = ''; liveResizeBadge = '';
     if (!didMove && undoStack.length) undoStack.pop();
-    if (didMove && dragId) { const movedIt = items.find((x) => x.id === dragId); if (movedIt) { if (movedIt.maxWidthRatio != null) movedIt.maxWidthRatio = Math.round(movedIt.maxWidthRatio * 1000) / 1000; if (kind === 'curvePt' && Array.isArray(movedIt.curvePts)) movedIt.curvePts.sort((a, b) => a.u - b.u); syncAutoNumTpl(movedIt); } }
+    if (didMove && dragId) { const movedIt = items.find((x) => x.id === dragId); if (movedIt) { if (movedIt.maxWidthRatio != null) movedIt.maxWidthRatio = Math.round(movedIt.maxWidthRatio * 1000) / 1000; if (movedIt.lineHeight != null) movedIt.lineHeight = Math.round(Number(movedIt.lineHeight) * 100) / 100; if (kind === 'curvePt' && Array.isArray(movedIt.curvePts)) movedIt.curvePts.sort((a, b) => a.u - b.u); syncAutoNumTpl(movedIt); } }
     requestDraw(); if (didMove) { if (kind === 'resize') notifySelect(); notifyChange(true); }
   }
 
