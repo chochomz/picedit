@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.9';
+  window.__PICBOX_VER = '2.8.10';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -515,6 +515,7 @@
     });
     body.appendChild(grid);
     body.scrollTop = 0;
+    requestAnimationFrame(syncFontModalScrollState);
     if (pager) {
       pager.textContent = '';
       const bPrev = document.createElement('button'); bPrev.type = 'button'; bPrev.className = 'font-pg-btn'; bPrev.textContent = '‹'; bPrev.disabled = page <= 0; bPrev.dataset.fpg = String(Math.max(0, page - 1)); bPrev.setAttribute('aria-label', '이전 페이지');
@@ -821,6 +822,12 @@
   }
 
   let fontModalScrollY = 0, fontModalLocked = false;
+  function syncFontModalScrollState() {
+    const b = $('fontModalBody'); if (!b) return;
+    const can = (b.scrollHeight - b.clientHeight) > 2;
+    b.classList.toggle('can-scroll', can);
+    if (can && b.scrollTop <= 0) b.scrollTop = 1;
+  }
   function openFontModal() {
     if (!isUnlocked()) return;
     const ed = getActiveRichTarget(), sel = window.getSelection();
@@ -835,17 +842,20 @@
     if (!fontModalLocked) {
       fontModalScrollY = window.scrollY || window.pageYOffset || 0;
       fontModalLocked = true;
+      document.documentElement.classList.add('font-modal-lock');
       document.body.style.top = (-fontModalScrollY) + 'px';
       document.body.classList.add('font-modal-lock');
     }
     const m = $('fontModal');
     if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
+    requestAnimationFrame(syncFontModalScrollState);
   }
   function closeFontModal() {
     const m = $('fontModal');
     if (m) { m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); }
     if (fontModalLocked) {
       fontModalLocked = false;
+      document.documentElement.classList.remove('font-modal-lock');
       document.body.classList.remove('font-modal-lock');
       document.body.style.top = '';
       window.scrollTo(0, fontModalScrollY);
@@ -2518,14 +2528,24 @@
     on('fontModalPager', 'click', (e) => { const b = e.target.closest('.font-pg-btn'); if (!b || b.disabled) return; state.fontPage = Number(b.dataset.fpg) || 0; renderFontModal(); });
     const fmEl = $('fontModal'), fmBody = $('fontModalBody');
     if (fmEl) {
-      let fmStartY = 0;
-      fmEl.addEventListener('touchstart', (ev) => { if (ev.touches && ev.touches.length === 1) fmStartY = ev.touches[0].clientY; }, { passive: true });
+      let fmLastY = 0;
+      fmEl.addEventListener('touchstart', (ev) => {
+        if (ev.touches && ev.touches.length === 1) fmLastY = ev.touches[0].clientY;
+        if (fmBody && ev.target && ev.target.closest && ev.target.closest('#fontModalBody')) {
+          const maxSc = fmBody.scrollHeight - fmBody.clientHeight;
+          if (maxSc > 2) {
+            if (fmBody.scrollTop <= 0) fmBody.scrollTop = 1;
+            else if (fmBody.scrollTop >= maxSc) fmBody.scrollTop = maxSc - 1;
+          }
+        }
+      }, { passive: true });
       fmEl.addEventListener('touchmove', (ev) => {
         if (!fmBody || !ev.target || !ev.target.closest || !ev.target.closest('#fontModalBody')) { ev.preventDefault(); return; }
         const maxSc = fmBody.scrollHeight - fmBody.clientHeight;
-        if (maxSc <= 1) { ev.preventDefault(); return; }
-        const curY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : fmStartY;
-        const dy = curY - fmStartY;
+        if (maxSc <= 2 || !fmBody.classList.contains('can-scroll')) { ev.preventDefault(); return; }
+        const curY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : fmLastY;
+        const dy = curY - fmLastY;
+        fmLastY = curY;
         if ((fmBody.scrollTop <= 0 && dy > 0) || (fmBody.scrollTop >= maxSc - 1 && dy < 0)) ev.preventDefault();
       }, { passive: false });
       fmEl.addEventListener('wheel', (ev) => {

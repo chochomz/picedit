@@ -129,32 +129,37 @@ window.ProStudio = (function () {
     return loadingPromises[info.family];
   }
 
+  const KO_FAMILY_SET = new Set((FONT_GROUPS[0] && FONT_GROUPS[0].items || []).map((f) => f.family));
   const previewBatchLoaded = new Set();
+  function injectSubsetLink(infos, textPool, linkId) {
+    if (!infos.length || document.getElementById(linkId)) return;
+    const uniqChars = Array.from(new Set(Array.from(textPool.replace(/\s+/g, ' ')))).join('').slice(0, 100);
+    const link = document.createElement('link');
+    link.id = linkId; link.rel = 'stylesheet';
+    const famQuery = infos.map((f) => 'family=' + f.gf).join('&');
+    link.href = 'https://fonts.googleapis.com/css2?' + famQuery + (uniqChars ? '&text=' + encodeURIComponent(uniqChars) : '') + '&display=swap';
+    document.head.appendChild(link);
+  }
   function loadFontPreviewBatch(items, batchKey) {
     if (!Array.isArray(items) || !items.length) return;
     const key = String(batchKey || '');
     if (key && previewBatchLoaded.has(key)) return;
-    const infos = [], seenFam = new Set();
-    let textPool = '';
+    const koInfos = [], enInfos = [], seenFam = new Set();
+    let koPool = '', enPool = '';
     items.forEach((it) => {
       if (!it) return;
       const info = findFontInfo(it.fam || it.family);
       if (!info || !info.gf || loadedFonts.has(info.family) || seenFam.has(info.family)) return;
       if (document.getElementById('pb_gf_' + info.family.replace(/\s+/g, '_'))) return;
       seenFam.add(info.family);
-      infos.push(info);
-      textPool += String(it.text || it.sample || info.name || '');
+      const txt = String(it.text || it.sample || info.name || '');
+      if (KO_FAMILY_SET.has(info.family)) { koInfos.push(info); koPool += txt; }
+      else { enInfos.push(info); enPool += txt; }
     });
     if (key) previewBatchLoaded.add(key);
-    if (!infos.length) return;
-    const uniqChars = Array.from(new Set(Array.from(textPool.replace(/\s+/g, ' ')))).join('').slice(0, 120);
-    const linkId = key ? ('pb_gfp_' + key.replace(/[^a-zA-Z0-9_-]/g, '_')) : ('pb_gfp_' + Date.now());
-    if (document.getElementById(linkId)) return;
-    const link = document.createElement('link');
-    link.id = linkId; link.rel = 'stylesheet';
-    const famQuery = infos.map((f) => 'family=' + f.gf).join('&');
-    link.href = 'https://fonts.googleapis.com/css2?' + famQuery + (uniqChars ? '&text=' + encodeURIComponent(uniqChars) : '') + '&display=swap';
-    document.head.appendChild(link);
+    const safeKey = key ? key.replace(/[^a-zA-Z0-9_-]/g, '_') : String(Date.now());
+    injectSubsetLink(koInfos, koPool, 'pb_gfp_ko_' + safeKey);
+    injectSubsetLink(enInfos, enPool, 'pb_gfp_en_' + safeKey);
   }
   function preloadFontGroup(groupIdx) {
     const grp = FONT_GROUPS[groupIdx];
@@ -778,10 +783,23 @@ window.ProStudio = (function () {
       if (Math.abs(dx) >= 5) activeStripDrag.moved = true;
       if (activeStripDrag.moved) activeStripDrag.el.scrollLeft = activeStripDrag.startSL - dx;
     }, { passive: true });
+    const snapCarouselPage = (el, startSL) => {
+      const pages = Array.from(el.querySelectorAll('.ps-font-page'));
+      if (pages.length < 2) return;
+      const pw = Math.max(1, el.clientWidth), delta = el.scrollLeft - startSL;
+      let startIdx = 0, bestD = Infinity;
+      pages.forEach((pg, idx) => { const dist = Math.abs(pg.offsetLeft - startSL); if (dist < bestD) { bestD = dist; startIdx = idx; } });
+      let targetIdx = startIdx;
+      if (Math.abs(delta) >= pw * 0.18) targetIdx = Math.max(0, Math.min(pages.length - 1, startIdx + (delta > 0 ? 1 : -1)));
+      else { let bestCur = Infinity; pages.forEach((pg, idx) => { const dist = Math.abs(pg.offsetLeft - el.scrollLeft); if (dist < bestCur) { bestCur = dist; targetIdx = idx; } }); }
+      el.scrollTo({ left: pages[targetIdx].offsetLeft, behavior: 'smooth' });
+    };
     const endDrag = () => {
       if (!activeStripDrag) return;
       const d = activeStripDrag; activeStripDrag = null;
+      const isSnap = d.el.classList.contains('ps-font-carousel');
       d.el.classList.remove('is-grabbing');
+      if (d.moved && isSnap) snapCarouselPage(d.el, d.startSL);
       if (d.moved) { d.el._pbSuppressClick = true; setTimeout(() => { d.el._pbSuppressClick = false; }, 60); }
     };
     window.addEventListener('pointerup', endDrag, { passive: true });
@@ -801,7 +819,16 @@ window.ProStudio = (function () {
     }, true);
     stripEl.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && stripEl.scrollWidth > stripEl.clientWidth) {
-        e.preventDefault(); stripEl.scrollLeft += e.deltaY;
+        e.preventDefault();
+        if (stripEl.classList.contains('ps-font-carousel')) {
+          const pages = Array.from(stripEl.querySelectorAll('.ps-font-page'));
+          let curIdx = 0, bestD = Infinity;
+          pages.forEach((pg, idx) => { const dist = Math.abs(pg.offsetLeft - stripEl.scrollLeft); if (dist < bestD) { bestD = dist; curIdx = idx; } });
+          const nextIdx = Math.max(0, Math.min(pages.length - 1, curIdx + (e.deltaY > 0 ? 1 : -1)));
+          stripEl.scrollTo({ left: pages[nextIdx].offsetLeft, behavior: 'smooth' });
+        } else {
+          stripEl.scrollLeft += e.deltaY;
+        }
       }
     }, { passive: false });
   }
@@ -1603,7 +1630,7 @@ window.ProStudio = (function () {
         });
         tCarousel.appendChild(pg);
       });
-      tCarousel.scrollLeft = 0;
+      tCarousel.scrollTo({ left: 0, behavior: 'auto' });
     };
     tCarousel.addEventListener('scroll', () => {
       if (tCarousel.scrollLeft > 12) {
