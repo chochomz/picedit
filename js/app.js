@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.10';
+  window.__PICBOX_VER = '2.8.11';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -16,7 +16,7 @@
       tab: 'shape', color: '#ef4444', bgColor: '', bgOpacity: 85, colorTarget: 'text',
       inlineAdjMode: 'size', lineHeight: 1.3, strokeWidth: 3, fill: false, shape3d: false,
       fontFamily: "'Noto Sans KR', sans-serif", fontSize: 20, bold: false, underline: 'none', ulColor: '', align: 'center',
-      bgStyle: 'stroke', strokeOn: true, bgPad: 100, strokePad: 100, shadowAmt: 100, sizeSliderMode: '', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 12, maskMode: 'mosaic', maskAmt: 0
+      bgStyle: 'none', strokeOn: false, bgPad: 100, strokePad: 100, shadowAmt: 100, sizeSliderMode: '', shadow: false, opacity: 100, borderStyle: 'none', borderWidth: 12, maskMode: 'mosaic', maskAmt: 0
     }
   };
 
@@ -998,8 +998,8 @@
     if (svgEl && svgEl.dataset.state !== (isEditOn ? 'on' : 'off')) {
       svgEl.dataset.state = isEditOn ? 'on' : 'off';
       svgEl.innerHTML = isEditOn
-        ? '<path d="M2.5 14.5 C7 5, 11 5, 12 12 C13 19, 17 19, 21.5 9.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="7.2" r="2.2" fill="#ffffff"/><circle cx="16" cy="16.8" r="2.2" fill="#ffffff"/>'
-        : '<line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.8" fill="#ffffff"/>';
+        ? '<path d="M2.5 14.5 C7 5, 11 5, 12 12 C13 19, 17 19, 21.5 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="7.2" r="2.2" fill="currentColor"/><circle cx="16" cy="16.8" r="2.2" fill="currentColor"/>'
+        : '<line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/>';
     }
     bar.classList.toggle('hidden', !isEditOn);
     if (stat) stat.textContent = '변곡 ' + (cs.count || 0) + '/' + (cs.max || 5);
@@ -2171,7 +2171,7 @@
             addShape: (sh) => { closeInlineEdit(true); window.OverlayEditor.addShape(sh, state.ovStyle); },
             addEmojiSticker: (em) => { closeInlineEdit(true); window.OverlayEditor.addEmoji(em, state.ovStyle); },
             addPhotoSticker: (u, clip) => { closeInlineEdit(true); window.OverlayEditor.addPhotoSticker(u, clip, state.ovStyle); },
-            addRichTitle: (t) => { closeInlineEdit(true); const it = window.OverlayEditor.addText(t.text, { fontFamily: t.fontFamily, color: t.color, bold: !!t.bold, bgStyle: t.bgStyle, shadow: t.shadow, fontSize: t.fontSize, opacity: 100 }); if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); } },
+            addRichTitle: (t) => { closeInlineEdit(true); const it = window.OverlayEditor.addText(t.text, { fontFamily: t.fontFamily, color: t.color, bold: !!t.bold, bgStyle: t.bgStyle || 'none', strokeOn: !!t.strokeOn, shadow: !!t.shadow, fontSize: t.fontSize, opacity: 100 }); if (it) { const box = window.OverlayEditor.getItemScreenBox(it.id); if (box) openInlineEdit(it, box); } },
             getAutoNumTargetCount: () => getAutoNumTargets().length,
             upsertAutoNumPreview: (txt) => { closeInlineEdit(true); window.OverlayEditor.upsertAutoNum(txt, { fontFamily: state.ovStyle.fontFamily, color: state.ovStyle.color, bold: state.ovStyle.bold, bgStyle: state.ovStyle.bgStyle || 'pill', bgColor: state.ovStyle.bgColor || '', bgOpacity: state.ovStyle.bgOpacity != null ? state.ovStyle.bgOpacity : 85, shadow: state.ovStyle.shadow, opacity: state.ovStyle.opacity, lineHeight: state.ovStyle.lineHeight || 1.3 }); },
             applyAutoNumToAll: (pat) => applyAutoNumAcrossPhotos(pat),

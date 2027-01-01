@@ -243,17 +243,17 @@ window.ProStudio = (function () {
     return [
       { id: 'daily', name: '일상', pages: [
         [
-          { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
           { text: 'Roboto', fam: "'Roboto', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Inter', fam: "'Inter', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Open Sans', fam: "'Open Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
         ],
         [
-          { text: '플렉스고딕', fam: "'IBM Plex Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '고딕 A1', fam: "'Gothic A1', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '함렛명조', fam: "'Hahmlet', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '플렉스고딕', fam: "'IBM Plex Sans KR', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '고딕 A1', fam: "'Gothic A1', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '함렛명조', fam: "'Hahmlet', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
           { text: 'Poppins', fam: "'Poppins', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Lato', fam: "'Lato', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Jakarta', fam: "'Plus Jakarta Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
@@ -261,17 +261,17 @@ window.ProStudio = (function () {
       ] },
       { id: 'family', name: '가족', pages: [
         [
-          { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+          { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 28, lang: 'ko' },
           { text: 'Nunito', fam: "'Nunito', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Quicksand', fam: "'Quicksand', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
           { text: 'Lora', fam: "'Lora', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
         ],
         [
-          { text: '하이멜로디', fam: "'Hi Melody', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
-          { text: '푸어스토리', fam: "'Poor Story', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
-          { text: '싱글데이', fam: "'Single Day', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '하이멜로디', fam: "'Hi Melody', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'ko' },
+          { text: '푸어스토리', fam: "'Poor Story', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
+          { text: '싱글데이', fam: "'Single Day', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
           { text: 'Comfortaa', fam: "'Comfortaa', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
           { text: 'Fredoka', fam: "'Fredoka', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Baloo 2', fam: "'Baloo 2', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
@@ -279,17 +279,17 @@ window.ProStudio = (function () {
       ] },
       { id: 'travel', name: '여행', pages: [
         [
-          { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
           { text: 'Playfair', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
           { text: 'Bebas Neue', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
           { text: 'Oswald', fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' }
         ],
         [
-          { text: '독도체', fam: "'Dokdo', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
-          { text: '동해독도', fam: "'East Sea Dokdo', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
-          { text: '구기체', fam: "'Gugi', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '독도체', fam: "'Dokdo', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'ko' },
+          { text: '동해독도', fam: "'East Sea Dokdo', cursive", bold: false, bgStyle: 'none', shadow: false, size: 28, lang: 'ko' },
+          { text: '구기체', fam: "'Gugi', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
           { text: 'Cinzel', fam: "'Cinzel', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Abril', fam: "'Abril Fatface', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
           { text: 'Anton', fam: "'Anton', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' }
@@ -297,17 +297,17 @@ window.ProStudio = (function () {
       ] },
       { id: 'mood', name: '감성', pages: [
         [
-          { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
-          { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+          { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 28, lang: 'ko' },
+          { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'ko' },
           { text: 'Dancing', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
           { text: 'Caveat', fam: "'Caveat', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
           { text: 'Sacramento', fam: "'Sacramento', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
         ],
         [
-          { text: '산하엽', fam: "'Diphylleia', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '모이라이', fam: "'Moirai One', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '스타일리시', fam: "'Stylish', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '산하엽', fam: "'Diphylleia', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '모이라이', fam: "'Moirai One', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '스타일리시', fam: "'Stylish', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
           { text: 'Satisfy', fam: "'Satisfy', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
           { text: 'Amatic SC', fam: "'Amatic SC', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
           { text: 'Shadows', fam: "'Shadows Into Light', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' }
@@ -315,17 +315,17 @@ window.ProStudio = (function () {
       ] },
       { id: 'date', name: '날짜형', pages: [
         [
-          { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-          { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'ko' },
+          { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
           { text: 'JetBrains', fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
           { text: 'Space Mono', fam: "'Space Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
           { text: 'Montserrat', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
         ],
         [
-          { text: '나눔코딩', fam: "'Nanum Gothic Coding', monospace", bold: false, bgStyle: 'stroke', shadow: false, size: 21, lang: 'ko' },
-          { text: '오르빗', fam: "'Orbit', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 21, lang: 'ko' },
-          { text: '흑백사진', fam: "'Black And White Picture', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '나눔코딩', fam: "'Nanum Gothic Coding', monospace", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'ko' },
+          { text: '오르빗', fam: "'Orbit', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'ko' },
+          { text: '흑백사진', fam: "'Black And White Picture', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
           { text: 'Plex Mono', fam: "'IBM Plex Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
           { text: 'Fira Code', fam: "'Fira Code', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
           { text: 'Inconsolata', fam: "'Inconsolata', monospace", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
@@ -333,17 +333,17 @@ window.ProStudio = (function () {
       ] },
       { id: 'anniv', name: '기념일', pages: [
         [
-          { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-          { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
-          { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+          { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'ko' },
+          { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'ko' },
+          { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'ko' },
           { text: 'Pacifico', fam: "'Pacifico', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
           { text: 'Great Vibes', fam: "'Great Vibes', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
           { text: 'Righteous', fam: "'Righteous', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
         ],
         [
-          { text: '베이글팻', fam: "'Bagel Fat One', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
-          { text: '가석체', fam: "'Gasoek One', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
-          { text: '기랑해랑', fam: "'Kirang Haerang', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+          { text: '베이글팻', fam: "'Bagel Fat One', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
+          { text: '가석체', fam: "'Gasoek One', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'ko' },
+          { text: '기랑해랑', fam: "'Kirang Haerang', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'ko' },
           { text: 'Lobster', fam: "'Lobster', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
           { text: 'Marker', fam: "'Permanent Marker', cursive", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
           { text: 'Bangers', fam: "'Bangers', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
@@ -799,23 +799,33 @@ window.ProStudio = (function () {
       const d = activeStripDrag; activeStripDrag = null;
       const isSnap = d.el.classList.contains('ps-font-carousel');
       d.el.classList.remove('is-grabbing');
-      if (d.moved && isSnap) snapCarouselPage(d.el, d.startSL);
-      if (d.moved) { d.el._pbSuppressClick = true; setTimeout(() => { d.el._pbSuppressClick = false; }, 60); }
+      if (d.moved) { d.el._pbGuardUntil = Date.now() + 260; if (isSnap) snapCarouselPage(d.el, d.startSL); }
     };
     window.addEventListener('pointerup', endDrag, { passive: true });
     window.addEventListener('pointercancel', endDrag, { passive: true });
+    window.addEventListener('blur', endDrag, { passive: true });
   }
   function bindMouseDragScroll(stripEl) {
     if (!stripEl || stripEl._pbDragBound) return;
     stripEl._pbDragBound = true;
     ensureStripGlobalListeners();
+    let tStartX = 0, tStartY = 0;
+    stripEl.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length === 1) { tStartX = e.touches[0].clientX; tStartY = e.touches[0].clientY; }
+    }, { passive: true });
+    stripEl.addEventListener('touchmove', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      if (Math.hypot(e.touches[0].clientX - tStartX, e.touches[0].clientY - tStartY) >= 8) stripEl._pbGuardUntil = Date.now() + 260;
+    }, { passive: true });
+    stripEl.addEventListener('scroll', () => { stripEl._pbGuardUntil = Date.now() + 240; }, { passive: true });
     stripEl.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || e.button !== 0) return;
+      if (activeStripDrag && activeStripDrag.el) activeStripDrag.el.classList.remove('is-grabbing');
       activeStripDrag = { el: stripEl, startX: e.clientX, startSL: stripEl.scrollLeft, moved: false };
       stripEl.classList.add('is-grabbing');
     });
     stripEl.addEventListener('click', (e) => {
-      if (stripEl._pbSuppressClick) { stripEl._pbSuppressClick = false; e.preventDefault(); e.stopPropagation(); }
+      if (Date.now() < (stripEl._pbGuardUntil || 0)) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     stripEl.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && stripEl.scrollWidth > stripEl.clientWidth) {
@@ -1541,7 +1551,7 @@ window.ProStudio = (function () {
     if (!ensureReady() || !hooks || !hooks.addRichTitle) return;
     const keepCol = (hooks && hooks.getCurrentTextColor && hooks.getCurrentTextColor()) || '#ef4444';
     loadFontLazy(preset.fam).then(() => {
-      hooks.addRichTitle({ text: preset.text, fontFamily: preset.fam, color: keepCol, bold: !!preset.bold, bgStyle: preset.bgStyle || 'stroke', shadow: !!preset.shadow, fontSize: preset.size || 22 });
+      hooks.addRichTitle({ text: preset.text, fontFamily: preset.fam, color: keepCol, bold: !!preset.bold, bgStyle: preset.bgStyle || 'none', strokeOn: false, shadow: !!preset.shadow, fontSize: preset.size || 22 });
       toast('글꼴 문구 추가됨 · 좌상단 [T]로 자유 편집');
     });
   }

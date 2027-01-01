@@ -2148,7 +2148,6 @@ body[data-skin-dark="1"] .ov-3d-btn.active {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
@@ -2156,7 +2155,6 @@ body[data-skin-dark="1"] .ov-3d-btn.active {
 }
 .ps-font-carousel.is-grabbing {
   scroll-snap-type: none !important;
-  scroll-behavior: auto !important;
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
@@ -2167,7 +2165,6 @@ body[data-skin-dark="1"] .ov-3d-btn.active {
   min-width: 0;
   box-sizing: border-box;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 
 /* 2) 글꼴 선택 팝업(#fontModal) 하단 페이지 번호 바 */
@@ -2246,3 +2243,50 @@ body.font-modal-lock #ovToolsScroll {
   touch-action: pan-y;
 }
 /* === PICBOX_V289_END === */
+
+/* === PICBOX_V2811_START === */
+/* 2) 변곡점 버튼 배경·테두리 주변 워드바(.ov-wb-btn)와 100% 통일 */
+.ov-wb-btn.ov-wb-curve {
+  min-width: 26px !important;
+  height: 24px !important;
+  padding: 0 4px !important;
+  border: 1px solid var(--pb-bd, #cbd5e1) !important;
+  border-radius: 6px !important;
+  background: var(--pb-ctrl-bg, #ffffff) !important;
+  color: var(--pb-txt, #1e293b) !important;
+  box-shadow: none !important;
+}
+.ov-wb-btn.ov-wb-curve.active,
+body[data-skin-dark="1"] .ov-wb-btn.ov-wb-curve.active {
+  background: var(--tool-soft) !important;
+  border-color: var(--tool-acc) !important;
+  color: var(--tool-txt) !important;
+  box-shadow: inset 0 0 0 1.2px var(--tool-acc) !important;
+}
+.ov-wb-btn.ov-wb-curve .ov-wcurve-wrap,
+.ov-wb-btn.ov-wb-curve.active .ov-wcurve-wrap,
+body[data-skin-dark="1"] .ov-wb-btn.ov-wb-curve .ov-wcurve-wrap,
+body[data-skin-dark="1"] .ov-wb-btn.ov-wb-curve.active .ov-wcurve-wrap {
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ov-wb-btn.ov-wb-curve.has-curve .ov-wcurve-wrap::after {
+  top: -2px;
+  right: -3px;
+}
+
+/* 3) 텍스트 배경/그림자 2그룹 양 끝 버튼 둥근 모서리 완벽 밀착 */
+#ovTextBgGroup .ov-seg-trio > .ov-seg-btn:first-child {
+  border-radius: 5px 0 0 5px !important;
+}
+#ovTextBgGroup .ov-seg-trio > .ov-seg-btn:last-child,
+#ovTextBgGroup .ov-seg-trio > .ov-sh-pill:last-child {
+  border-radius: 0 5px 5px 0 !important;
+}
+#ovTextBgGroup .ov-seg-trio > .ov-seg-btn:not(:first-child):not(:last-child) {
+  border-radius: 0 !important;
+}
+/* === PICBOX_V2811_END === */
