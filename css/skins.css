@@ -2290,3 +2290,213 @@ body[data-skin-dark="1"] .ov-wb-btn.ov-wb-curve.active .ov-wcurve-wrap {
   border-radius: 0 !important;
 }
 /* === PICBOX_V2811_END === */
+
+/* === PICBOX_V2812_START === */
+/* 1) 01~05 카드 제목 아주 약간 강조 + 테마별 글꼴 시각 크기 정밀 보정 */
+.card[data-step] .card-title {
+  font-family: var(--pb-title-font, inherit);
+  font-size: var(--pb-title-sz, 15.2px);
+  font-weight: var(--pb-title-wt, 800);
+  letter-spacing: var(--pb-title-ls, -0.2px);
+  line-height: 1.18;
+  text-shadow: var(--pb-head-ts, 0 0.6px 0 rgba(255,255,255,.46));
+}
+body[data-skin-dark="1"] .card[data-step] .card-title {
+  text-shadow: var(--pb-head-ts, 0 1px 2px rgba(0,0,0,.44));
+}
+@media (max-width: 360px) {
+  .card[data-step] .card-title {
+    font-size: calc(var(--pb-title-sz, 15.2px) - 1.3px);
+  }
+}
+
+/* 2) 스튜디오 10종 감성 폰트 매칭 */
+body[data-skin="darkroom"] { --pb-title-font:"Noto Serif KR",serif; --pb-title-sz:15.2px; --pb-title-ls:0px; }
+body[data-skin="minimal"]  { --pb-title-font:"IBM Plex Sans KR",sans-serif; --pb-title-sz:15px; --pb-title-ls:-0.3px; }
+body[data-skin="vintage"]  { --pb-title-font:"Gowun Batang",serif; --pb-title-sz:15.5px; --pb-title-ls:0px; }
+body[data-skin="family"]   { --pb-num-font:"Nunito",sans-serif; --pb-title-font:"Jua",sans-serif; --pb-title-sz:16px; --pb-title-wt:400; --pb-title-ls:0.1px; }
+body[data-skin="pastel"]   { --pb-num-font:"Quicksand",sans-serif; --pb-title-font:"Gowun Dodum",sans-serif; --pb-title-sz:15.4px; }
+body[data-skin="season"]   { --pb-title-font:"Gowun Dodum",sans-serif; --pb-title-sz:15.4px; }
+body[data-skin="cinema"]   { --pb-title-font:"Hahmlet",serif; --pb-title-sz:15.2px; --pb-title-ls:0px; }
+body[data-skin="booth"]    { --pb-num-font:"Fredoka",sans-serif; --pb-title-font:"Sunflower",sans-serif; --pb-title-sz:15.6px; }
+body[data-skin="gallery"]  { --pb-num-font:"Cinzel",serif; --pb-title-font:"Noto Serif KR",serif; --pb-title-sz:15.4px; --pb-title-ls:0.2px; }
+body[data-skin="darkpro"]  { --pb-title-font:"IBM Plex Sans KR",sans-serif; --pb-title-sz:15px; }
+
+/* 3) 화실 10종 감성 폰트 + 수채 파스텔(t_brushed) 리디자인 */
+body[data-skin="t_neumorph"]   { --pb-num-font:"Plus Jakarta Sans",sans-serif; --pb-title-font:"Gowun Dodum",sans-serif; --pb-title-sz:15.4px; }
+body[data-skin="t_glass"]      { --pb-num-font:"Playfair Display",serif; --pb-title-font:"Diphylleia",serif; --pb-title-sz:15.6px; --pb-title-ls:0.1px; }
+body[data-skin="t_ceramic"]    { --pb-num-font:"Lora",serif; --pb-title-font:"Gowun Batang",serif; --pb-title-sz:15.5px; }
+body[data-skin="t_kraft"]      { --pb-num-font:"Caveat",cursive; --pb-title-font:"Nanum Pen Script",cursive; --pb-title-sz:18.4px; --pb-title-wt:400; --pb-title-ls:0.3px; }
+body[data-skin="t_stitch"]     { --pb-num-font:"Lora",serif; --pb-title-font:"Nanum Myeongjo",serif; --pb-title-sz:15.4px; }
+body[data-skin="t_camleather"] { --pb-num-font:"Playfair Display",serif; --pb-title-font:"Song Myung",serif; --pb-title-sz:16px; --pb-title-wt:400; }
+body[data-skin="t_champagne"]  { --pb-num-font:"Cinzel",serif; --pb-title-font:"Noto Serif KR",serif; --pb-title-sz:15.4px; }
+body[data-skin="t_copper"]     { --pb-num-font:"Cinzel",serif; --pb-title-font:"Hahmlet",serif; --pb-title-sz:15.2px; }
+body[data-skin="t_concrete"]   { --pb-num-font:"Oswald",sans-serif; --pb-title-font:"Do Hyeon",sans-serif; --pb-title-sz:16px; --pb-title-wt:400; }
+body[data-skin="t_brushed"] {
+  --pb-bg:#f4eef8; --pb-tex-bg:radial-gradient(circle at 16% 14%,rgba(249,213,229,.74),transparent 46%),radial-gradient(circle at 86% 24%,rgba(202,228,252,.72),transparent 48%),radial-gradient(circle at 50% 90%,rgba(246,232,198,.66),transparent 52%),#f7f3fa;
+  --pb-card:rgba(255,253,255,.92); --pb-head:#f3e8f8; --pb-head-bg:linear-gradient(135deg,#fae8f2 0%,#eae8fb 52%,#e4f1fc 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.88); --pb-head-txt:#46305c; --pb-head-sub:#72528f; --pb-head-ts:0 1px 0 rgba(255,255,255,.7);
+  --pb-bd:#d9c8e8; --pb-card-bd:1.4px solid #dfd0ec; --pb-card-sh:0 4px 14px rgba(102,74,132,.11);
+  --pb-ctrl-bg:#faf6fd; --pb-input-bg:#ffffff; --pb-pv-bg:#f4edf9;
+  --pb-acc:#8b5cb8; --pb-acc-hi:#6f429c; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(139,92,184,.12); --pb-acc-bd:#cbb2e2;
+  --pb-txt:#362547; --pb-sub:#6f5b84; --pb-sum:rgba(82,60,104,.70); --pb-rad:13px;
+  --pb-num-font:"Dancing Script",cursive; --pb-title-font:"Nanum Brush Script",cursive; --pb-title-sz:18.6px; --pb-title-wt:400; --pb-title-ls:0.3px;
+  --pb-pill-bg:rgba(139,92,184,.16); --pb-pill-txt:#6f429c; --pb-pill-bd:rgba(139,92,184,.38);
+  --pb-sig:rgba(111,66,156,.52); --pb-verse-txt:rgba(70,48,92,.76); --pb-verse-ref:#7c4da8;
+}
+
+/* 4) 풍경 10종 감성 색감 + 전용 폰트 완성 */
+body[data-skin="t_titanium"] {
+  --pb-bg:#e5eef6; --pb-tex-bg:linear-gradient(180deg,#d8e6f3 0%,#edf3f9 55%,#f6f8fb 100%);
+  --pb-card:#f9fbfd; --pb-head:#dce8f3; --pb-head-bg:linear-gradient(135deg,#d6e5f3 0%,#eaf2f8 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.85); --pb-head-txt:#1e354c; --pb-head-sub:#476684; --pb-head-ts:0 1px 0 rgba(255,255,255,.7);
+  --pb-bd:#bfd2e5; --pb-card-bd:1.4px solid #c3d6e8; --pb-card-sh:0 4px 12px rgba(30,53,76,.09);
+  --pb-ctrl-bg:#f2f6fa; --pb-input-bg:#ffffff; --pb-pv-bg:#eef4f9;
+  --pb-acc:#467199; --pb-acc-hi:#31587d; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(70,113,153,.13); --pb-acc-bd:#adc6de;
+  --pb-txt:#1c3044; --pb-sub:#556e87; --pb-sum:rgba(46,72,98,.70); --pb-rad:11px;
+  --pb-num-font:"Montserrat",sans-serif; --pb-title-font:"Gowun Dodum",sans-serif; --pb-title-sz:15.4px;
+  --pb-pill-bg:rgba(70,113,153,.15); --pb-pill-txt:#2c5275; --pb-pill-bd:rgba(70,113,153,.36);
+  --pb-sig:rgba(49,88,125,.52); --pb-verse-txt:rgba(30,53,76,.76); --pb-verse-ref:#3a648c;
+}
+body[data-skin="t_gunmetal"] {
+  --pb-bg:#0d1324; --pb-tex-bg:radial-gradient(circle at 22% 18%,rgba(148,184,255,.18),transparent 32%),radial-gradient(circle at 80% 12%,rgba(196,181,253,.14),transparent 28%),linear-gradient(180deg,#111a33 0%,#0a0f1e 100%);
+  --pb-card:#141d34; --pb-head:#1a2645; --pb-head-bg:linear-gradient(135deg,#1d2b4e 0%,#121b33 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(196,216,255,.14); --pb-head-ol:none; --pb-head-txt:#e8f0ff; --pb-head-sub:#9eb6e4; --pb-head-ts:0 1px 3px rgba(0,0,0,.55);
+  --pb-bd:#2d3f6b; --pb-card-sh:0 6px 16px rgba(4,8,20,.60);
+  --pb-ctrl-bg:#10182c; --pb-input-bg:#0b1121; --pb-pv-bg:#0b1121;
+  --pb-acc:#6b93e6; --pb-acc-hi:#a6c3ff; --pb-acc-txt:#091020; --pb-acc-soft:rgba(107,147,230,.20); --pb-acc-bd:rgba(148,184,255,.45);
+  --pb-txt:#e6eeff; --pb-sub:#93a8d0; --pb-sum:rgba(210,224,255,.60); --pb-rad:10px;
+  --pb-num-font:"Cinzel",serif; --pb-title-font:"Hahmlet",serif; --pb-title-sz:15.3px;
+  --pb-pill-bg:rgba(148,184,255,.16); --pb-pill-txt:#bdd4ff; --pb-pill-bd:rgba(148,184,255,.42);
+  --pb-sig:rgba(180,204,255,.52); --pb-verse-txt:rgba(214,228,255,.78); --pb-verse-ref:#a6c3ff;
+}
+body[data-skin="t_vumeter"] {
+  --pb-bg:#21130d; --pb-tex-bg:radial-gradient(circle at 50% 0%,rgba(244,132,74,.28),transparent 46%),linear-gradient(180deg,#301a11 0%,#180e0a 100%);
+  --pb-card:#291811; --pb-head:#c86a3a; --pb-head-bg:linear-gradient(135deg,#f6b878 0%,#d97642 52%,#9e4527 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,232,196,.62); --pb-head-txt:#2b1106; --pb-head-sub:#4f210e; --pb-head-ts:0 1px 0 rgba(255,230,194,.42);
+  --pb-bd:#7d4428; --pb-card-sh:0 6px 16px rgba(10,4,2,.58);
+  --pb-ctrl-bg:#21130d; --pb-input-bg:#170d09; --pb-pv-bg:#170d09;
+  --pb-acc:#e88547; --pb-acc-hi:#ffbe85; --pb-acc-txt:#240e04; --pb-acc-soft:rgba(232,133,71,.20); --pb-acc-bd:rgba(255,178,120,.46);
+  --pb-txt:#fce8d5; --pb-sub:#cfa284; --pb-sum:rgba(250,214,182,.60); --pb-rad:10px;
+  --pb-num-font:"Playfair Display",serif; --pb-title-font:"Song Myung",serif; --pb-title-sz:16px; --pb-title-wt:400;
+  --pb-pill-bg:#3d1909; --pb-pill-txt:#ffd09e; --pb-pill-bd:#8a4928;
+  --pb-sig:rgba(255,204,160,.52); --pb-verse-txt:rgba(255,218,186,.76); --pb-verse-ref:#ffbe85;
+}
+body[data-skin="t_stainless"] {
+  --pb-bg:#e2f3fa; --pb-tex-bg:linear-gradient(180deg,#cdeaf7 0%,#e7f6fc 55%,#f4fbfe 100%);
+  --pb-card:#f9fdff; --pb-head:#cceaf7; --pb-head-bg:linear-gradient(120deg,#bce3f5 0%,#dff3fb 55%,#c5e9f8 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.88); --pb-head-txt:#0e3d56; --pb-head-sub:#1d6588; --pb-head-ts:0 1px 0 rgba(255,255,255,.72);
+  --pb-bd:#a5d4e9; --pb-card-bd:1.4px solid #a8d7ec; --pb-card-sh:0 4px 12px rgba(14,82,116,.10);
+  --pb-ctrl-bg:#eff8fc; --pb-input-bg:#ffffff; --pb-pv-bg:#eaf6fb;
+  --pb-acc:#1278a8; --pb-acc-hi:#0c5f87; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(18,120,168,.12); --pb-acc-bd:#8bc7e3;
+  --pb-txt:#103447; --pb-sub:#426f85; --pb-sum:rgba(24,78,104,.70); --pb-rad:11px;
+  --pb-num-font:"Plus Jakarta Sans",sans-serif; --pb-title-font:"Gowun Dodum",sans-serif; --pb-title-sz:15.4px;
+  --pb-pill-bg:rgba(18,120,168,.14); --pb-pill-txt:#0c5f87; --pb-pill-bd:rgba(18,120,168,.35);
+  --pb-sig:rgba(18,100,142,.52); --pb-verse-txt:rgba(16,62,88,.76); --pb-verse-ref:#1278a8;
+}
+body[data-skin="t_pcb"] {
+  --pb-bg:#0c2218; --pb-tex-bg:radial-gradient(circle at 20% 10%,rgba(68,158,112,.22),transparent 42%),linear-gradient(180deg,#123123 0%,#081911 100%);
+  --pb-card:#122c20; --pb-head:#183d2c; --pb-head-bg:linear-gradient(135deg,#1d4b36 0%,#123123 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(162,232,194,.18); --pb-head-txt:#def8e8; --pb-head-sub:#98d9b4; --pb-head-ts:0 1px 3px rgba(0,0,0,.5);
+  --pb-bd:#2d664a; --pb-card-sh:0 6px 16px rgba(2,14,8,.58);
+  --pb-ctrl-bg:#0e241a; --pb-input-bg:#091a12; --pb-pv-bg:#091a12;
+  --pb-acc:#58b884; --pb-acc-hi:#93e5b7; --pb-acc-txt:#072013; --pb-acc-soft:rgba(88,184,132,.19); --pb-acc-bd:rgba(130,218,168,.44);
+  --pb-txt:#e2f6ea; --pb-sub:#8fc2a5; --pb-sum:rgba(202,240,218,.60); --pb-rad:10px;
+  --pb-num-font:"Lora",serif; --pb-title-font:"Diphylleia",serif; --pb-title-sz:15.6px;
+  --pb-pill-bg:rgba(88,184,132,.18); --pb-pill-txt:#a6ecc4; --pb-pill-bd:rgba(130,218,168,.42);
+  --pb-sig:rgba(162,226,188,.52); --pb-verse-txt:rgba(208,242,222,.76); --pb-verse-ref:#93e5b7;
+}
+body[data-skin="t_carbon"] {
+  --pb-bg:#1a1c20; --pb-tex-bg:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1.8px) 0 0/5px 5px,radial-gradient(rgba(0,0,0,.38) 1px,transparent 1.8px) 2.5px 2.5px/5px 5px,#1d2025;
+  --pb-card:#23272d; --pb-head:#2c3139; --pb-head-bg:linear-gradient(135deg,#343a43 0%,#23272d 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,255,255,.12); --pb-head-txt:#f2f4f7; --pb-head-sub:#b5bcc6; --pb-head-ts:0 1px 2px rgba(0,0,0,.55);
+  --pb-bd:#444b55; --pb-card-sh:0 6px 15px rgba(0,0,0,.58);
+  --pb-ctrl-bg:#1b1e23; --pb-input-bg:#14161a; --pb-pv-bg:#14161a;
+  --pb-acc:#ef8a35; --pb-acc-hi:#ffb26b; --pb-acc-txt:#1f1104; --pb-acc-soft:rgba(239,138,53,.19); --pb-acc-bd:rgba(255,178,107,.45);
+  --pb-txt:#eef0f4; --pb-sub:#9ea6b2; --pb-sum:rgba(224,228,236,.58); --pb-rad:9px;
+  --pb-num-font:"Oswald",sans-serif; --pb-title-font:"Gothic A1",sans-serif; --pb-title-sz:15.2px;
+  --pb-pill-bg:rgba(239,138,53,.20); --pb-pill-txt:#ffb978; --pb-pill-bd:rgba(255,178,107,.45);
+  --pb-sig:rgba(218,224,232,.50); --pb-verse-txt:rgba(228,232,238,.74); --pb-verse-ref:#ffb26b;
+}
+body[data-skin="t_segled"] {
+  --pb-bg:#211210; --pb-tex-bg:radial-gradient(circle at 80% 15%,rgba(214,82,58,.24),transparent 42%),linear-gradient(180deg,#2e1714 0%,#170c0b 100%);
+  --pb-card:#2a1714; --pb-head:#45201a; --pb-head-bg:linear-gradient(135deg,#662920 0%,#3a1813 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,196,176,.22); --pb-head-txt:#ffe4da; --pb-head-sub:#f0a892; --pb-head-ts:0 1px 3px rgba(0,0,0,.55);
+  --pb-bd:#6e362c; --pb-card-sh:0 6px 16px rgba(10,3,2,.60);
+  --pb-ctrl-bg:#22120f; --pb-input-bg:#180c0a; --pb-pv-bg:#180c0a;
+  --pb-acc:#e06348; --pb-acc-hi:#ff9b82; --pb-acc-txt:#240a05; --pb-acc-soft:rgba(224,99,72,.20); --pb-acc-bd:rgba(255,155,130,.46);
+  --pb-txt:#fce8e2; --pb-sub:#cfa095; --pb-sum:rgba(248,208,196,.60); --pb-rad:10px;
+  --pb-num-font:"Lora",serif; --pb-title-font:"Gowun Batang",serif; --pb-title-sz:15.5px;
+  --pb-pill-bg:rgba(224,99,72,.22); --pb-pill-txt:#ffb09c; --pb-pill-bd:rgba(255,155,130,.45); --pb-pill-ts:none;
+  --pb-sig:rgba(246,194,180,.52); --pb-verse-txt:rgba(252,216,206,.76); --pb-verse-ref:#ff9b82;
+}
+body[data-skin="t_diamond"] {
+  --pb-bg:#eaf1f9; --pb-tex-bg:radial-gradient(circle at 18% 12%,rgba(255,255,255,.92),transparent 42%),linear-gradient(180deg,#dde9f7 0%,#eef4fb 55%,#f8fbff 100%);
+  --pb-card:#ffffff; --pb-head:#e0ecf8; --pb-head-bg:linear-gradient(135deg,#eef5fc 0%,#d7e6f5 100%);
+  --pb-head-sh:inset 0 1px 0 #ffffff; --pb-head-txt:#1a3350; --pb-head-sub:#42678f; --pb-head-ts:0 1px 0 rgba(255,255,255,.85);
+  --pb-bd:#c2d7ec; --pb-card-bd:1.4px solid #c7dbee; --pb-card-sh:0 4px 12px rgba(26,51,80,.08);
+  --pb-ctrl-bg:#f4f8fc; --pb-input-bg:#ffffff; --pb-pv-bg:#eff5fb;
+  --pb-acc:#356ba3; --pb-acc-hi:#245285; --pb-acc-txt:#ffffff; --pb-acc-soft:rgba(53,107,163,.11); --pb-acc-bd:#abc7e3;
+  --pb-txt:#182e46; --pb-sub:#516d8a; --pb-sum:rgba(40,68,98,.68); --pb-rad:12px;
+  --pb-num-font:"Montserrat",sans-serif; --pb-title-font:"IBM Plex Sans KR",sans-serif; --pb-title-sz:15px;
+  --pb-pill-bg:rgba(53,107,163,.13); --pb-pill-txt:#245285; --pb-pill-bd:rgba(53,107,163,.34);
+  --pb-sig:rgba(42,84,128,.50); --pb-verse-txt:rgba(24,52,82,.74); --pb-verse-ref:#356ba3;
+}
+body[data-skin="t_scope"] {
+  --pb-bg:#081e22; --pb-tex-bg:radial-gradient(circle at 75% 15%,rgba(107,227,212,.18),transparent 36%),linear-gradient(180deg,#0c2b30 0%,#061619 100%);
+  --pb-card:#0e292e; --pb-head:#13383f; --pb-head-bg:linear-gradient(135deg,#184750 0%,#0f3036 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(148,242,232,.18); --pb-head-txt:#dafaf6; --pb-head-sub:#8adcd2; --pb-head-ts:0 1px 3px rgba(0,0,0,.5);
+  --pb-bd:#255f68; --pb-card-sh:0 6px 16px rgba(2,12,14,.58);
+  --pb-ctrl-bg:#0a2226; --pb-input-bg:#07181b; --pb-pv-bg:#07181b;
+  --pb-acc:#48c9bc; --pb-acc-hi:#8cf0e5; --pb-acc-txt:#052124; --pb-acc-soft:rgba(72,201,188,.18); --pb-acc-bd:rgba(122,232,220,.44);
+  --pb-txt:#dff8f5; --pb-sub:#88beb8; --pb-sum:rgba(198,244,238,.60); --pb-rad:10px;
+  --pb-num-font:"Playfair Display",serif; --pb-title-font:"Noto Serif KR",serif; --pb-title-sz:15.3px;
+  --pb-pill-bg:rgba(72,201,188,.18); --pb-pill-txt:#9cf5eb; --pb-pill-bd:rgba(122,232,220,.42); --pb-pill-ts:none;
+  --pb-sig:rgba(156,232,224,.50); --pb-verse-txt:rgba(202,244,240,.76); --pb-verse-ref:#8cf0e5;
+}
+body[data-skin="t_nixie"] {
+  --pb-bg:#1a110b; --pb-tex-bg:radial-gradient(ellipse at 50% 25%,rgba(255,146,66,.22),transparent 54%),linear-gradient(180deg,#26170e 0%,#120b07 100%);
+  --pb-card:#23160e; --pb-head:#3a2213; --pb-head-bg:linear-gradient(135deg,#4f2d18 0%,#2d1a0e 100%);
+  --pb-head-sh:inset 0 1px 0 rgba(255,204,154,.22); --pb-head-txt:#ffe6cc; --pb-head-sub:#f2b480; --pb-head-ts:0 1px 3px rgba(0,0,0,.55);
+  --pb-bd:#6b3e22; --pb-card-sh:0 6px 16px rgba(10,5,2,.60);
+  --pb-ctrl-bg:#1c110b; --pb-input-bg:#140c07; --pb-pv-bg:#140c07;
+  --pb-acc:#f28c38; --pb-acc-hi:#ffba7a; --pb-acc-txt:#241004; --pb-acc-soft:rgba(242,140,56,.20); --pb-acc-bd:rgba(255,176,108,.46);
+  --pb-txt:#fce9d6; --pb-sub:#cfa482; --pb-sum:rgba(250,214,184,.60); --pb-rad:12px;
+  --pb-num-font:"Oswald",sans-serif; --pb-title-font:"Sunflower",sans-serif; --pb-title-sz:15.6px;
+  --pb-pill-bg:rgba(242,140,56,.20); --pb-pill-txt:#ffc28a; --pb-pill-bd:rgba(255,176,108,.45); --pb-pill-ts:none;
+  --pb-sig:rgba(246,196,154,.52); --pb-verse-txt:rgba(252,218,188,.76); --pb-verse-ref:#ffba7a;
+}
+
+/* 5) 리디자인 11종 스와치 & 상단 5기능바 아이콘 배지 고대비 동기화 */
+.skin-opt-ico[data-sw="t_brushed"], body.unlocked .q-skin-wrap[data-sw="t_brushed"]     { background:linear-gradient(135deg,#fae8f2,#dbeafe); color:#6f429c; border-color:#cbb2e2; }
+.skin-opt-ico[data-sw="t_titanium"], body.unlocked .q-skin-wrap[data-sw="t_titanium"]   { background:linear-gradient(135deg,#d6e5f3,#f4f8fc); color:#2c5275; border-color:#adc6de; }
+.skin-opt-ico[data-sw="t_gunmetal"], body.unlocked .q-skin-wrap[data-sw="t_gunmetal"]   { background:linear-gradient(135deg,#1d2b4e,#0d1324); color:#bdd4ff; border-color:#4b67a8; }
+.skin-opt-ico[data-sw="t_vumeter"], body.unlocked .q-skin-wrap[data-sw="t_vumeter"]     { background:linear-gradient(135deg,#f6b878,#a84c2a); color:#2b1106; border-color:#8a4928; }
+.skin-opt-ico[data-sw="t_stainless"], body.unlocked .q-skin-wrap[data-sw="t_stainless"] { background:linear-gradient(135deg,#bce3f5,#eef8fc); color:#0c5f87; border-color:#8bc7e3; }
+.skin-opt-ico[data-sw="t_pcb"], body.unlocked .q-skin-wrap[data-sw="t_pcb"]             { background:linear-gradient(135deg,#1d4b36,#0c2218); color:#93e5b7; border-color:#3d8462; }
+.skin-opt-ico[data-sw="t_carbon"], body.unlocked .q-skin-wrap[data-sw="t_carbon"]       { background:linear-gradient(135deg,#343a43,#1a1c20); color:#ffb26b; border-color:#68717e; }
+.skin-opt-ico[data-sw="t_segled"], body.unlocked .q-skin-wrap[data-sw="t_segled"]       { background:linear-gradient(135deg,#662920,#211210); color:#ff9b82; border-color:#8c4235; }
+.skin-opt-ico[data-sw="t_diamond"], body.unlocked .q-skin-wrap[data-sw="t_diamond"]     { background:linear-gradient(135deg,#eef5fc,#cde0f3); color:#245285; border-color:#abc7e3; }
+.skin-opt-ico[data-sw="t_scope"], body.unlocked .q-skin-wrap[data-sw="t_scope"]         { background:linear-gradient(135deg,#184750,#081e22); color:#8cf0e5; border-color:#347c88; }
+.skin-opt-ico[data-sw="t_nixie"], body.unlocked .q-skin-wrap[data-sw="t_nixie"]         { background:linear-gradient(135deg,#4f2d18,#1a110b); color:#ffba7a; border-color:#8a522e; }
+
+/* 라이트 전환 4종(수채·새벽안개·푸른동해·겨울설원) 상단 도움말·나가기 밝은 고대비 교정 */
+body.unlocked[data-skin="t_brushed"] .quick-icon-btn .q-help-wrap,
+body.unlocked[data-skin="t_titanium"] .quick-icon-btn .q-help-wrap,
+body.unlocked[data-skin="t_stainless"] .quick-icon-btn .q-help-wrap,
+body.unlocked[data-skin="t_diamond"] .quick-icon-btn .q-help-wrap {
+  background: var(--pb-acc-soft); border-color: var(--pb-acc-bd); color: var(--pb-acc-hi);
+}
+body.unlocked[data-skin="t_brushed"] .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_titanium"] .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_stainless"] .quick-icon-btn .q-logout-wrap,
+body.unlocked[data-skin="t_diamond"] .quick-icon-btn .q-logout-wrap {
+  background: #fef2f2; border-color: #fecaca; color: #dc2626;
+}
+body.unlocked[data-skin="t_brushed"] .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_titanium"] .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_stainless"] .quick-icon-btn.logout-btn .q-icon-lbl,
+body.unlocked[data-skin="t_diamond"] .quick-icon-btn.logout-btn .q-icon-lbl {
+  color: #dc2626; text-shadow: none;
+}
+/* === PICBOX_V2812_END === */

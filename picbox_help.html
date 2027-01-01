@@ -4,7 +4,7 @@
   <meta charset='UTF-8' />
   <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover' />
   <meta http-equiv='Content-Security-Policy' content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>PicBox 사용설명서 v2.8.11</title>
+  <title>PicBox 사용설명서 v2.8.13</title>
   <link rel='icon' type='image/png' href='./picbox_logo.png' />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -42,24 +42,24 @@
     body[data-skin^='t_'] { --pb-bg:#181c22; --pb-surf:#222830; --pb-head:rgba(24,28,34,.92); --pb-line:rgba(255,255,255,.11); --pb-acc:#d4af5f; --pb-acc-soft:rgba(212,175,95,.18); --pb-txt:#e8edf2; --pb-sub:#aab5c2; --pb-th-bg:#14181e; --pb-tip-bg:rgba(255,255,255,.05); }
     body[data-skin='t_neumorph']   { --pb-bg:#e4e8ef; --pb-surf:#edf0f6; --pb-head:rgba(228,232,239,.92); --pb-line:rgba(90,114,232,.14); --pb-acc:#5a72e8; --pb-acc-soft:rgba(90,114,232,.12); --pb-txt:#364154; --pb-sub:#5c687e; --pb-th-bg:#dfe4ec; --pb-tip-bg:rgba(90,114,232,.07); }
     body[data-skin='t_glass']      { --pb-tex-bg:linear-gradient(160deg,#3a2cc6,#6a32cc 52%,#262064); --pb-surf:rgba(22,20,56,.62); --pb-head:rgba(26,22,68,.84); --pb-line:rgba(255,255,255,.19); --pb-acc:#7dd3fc; --pb-acc-soft:rgba(56,189,248,.22); --pb-txt:#f8fafc; --pb-sub:#dbe4f6; --pb-th-bg:rgba(12,12,38,.55); --pb-tip-bg:rgba(255,255,255,.09); }
-    body[data-skin='t_brushed']    { --pb-bg:#1c1f23; --pb-surf:#252930; --pb-head:rgba(28,31,35,.92); --pb-acc:#ff6b47; --pb-acc-soft:rgba(255,90,54,.19); --pb-txt:#e6e9ed; --pb-sub:#acb4bf; }
+    body[data-skin='t_brushed']    { --pb-bg:#f4eef8; --pb-tex-bg:linear-gradient(135deg,#fae8f2,#eae8fb 52%,#e4f1fc); --pb-surf:#fcf9ff; --pb-head:rgba(244,238,248,.92); --pb-line:rgba(139,92,184,.16); --pb-acc:#8b5cb8; --pb-acc-soft:rgba(139,92,184,.12); --pb-txt:#362547; --pb-sub:#6f5b84; --pb-th-bg:#f2e9fa; --pb-tip-bg:rgba(139,92,184,.07); }
     body[data-skin='t_camleather'] { --pb-bg:#241e1c; --pb-surf:#2c2523; --pb-head:rgba(36,30,28,.92); --pb-acc:#e85b4d; --pb-acc-soft:rgba(232,91,77,.20); --pb-txt:#efe9e2; --pb-sub:#bbb0a6; }
     body[data-skin='t_kraft']      { --pb-bg:#cfa972; --pb-surf:#f6e8cb; --pb-head:rgba(207,169,114,.94); --pb-line:rgba(138,90,31,.20); --pb-acc:#8a5a1f; --pb-acc-soft:rgba(138,90,31,.14); --pb-txt:#422b12; --pb-sub:#6f5333; --pb-th-bg:#efe0be; --pb-tip-bg:rgba(138,90,31,.08); }
-    body[data-skin='t_carbon']     { --pb-bg:#141416; --pb-surf:#1d1d21; --pb-head:rgba(20,20,22,.92); --pb-acc:#ff4b45; --pb-acc-soft:rgba(225,6,0,.20); --pb-txt:#ededf0; --pb-sub:#a7a9b2; }
+    body[data-skin='t_carbon']     { --pb-bg:#1a1c20; --pb-surf:#23272d; --pb-head:rgba(26,28,32,.92); --pb-acc:#ef8a35; --pb-acc-soft:rgba(239,138,53,.19); --pb-txt:#eef0f4; --pb-sub:#a7afb9; }
     body[data-skin='t_champagne']  { --pb-bg:#18130e; --pb-surf:#221c15; --pb-head:rgba(24,19,14,.92); --pb-acc:#f0d284; --pb-acc-soft:rgba(212,175,95,.20); --pb-txt:#f4e8ca; --pb-sub:#c7b490; }
     body[data-skin='t_stitch']     { --pb-bg:#3b2418; --pb-surf:#4c3122; --pb-head:rgba(59,36,24,.92); --pb-acc:#f2d2a8; --pb-acc-soft:rgba(232,201,160,.18); --pb-txt:#faebd7; --pb-sub:#dcc2a5; }
     body[data-skin='t_ceramic']    { --pb-bg:#eaedf2; --pb-surf:#ffffff; --pb-head:rgba(234,237,242,.92); --pb-line:rgba(58,99,216,.13); --pb-acc:#3a63d8; --pb-acc-soft:rgba(58,99,216,.11); --pb-txt:#2a313e; --pb-sub:#596375; --pb-th-bg:#eef2f8; --pb-tip-bg:rgba(58,99,216,.06); }
     body[data-skin='t_concrete']   { --pb-bg:#a5a8aa; --pb-surf:#cfd2d4; --pb-head:rgba(165,168,170,.94); --pb-line:rgba(32,34,35,.16); --pb-acc:#1f2122; --pb-acc-soft:rgba(32,34,35,.11); --pb-txt:#1b1d1e; --pb-sub:#3f4244; --pb-th-bg:#c1c4c6; --pb-tip-bg:rgba(32,34,35,.06); }
-    body[data-skin='t_titanium']   { --pb-bg:#1a222b; --pb-surf:#232d38; --pb-head:rgba(26,34,43,.92); --pb-acc:#8ac2ef; --pb-acc-soft:rgba(106,162,208,.20); --pb-txt:#e3eef7; --pb-sub:#a7bdd2; }
-    body[data-skin='t_gunmetal']   { --pb-bg:#0e1115; --pb-surf:#191d23; --pb-head:rgba(14,17,21,.92); --pb-acc:#a7c2d6; --pb-acc-soft:rgba(143,168,189,.18); --pb-txt:#e2e6ea; --pb-sub:#a1abb6; }
+    body[data-skin='t_titanium']   { --pb-bg:#e5eef6; --pb-surf:#f9fbfd; --pb-head:rgba(229,238,246,.92); --pb-line:rgba(70,113,153,.16); --pb-acc:#467199; --pb-acc-soft:rgba(70,113,153,.13); --pb-txt:#1c3044; --pb-sub:#556e87; --pb-th-bg:#e6eff7; --pb-tip-bg:rgba(70,113,153,.07); }
+    body[data-skin='t_gunmetal']   { --pb-bg:#0d1324; --pb-surf:#141d34; --pb-head:rgba(13,19,36,.92); --pb-acc:#a6c3ff; --pb-acc-soft:rgba(107,147,230,.20); --pb-txt:#e6eeff; --pb-sub:#9cb0d6; }
     body[data-skin='t_copper']     { --pb-bg:#1e1411; --pb-surf:#291c17; --pb-head:rgba(30,20,17,.92); --pb-acc:#63cbb9; --pb-acc-soft:rgba(63,155,140,.22); --pb-txt:#f2d9c0; --pb-sub:#cba98c; }
-    body[data-skin='t_stainless']  { --pb-bg:#181d22; --pb-surf:#22282f; --pb-head:rgba(24,29,34,.92); --pb-acc:#b8cfe0; --pb-acc-soft:rgba(140,164,184,.20); --pb-txt:#e6ebef; --pb-sub:#aab5c0; }
-    body[data-skin='t_diamond']    { --pb-bg:#24292e; --pb-surf:#2d3339; --pb-head:rgba(36,41,46,.92); --pb-acc:#c4d2dc; --pb-acc-soft:rgba(160,176,188,.20); --pb-txt:#ebf0f3; --pb-sub:#b3bec6; }
-    body[data-skin='t_pcb']        { --pb-bg:#072d22; --pb-surf:#0d3b2d; --pb-head:rgba(7,45,34,.92); --pb-acc:#f4da90; --pb-acc-soft:rgba(217,174,78,.22); --pb-txt:#e4f8e2; --pb-sub:#a9dab9; }
-    body[data-skin='t_segled']     { --pb-bg:#0a0c0e; --pb-surf:#141518; --pb-head:rgba(10,12,14,.92); --pb-acc:#ff564d; --pb-acc-soft:rgba(255,59,48,.18); --pb-txt:#ffdad8; --pb-sub:#c48884; }
-    body[data-skin='t_scope']      { --pb-bg:#071b13; --pb-surf:#0c291d; --pb-head:rgba(7,27,19,.92); --pb-acc:#62ff9e; --pb-acc-soft:rgba(66,232,131,.18); --pb-txt:#ccffde; --pb-sub:#88d6a5; }
-    body[data-skin='t_vumeter']    { --pb-bg:#16100a; --pb-surf:#221910; --pb-head:rgba(22,16,10,.92); --pb-acc:#f6bd68; --pb-acc-soft:rgba(232,160,69,.20); --pb-txt:#ffe7c4; --pb-sub:#d4ab7a; }
-    body[data-skin='t_nixie']      { --pb-bg:#0c1116; --pb-surf:#141b22; --pb-head:rgba(12,17,22,.92); --pb-acc:#ff9e57; --pb-acc-soft:rgba(255,140,58,.19); --pb-txt:#ffe3ca; --pb-sub:#bcb0a4; }
+    body[data-skin='t_stainless']  { --pb-bg:#e2f3fa; --pb-surf:#f9fdff; --pb-head:rgba(226,243,250,.92); --pb-line:rgba(18,120,168,.16); --pb-acc:#1278a8; --pb-acc-soft:rgba(18,120,168,.12); --pb-txt:#103447; --pb-sub:#426f85; --pb-th-bg:#e2f2fa; --pb-tip-bg:rgba(18,120,168,.07); }
+    body[data-skin='t_diamond']    { --pb-bg:#eaf1f9; --pb-surf:#ffffff; --pb-head:rgba(234,241,249,.92); --pb-line:rgba(53,107,163,.15); --pb-acc:#356ba3; --pb-acc-soft:rgba(53,107,163,.11); --pb-txt:#182e46; --pb-sub:#516d8a; --pb-th-bg:#e9f1fa; --pb-tip-bg:rgba(53,107,163,.06); }
+    body[data-skin='t_pcb']        { --pb-bg:#0c2218; --pb-surf:#122c20; --pb-head:rgba(12,34,24,.92); --pb-acc:#93e5b7; --pb-acc-soft:rgba(88,184,132,.19); --pb-txt:#e2f6ea; --pb-sub:#98ccb0; }
+    body[data-skin='t_segled']     { --pb-bg:#211210; --pb-surf:#2a1714; --pb-head:rgba(33,18,16,.92); --pb-acc:#ff9b82; --pb-acc-soft:rgba(224,99,72,.20); --pb-txt:#fce8e2; --pb-sub:#d4a79b; }
+    body[data-skin='t_scope']      { --pb-bg:#081e22; --pb-surf:#0e292e; --pb-head:rgba(8,30,34,.92); --pb-acc:#8cf0e5; --pb-acc-soft:rgba(72,201,188,.18); --pb-txt:#dff8f5; --pb-sub:#91c9c2; }
+    body[data-skin='t_vumeter']    { --pb-bg:#21130d; --pb-surf:#291811; --pb-head:rgba(33,19,13,.92); --pb-acc:#ffbe85; --pb-acc-soft:rgba(232,133,71,.20); --pb-txt:#fce8d5; --pb-sub:#d4a98c; }
+    body[data-skin='t_nixie']      { --pb-bg:#1a110b; --pb-surf:#23160e; --pb-head:rgba(26,17,11,.92); --pb-acc:#ffba7a; --pb-acc-soft:rgba(242,140,56,.20); --pb-txt:#fce9d6; --pb-sub:#d2aa88; }
 
     /* === 상단 고정 글래스 헤더 === */
     .top-sticky {
@@ -170,7 +170,10 @@
     body[data-skin='minimal'] .thumb, body[data-skin='gallery'] .thumb { background: #e8eaee; }
     body[data-skin='t_concrete'] .thumb { background: #d8dcdf; }
     body[data-skin='darkroom'] .thumb, body[data-skin='cinema'] .thumb, body[data-skin='darkpro'] .thumb,
-    body[data-skin^='t_']:not([data-skin='t_neumorph']):not([data-skin='t_kraft']):not([data-skin='t_ceramic']):not([data-skin='t_concrete']) .thumb {
+    body[data-skin='t_titanium'] .back-btn, body[data-skin='t_stainless'] .back-btn, body[data-skin='t_diamond'] .back-btn,
+    body[data-skin='t_titanium'] .jump-chip.active, body[data-skin='t_stainless'] .jump-chip.active, body[data-skin='t_diamond'] .jump-chip.active,
+    body[data-skin='t_titanium'] .fab-top, body[data-skin='t_stainless'] .fab-top, body[data-skin='t_diamond'] .fab-top { color: #ffffff !important; }
+    body[data-skin^='t_']:not([data-skin='t_neumorph']):not([data-skin='t_kraft']):not([data-skin='t_ceramic']):not([data-skin='t_concrete']):not([data-skin='t_brushed']):not([data-skin='t_titanium']):not([data-skin='t_stainless']):not([data-skin='t_diamond']) .thumb {
       background: rgba(255,255,255,.075);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.15);
     }
@@ -186,7 +189,7 @@
           <div class='brand-txt'>
             <div class='brand-title-row'>
               <h1>PicBox 사용설명서</h1>
-              <span class='ver-pill'>v2.8.11</span>
+              <span class='ver-pill'>v2.8.13</span>
             </div>
             <div id='themeSub' class='theme-sub'>현재 테마에 맞춰 편안하게 안내해 드려요</div>
           </div>
@@ -235,8 +238,8 @@
       <article class='guide-item'>
         <div class='thumb'><svg viewBox='0 0 64 64'><rect x='6' y='14' width='52' height='36' rx='10' fill='var(--pb-acc)' fill-opacity='.12'/><circle cx='20' cy='32' r='7.5' fill='#4c8c2b'/><circle cx='32' cy='32' r='7.5' fill='#d4af5f'/><circle cx='44' cy='32' r='7.5' fill='#38bdf8'/><path d='M16 44h32' stroke='var(--pb-acc)' stroke-width='2.4' stroke-linecap='round' opacity='.45'/></svg></div>
         <div class='g-body'>
-          <div class='g-title'>사진관 10종 + 입체·질감 20종 테마</div>
-          <p class='g-desc'>화면 위쪽의 <span class='tag'>색상테마</span> 버튼을 누르시면 계절에 따라 색이 바뀌는 네이처 테마, 클래식 암실, 빈티지 필름부터 브러시드 메탈·카메라 가죽·글라스·닉시관까지 <b>총 30가지 스킨</b>을 바로 바꿔 보실 수 있어요.</p>
+          <div class='g-title'>스튜디오 10종 + 화실 10종 + 풍경 10종 (30종 감성 테마)</div>
+          <p class='g-desc'>화면 위쪽의 <span class='tag'>색상테마</span> 버튼을 누르시면 <b>스튜디오</b>(계절 네이처·암실·빈티지), <b>화실</b>(석고 양각·스테인드 글라스·수채 파스텔·크래프트 화지), <b>풍경</b>(새벽 안개·푸른 동해·소나무 숲·가을 단풍길·달빛 호수)까지 전용 감성 글꼴이 어우러진 <b>총 30가지 스킨</b>을 바로 바꿔 보실 수 있어요.</p>
           <div class='tip'><b class='emoji-c'>💡</b> <b>팁</b> 고르신 테마는 기기에 자동 기억되어 이 설명서에도 그대로 이어지며, 04 사진꾸미기의 <b>8대 기능 버튼</b>도 테마 재질에 맞춰 4가지 디자인(소프트 글래스·아이콘 배지·입체 키캡·하단 액센트 라인 × 은은한 8색)으로 자동 변신합니다.</div>
         </div>
       </article>
@@ -422,11 +425,11 @@
       const SKIN_NAMES = {
         darkroom:'클래식 암실', minimal:'모던 미니멀', vintage:'빈티지 필름', family:'웜 패밀리', pastel:'파스텔 소프트',
         season:'네이처 · 계절', cinema:'시네마틱', booth:'포토부스', gallery:'갤러리', darkpro:'다크 프로',
-        t_neumorph:'네오모피즘', t_glass:'글라스모피즘', t_brushed:'브러시드 메탈', t_camleather:'카메라 가죽',
-        t_kraft:'크래프트 박스', t_carbon:'카본 파이버', t_champagne:'샴페인 골드', t_stitch:'가죽 스티치',
-        t_ceramic:'세라믹 화이트', t_concrete:'콘크리트', t_titanium:'티타늄 새틴', t_gunmetal:'건메탈 블랙',
-        t_copper:'구리·청동', t_stainless:'헤어라인 스틸', t_diamond:'다이아몬드 판', t_pcb:'PCB 기판',
-        t_segled:'7세그먼트 LED', t_scope:'오실로스코프', t_vumeter:'앰버 VU 미터', t_nixie:'닉시관'
+        t_neumorph:'석고 양각', t_glass:'스테인드 글라스', t_brushed:'수채 파스텔', t_camleather:'클래식 화실',
+        t_kraft:'크래프트 화지', t_carbon:'제주 현무암', t_champagne:'금박 캔버스', t_stitch:'가죽 화첩',
+        t_ceramic:'도자기 유약', t_concrete:'목탄 석판', t_titanium:'새벽 안개', t_gunmetal:'깊은 밤하늘',
+        t_copper:'청동 조각', t_stainless:'푸른 동해', t_diamond:'겨울 설원', t_pcb:'소나무 숲',
+        t_segled:'가을 단풍길', t_scope:'달빛 호수', t_vumeter:'노을 지평선', t_nixie:'모닥불 캠프'
       };
       const SEASON_NAMES = { spring:'봄', summer:'여름', autumn:'가을', winter:'겨울' };
       const readCookie = (n) => {

@@ -1606,21 +1606,21 @@ window.OverlayEditor = (function () {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.8 * iz, hr * 0.16); ctx.beginPath(); ctx.moveTo(p.resize.x - arm, p.resize.y - arm); ctx.lineTo(p.resize.x + arm, p.resize.y + arm); ctx.moveTo(p.resize.x + arm * 0.12, p.resize.y + arm); ctx.lineTo(p.resize.x + arm, p.resize.y + arm); ctx.lineTo(p.resize.x + arm, p.resize.y + arm * 0.12); ctx.stroke();
     if (it.kind === 'text' && !drag && !stagePinch) {
       ctx.save(); ctx.translate(p.resize.x, p.resize.y); if (p.rotRad) ctx.rotate(p.rotRad);
-      const dirs = [[0, 15.5 * iz], [Math.PI * 0.5, 15.5 * iz], [Math.PI * 0.25, 17 * iz]];
-      const gStart = hr + 2.4 * iz, hd = 3.8 * iz;
+      const dirs = [[0, 11 * iz], [Math.PI * 0.5, 11 * iz], [Math.PI * 0.25, 12.5 * iz]];
+      const gStart = hr + 2.2 * iz, hd = 2.8 * iz;
       dirs.forEach(([ang, len]) => {
         const cA = Math.cos(ang), sA = Math.sin(ang), x0 = cA * gStart, y0 = sA * gStart, x1 = cA * (gStart + len), y1 = sA * (gStart + len);
         const lx = x1 - cA * hd - sA * (hd * 0.55), ly = y1 - sA * hd + cA * (hd * 0.55);
         const rx = x1 - cA * hd + sA * (hd * 0.55), ry = y1 - sA * hd - cA * (hd * 0.55);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.setLineDash([2.3 * iz, 2.0 * iz]); ctx.strokeStyle = 'rgba(15,23,42,0.48)'; ctx.lineWidth = 2.1 * iz;
+        ctx.setLineDash([1.8 * iz, 1.9 * iz]); ctx.strokeStyle = 'rgba(15,23,42,0.20)'; ctx.lineWidth = 0.9 * iz;
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.strokeStyle = 'rgba(56,189,248,0.92)'; ctx.lineWidth = 1.05 * iz;
+        ctx.strokeStyle = 'rgba(56,189,248,0.58)'; ctx.lineWidth = 0.6 * iz;
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(15,23,42,0.52)'; ctx.lineWidth = 2.0 * iz;
+        ctx.strokeStyle = 'rgba(15,23,42,0.22)'; ctx.lineWidth = 0.9 * iz;
         ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x1, y1); ctx.lineTo(rx, ry); ctx.stroke();
-        ctx.strokeStyle = 'rgba(56,189,248,0.96)'; ctx.lineWidth = 1.05 * iz;
+        ctx.strokeStyle = 'rgba(56,189,248,0.62)'; ctx.lineWidth = 0.6 * iz;
         ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x1, y1); ctx.lineTo(rx, ry); ctx.stroke();
       });
       ctx.restore();
@@ -2151,7 +2151,7 @@ window.OverlayEditor = (function () {
       if (h === 'flipDir') { releasePtr(e.pointerId); flipSelectedAsym(); return; }
       if (h === 'dupC') { startDupHold(curSel.id, e.pointerId, pt.x, pt.y); return; }
       if (h === 'delete') { releasePtr(e.pointerId); deleteSelected(); return; }
-      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); const bNow = curSel.kind === 'text' ? measureItemBoxPx(ctx, curSel, imgRect.w, imgRect.h) : null; const visW = bNow ? (bNow.w / Math.max(1, imgRect.w)) : (curSel.maxWidthRatio || 0.86); const oneChW = (bNow && bNow.rich && bNow.rich.maxFontPx ? bNow.rich.maxFontPx : 18) / Math.max(1, imgRect.w); const hasMultiLine = !!(curSel.kind === 'text' && (curSel.align === 'vertical' || String(curSel.text || '').includes('\n') || (bNow && bNow.rich && bNow.rich.lines && bNow.rich.lines.length >= 2))); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startVisualW: visW, startOneCharW: oneChW, startLH: Number(curSel.lineHeight) || 1.3, hasMultiLine, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
+      if (h === 'resize') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h, svx = vpt.x - cx, svy = vpt.y - cy, sLoc = toItemLocal(vpt, curSel); const bNow = curSel.kind === 'text' ? measureItemBoxPx(ctx, curSel, imgRect.w, imgRect.h) : null; const visW = bNow ? (bNow.w / Math.max(1, imgRect.w)) : (curSel.maxWidthRatio || 0.86); const oneChW = (bNow && bNow.rich && bNow.rich.maxFontPx ? bNow.rich.maxFontPx : 18) / Math.max(1, imgRect.w); drag = { kind: 'resize', id: curSel.id, pointerId: e.pointerId, cx, cy, startVx: svx, startVy: svy, startDist: Math.max(10, Math.hypot(svx, svy)), startLocX: sLoc.lx, startLocY: sLoc.ly, startLocLx: Math.max(8, Math.abs(sLoc.lx)), startLocLy: Math.max(8, Math.abs(sLoc.ly)), startW: curSel.w || 0.25, startH: curSel.h || 0.2, startSize: curSel.sizeRatio || 0.22, startFontRatio: curSel.fontRatio || 0.10, startMaxW: curSel.maxWidthRatio || 0.86, startVisualW: visW, startOneCharW: oneChW, textAxis: '', startRuns: cloneRuns(curSel.runs), moved: false }; return; }
       if (h === 'bend') { pushUndo(); drag = { kind: 'bend', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'handle3d') { pushUndo(); drag = { kind: 'depth3d', id: curSel.id, pointerId: e.pointerId, moved: false }; return; }
       if (h === 'rotate') { pushUndo(); const cx = imgRect.x + curSel.x * imgRect.w, cy = imgRect.y + curSel.y * imgRect.h; drag = { kind: 'rotate', id: curSel.id, pointerId: e.pointerId, cx, cy, startAng: Math.atan2(vpt.y - cy, vpt.x - cx), startRot: curSel.rot || 0, moved: false }; return; }
@@ -2353,29 +2353,25 @@ window.OverlayEditor = (function () {
         const adx = Math.abs(dlx), ady = Math.abs(dly), invZ = 1 / Math.max(1, drawView.zoom || 1);
         if (!drag.textAxis) {
           if (Math.hypot(dlx, dly) < 10 * invZ) { requestDraw(); return; }
-          if (it.align !== 'vertical' && adx >= ady * 1.55) drag.textAxis = 'width';
-          else if (drag.hasMultiLine && ady >= adx * 1.55) drag.textAxis = 'lh';
+          if (adx >= ady * 1.55) drag.textAxis = 'width';
+          else if (it.align !== 'vertical' && ady >= adx * 1.55) drag.textAxis = 'vwrap';
           else drag.textAxis = 'scale';
         }
         if (drag.textAxis === 'width') {
+          if (it.align === 'vertical' && dlx > 0) it.align = 'center';
           const chW = drag.startOneCharW || 0.06, baseW = drag.startVisualW || drag.startMaxW || 0.6;
           const minW = Math.max(0.08, chW * 1.25);
           const nextW = Math.max(minW, Math.min(0.94, baseW + (dlx * 2) / Math.max(1, imgRect.w)));
           it.maxWidthRatio = nextW;
-          const baseLH = drag.startLH || 1.3, narrowLimit = chW * 2.45;
-          if (nextW <= narrowLimit) {
-            const nt = Math.max(0, Math.min(1, (narrowLimit - nextW) / Math.max(0.02, narrowLimit - minW)));
-            it.lineHeight = Math.max(0.86, baseLH + (0.90 - baseLH) * nt);
-            liveResizeBadge = '세로 ' + Math.round(nextW * 100) + '%';
-          } else {
-            it.lineHeight = baseLH;
-            liveResizeBadge = '폭 ' + Math.round(nextW * 100) + '%';
-          }
-        } else if (drag.textAxis === 'lh') {
-          const nextLH = Math.max(0.66, Math.min(2.00, (drag.startLH || 1.3) + dly / Math.max(40, imgRect.h * 0.22)));
-          it.lineHeight = Math.round(nextLH * 100) / 100;
-          const stp = Math.max(-8, Math.min(2, nextLH <= 1.3 ? Math.round((nextLH - 1.3) / 0.08) : Math.round((nextLH - 1.3) / 0.35)));
-          liveResizeBadge = '행간 ' + (stp > 0 ? ('+' + stp) : String(stp));
+          const narrowLimit = chW * 2.45;
+          liveResizeBadge = (nextW <= narrowLimit ? '세로 ' : '폭 ') + Math.round(nextW * 100) + '%';
+        } else if (drag.textAxis === 'vwrap') {
+          const chW = drag.startOneCharW || 0.06, baseW = drag.startVisualW || drag.startMaxW || 0.6;
+          const minW = Math.max(0.08, chW * 1.25);
+          const nextW = Math.max(minW, Math.min(0.94, baseW - (dly * 1.8) / Math.max(1, imgRect.w)));
+          it.maxWidthRatio = nextW;
+          const narrowLimit = chW * 2.45;
+          liveResizeBadge = (nextW <= narrowLimit ? '세로열 ' : '문단 ') + Math.round(nextW * 100) + '%';
         } else {
           const radM = Math.hypot(vx, vy) / Math.max(10, drag.startDist);
           const smoothM = Math.max(0.15, Math.min(5.0, radM));
