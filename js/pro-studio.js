@@ -14,49 +14,85 @@ window.ProStudio = (function () {
 
   const FONT_GROUPS = Object.freeze([
     {
-      label: '한글 무료 폰트 (18종)',
+      label: '한글 무료 폰트 (36종)',
       items: [
-        { name: '본고딕',       family: 'Noto Sans KR',       fam: "'Noto Sans KR', sans-serif",       file: 'noto-sans-kr.woff2',       gf: 'Noto+Sans+KR:wght@400;700;900',   sample: '깔끔한 기본 고딕' },
-        { name: '본명조',       family: 'Noto Serif KR',      fam: "'Noto Serif KR', serif",           file: 'noto-serif-kr.woff2',      gf: 'Noto+Serif+KR:wght@400;700',      sample: '서정적 명조 감성' },
-        { name: '배민 주아체',   family: 'Jua',                fam: "'Jua', sans-serif",                file: 'jua.woff2',                gf: 'Jua',                             sample: '둥글고 귀여운 글씨' },
-        { name: '나눔손글씨 펜', family: 'Nanum Pen Script',   fam: "'Nanum Pen Script', cursive",      file: 'nanum-pen.woff2',          gf: 'Nanum+Pen+Script',                sample: '감성 가득 손글씨' },
-        { name: '검은고딕',     family: 'Black Han Sans',     fam: "'Black Han Sans', sans-serif",     file: 'black-han-sans.woff2',     gf: 'Black+Han+Sans',                  sample: '힘있는 제목 타이틀' },
-        { name: '배민 도현체',   family: 'Do Hyeon',           fam: "'Do Hyeon', sans-serif",           file: 'do-hyeon.woff2',           gf: 'Do+Hyeon',                        sample: '또렷한 포스터 제목' },
-        { name: '고운바탕',     family: 'Gowun Batang',       fam: "'Gowun Batang', serif",            file: 'gowun-batang.woff2',       gf: 'Gowun+Batang:wght@400;700',       sample: '고운 시 한 편' },
-        { name: '고운돋움',     family: 'Gowun Dodum',        fam: "'Gowun Dodum', sans-serif",        file: 'gowun-dodum.woff2',        gf: 'Gowun+Dodum',                     sample: '단정하고 부드러운' },
-        { name: '송명',         family: 'Song Myung',         fam: "'Song Myung', serif",              file: 'song-myung.woff2',         gf: 'Song+Myung',                      sample: '클래식 감성 글꼴' },
-        { name: '해바라기',     family: 'Sunflower',          fam: "'Sunflower', sans-serif",          file: 'sunflower.woff2',          gf: 'Sunflower:wght@500;700',          sample: '따뜻하고 밝은 하루' },
-        { name: '나눔고딕',     family: 'Nanum Gothic',       fam: "'Nanum Gothic', sans-serif",       file: '',                         gf: 'Nanum+Gothic:wght@400;700;800',   sample: '정석 깔끔 산세리프' },
-        { name: '나눔명조',     family: 'Nanum Myeongjo',     fam: "'Nanum Myeongjo', serif",          file: '',                         gf: 'Nanum+Myeongjo:wght@400;700',     sample: '단아한 편지와 기록' },
-        { name: '나눔붓글씨',   family: 'Nanum Brush Script', fam: "'Nanum Brush Script', cursive",    file: '',                         gf: 'Nanum+Brush+Script',              sample: '멋스러운 붓 캘리' },
-        { name: '개구쟁이',     family: 'Gaegu',              fam: "'Gaegu', cursive",                 file: '',                         gf: 'Gaegu:wght@400;700',              sample: '친근한 귀염 손글씨' },
-        { name: '감자꽃',       family: 'Gamja Flower',       fam: "'Gamja Flower', cursive",          file: '',                         gf: 'Gamja+Flower',                    sample: '아기자기 일기장체' },
-        { name: '귀여운폰트',   family: 'Cute Font',          fam: "'Cute Font', cursive",             file: '',                         gf: 'Cute+Font',                       sample: '톡톡 튀는 아기감성' },
-        { name: '연성체',       family: 'Yeon Sung',          fam: "'Yeon Sung', cursive",             file: '',                         gf: 'Yeon+Sung',                       sample: '멋진 캘리 포스터' },
-        { name: '동글',         family: 'Dongle',             fam: "'Dongle', sans-serif",             file: '',                         gf: 'Dongle:wght@400;700',             sample: '몽글몽글 둥근 제목' }
+        { name: '본고딕',       family: 'Noto Sans KR',            fam: "'Noto Sans KR', sans-serif",            file: 'noto-sans-kr.woff2',       gf: 'Noto+Sans+KR:wght@400;700;900',       sample: '깔끔한 기본 고딕' },
+        { name: '본명조',       family: 'Noto Serif KR',           fam: "'Noto Serif KR', serif",                file: 'noto-serif-kr.woff2',      gf: 'Noto+Serif+KR:wght@400;700',          sample: '서정적 명조 감성' },
+        { name: '배민 주아체',   family: 'Jua',                     fam: "'Jua', sans-serif",                     file: 'jua.woff2',                gf: 'Jua',                                 sample: '둥글고 귀여운 글씨' },
+        { name: '나눔손글씨 펜', family: 'Nanum Pen Script',        fam: "'Nanum Pen Script', cursive",           file: 'nanum-pen.woff2',          gf: 'Nanum+Pen+Script',                    sample: '감성 가득 손글씨' },
+        { name: '검은고딕',     family: 'Black Han Sans',          fam: "'Black Han Sans', sans-serif",          file: 'black-han-sans.woff2',     gf: 'Black+Han+Sans',                      sample: '힘있는 제목 타이틀' },
+        { name: '배민 도현체',   family: 'Do Hyeon',                fam: "'Do Hyeon', sans-serif",                file: 'do-hyeon.woff2',           gf: 'Do+Hyeon',                            sample: '또렷한 포스터 제목' },
+        { name: '고운바탕',     family: 'Gowun Batang',            fam: "'Gowun Batang', serif",                 file: 'gowun-batang.woff2',       gf: 'Gowun+Batang:wght@400;700',           sample: '고운 시 한 편' },
+        { name: '고운돋움',     family: 'Gowun Dodum',             fam: "'Gowun Dodum', sans-serif",             file: 'gowun-dodum.woff2',        gf: 'Gowun+Dodum',                         sample: '단정하고 부드러운' },
+        { name: '송명',         family: 'Song Myung',              fam: "'Song Myung', serif",                   file: 'song-myung.woff2',         gf: 'Song+Myung',                          sample: '클래식 감성 글꼴' },
+        { name: '해바라기',     family: 'Sunflower',               fam: "'Sunflower', sans-serif",               file: 'sunflower.woff2',          gf: 'Sunflower:wght@500;700',              sample: '따뜻하고 밝은 하루' },
+        { name: '나눔고딕',     family: 'Nanum Gothic',            fam: "'Nanum Gothic', sans-serif",            file: '',                         gf: 'Nanum+Gothic:wght@400;700;800',       sample: '정석 깔끔 산세리프' },
+        { name: '나눔명조',     family: 'Nanum Myeongjo',          fam: "'Nanum Myeongjo', serif",               file: '',                         gf: 'Nanum+Myeongjo:wght@400;700',         sample: '단아한 편지와 기록' },
+        { name: '나눔붓글씨',   family: 'Nanum Brush Script',      fam: "'Nanum Brush Script', cursive",         file: '',                         gf: 'Nanum+Brush+Script',                  sample: '멋스러운 붓 캘리' },
+        { name: '개구쟁이',     family: 'Gaegu',                   fam: "'Gaegu', cursive",                      file: '',                         gf: 'Gaegu:wght@400;700',                  sample: '친근한 귀염 손글씨' },
+        { name: '감자꽃',       family: 'Gamja Flower',            fam: "'Gamja Flower', cursive",               file: '',                         gf: 'Gamja+Flower',                        sample: '아기자기 일기장체' },
+        { name: '귀여운폰트',   family: 'Cute Font',               fam: "'Cute Font', cursive",                  file: '',                         gf: 'Cute+Font',                           sample: '톡톡 튀는 아기감성' },
+        { name: '연성체',       family: 'Yeon Sung',               fam: "'Yeon Sung', cursive",                  file: '',                         gf: 'Yeon+Sung',                           sample: '멋진 캘리 포스터' },
+        { name: '동글',         family: 'Dongle',                  fam: "'Dongle', sans-serif",                  file: '',                         gf: 'Dongle:wght@400;700',                 sample: '몽글몽글 둥근 제목' },
+        { name: '플렉스고딕',   family: 'IBM Plex Sans KR',        fam: "'IBM Plex Sans KR', sans-serif",        file: '',                         gf: 'IBM+Plex+Sans+KR:wght@400;700',       sample: '세련된 현대 고딕' },
+        { name: '고딕 A1',      family: 'Gothic A1',               fam: "'Gothic A1', sans-serif",               file: '',                         gf: 'Gothic+A1:wght@400;700',              sample: '균형 잡힌 깔끔 고딕' },
+        { name: '함렛명조',     family: 'Hahmlet',                 fam: "'Hahmlet', serif",                      file: '',                         gf: 'Hahmlet:wght@400;700',                sample: '깊이 있는 모던 명조' },
+        { name: '하이멜로디',   family: 'Hi Melody',               fam: "'Hi Melody', cursive",                  file: '',                         gf: 'Hi+Melody',                           sample: '발랄한 감성 손글씨' },
+        { name: '푸어스토리',   family: 'Poor Story',              fam: "'Poor Story', cursive",                 file: '',                         gf: 'Poor+Story',                          sample: '동화 같은 따뜻한체' },
+        { name: '싱글데이',     family: 'Single Day',              fam: "'Single Day', cursive",                 file: '',                         gf: 'Single+Day',                          sample: '편안한 일상 손글씨' },
+        { name: '독도체',       family: 'Dokdo',                   fam: "'Dokdo', cursive",                      file: '',                         gf: 'Dokdo',                               sample: '힘찬 붓터치 여행' },
+        { name: '동해독도',     family: 'East Sea Dokdo',          fam: "'East Sea Dokdo', cursive",             file: '',                         gf: 'East+Sea+Dokdo',                      sample: '시원한 바다 캘리' },
+        { name: '구기체',       family: 'Gugi',                    fam: "'Gugi', sans-serif",                    file: '',                         gf: 'Gugi',                                sample: '개성 있는 간판체' },
+        { name: '산하엽',       family: 'Diphylleia',              fam: "'Diphylleia', serif",                   file: '',                         gf: 'Diphylleia',                          sample: '투명하고 고운 명조' },
+        { name: '모이라이',     family: 'Moirai One',              fam: "'Moirai One', cursive",                 file: '',                         gf: 'Moirai+One',                          sample: '몽환적 선 장식체' },
+        { name: '스타일리시',   family: 'Stylish',                 fam: "'Stylish', sans-serif",                 file: '',                         gf: 'Stylish',                             sample: '부드러운 감성 돋움' },
+        { name: '나눔코딩',     family: 'Nanum Gothic Coding',     fam: "'Nanum Gothic Coding', monospace",      file: '',                         gf: 'Nanum+Gothic+Coding:wght@400;700',    sample: '2026.05.12 기록체' },
+        { name: '오르빗',       family: 'Orbit',                   fam: "'Orbit', sans-serif",                   file: '',                         gf: 'Orbit',                               sample: '미래지향 깔끔 고딕' },
+        { name: '흑백사진',     family: 'Black And White Picture', fam: "'Black And White Picture', sans-serif", file: '',                         gf: 'Black+And+White+Picture',             sample: '복고풍 필름 타이틀' },
+        { name: '베이글팻',     family: 'Bagel Fat One',           fam: "'Bagel Fat One', cursive",              file: '',                         gf: 'Bagel+Fat+One',                       sample: '통통 튀는 빵글제목' },
+        { name: '가석체',       family: 'Gasoek One',              fam: "'Gasoek One', sans-serif",              file: '',                         gf: 'Gasoek+One',                          sample: '묵직한 포스터 임팩트' },
+        { name: '기랑해랑',     family: 'Kirang Haerang',          fam: "'Kirang Haerang', cursive",             file: '',                         gf: 'Kirang+Haerang',                      sample: '유쾌한 축제 캘리' }
       ]
     },
     {
-      label: '영문 무료 폰트 (18종)',
+      label: '영문 무료 폰트 (36종)',
       items: [
-        { name: 'Roboto',           family: 'Roboto',           fam: "'Roboto', sans-serif",           file: 'roboto.woff2',           gf: 'Roboto:wght@400;700',           sample: 'Clean Modern 123' },
-        { name: 'Playfair Display', family: 'Playfair Display', fam: "'Playfair Display', serif",      file: 'playfair-display.woff2', gf: 'Playfair+Display:wght@400;700', sample: 'Classic Editorial' },
-        { name: 'Montserrat',       family: 'Montserrat',       fam: "'Montserrat', sans-serif",       file: 'montserrat.woff2',       gf: 'Montserrat:wght@400;700',       sample: 'BOLD GEOMETRIC' },
-        { name: 'Pacifico',         family: 'Pacifico',         fam: "'Pacifico', cursive",            file: 'pacifico.woff2',         gf: 'Pacifico',                      sample: 'Sweet Memories' },
-        { name: 'JetBrains Mono',   family: 'JetBrains Mono',   fam: "'JetBrains Mono', monospace",    file: 'jetbrains-mono.woff2',   gf: 'JetBrains+Mono:wght@400;700',   sample: 'PICBOX 2026.12' },
-        { name: 'Dancing Script',   family: 'Dancing Script',   fam: "'Dancing Script', cursive",      file: 'dancing-script.woff2',   gf: 'Dancing+Script:wght@400;700',   sample: 'Lovely Day' },
-        { name: 'Oswald',           family: 'Oswald',           fam: "'Oswald', sans-serif",           file: 'oswald.woff2',           gf: 'Oswald:wght@400;700',           sample: 'STRONG IMPACT' },
-        { name: 'Lora',             family: 'Lora',             fam: "'Lora', serif",                  file: 'lora.woff2',             gf: 'Lora:wght@400;700',             sample: 'Warm Travel Story' },
-        { name: 'Bebas Neue',       family: 'Bebas Neue',       fam: "'Bebas Neue', sans-serif",       file: 'bebas-neue.woff2',       gf: 'Bebas+Neue',                    sample: 'CINEMA POSTER' },
-        { name: 'Caveat',           family: 'Caveat',           fam: "'Caveat', cursive",              file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',           sample: 'Sketch Note' },
-        { name: 'Inter',            family: 'Inter',            fam: "'Inter', sans-serif",            file: '',                       gf: 'Inter:wght@400;700',            sample: 'Crisp UI Sans' },
-        { name: 'Open Sans',        family: 'Open Sans',        fam: "'Open Sans', sans-serif",        file: '',                       gf: 'Open+Sans:wght@400;700',        sample: 'Friendly Readable' },
-        { name: 'Nunito',           family: 'Nunito',           fam: "'Nunito', sans-serif",           file: '',                       gf: 'Nunito:wght@400;700',           sample: 'Soft Round Family' },
-        { name: 'Quicksand',        family: 'Quicksand',        fam: "'Quicksand', sans-serif",        file: '',                       gf: 'Quicksand:wght@500;700',        sample: 'Light Warm Day' },
-        { name: 'Sacramento',       family: 'Sacramento',       fam: "'Sacramento', cursive",          file: '',                       gf: 'Sacramento',                    sample: 'Handwritten Love' },
-        { name: 'Space Mono',       family: 'Space Mono',       fam: "'Space Mono', monospace",        file: '',                       gf: 'Space+Mono:wght@400;700',       sample: '2026.05.12 MON' },
-        { name: 'Great Vibes',      family: 'Great Vibes',      fam: "'Great Vibes', cursive",         file: '',                       gf: 'Great+Vibes',                   sample: 'Happy Celebration' },
-        { name: 'Righteous',        family: 'Righteous',        fam: "'Righteous', sans-serif",        file: '',                       gf: 'Righteous',                     sample: 'PARTY TIME' }
+        { name: 'Roboto',             family: 'Roboto',             fam: "'Roboto', sans-serif",             file: 'roboto.woff2',           gf: 'Roboto:wght@400;700',             sample: 'Clean Modern 123' },
+        { name: 'Playfair Display',   family: 'Playfair Display',   fam: "'Playfair Display', serif",        file: 'playfair-display.woff2', gf: 'Playfair+Display:wght@400;700',   sample: 'Classic Editorial' },
+        { name: 'Montserrat',         family: 'Montserrat',         fam: "'Montserrat', sans-serif",         file: 'montserrat.woff2',       gf: 'Montserrat:wght@400;700',         sample: 'BOLD GEOMETRIC' },
+        { name: 'Pacifico',           family: 'Pacifico',           fam: "'Pacifico', cursive",              file: 'pacifico.woff2',         gf: 'Pacifico',                        sample: 'Sweet Memories' },
+        { name: 'JetBrains Mono',     family: 'JetBrains Mono',     fam: "'JetBrains Mono', monospace",      file: 'jetbrains-mono.woff2',   gf: 'JetBrains+Mono:wght@400;700',     sample: 'PICBOX 2026.12' },
+        { name: 'Dancing Script',     family: 'Dancing Script',     fam: "'Dancing Script', cursive",        file: 'dancing-script.woff2',   gf: 'Dancing+Script:wght@400;700',     sample: 'Lovely Day' },
+        { name: 'Oswald',             family: 'Oswald',             fam: "'Oswald', sans-serif",             file: 'oswald.woff2',           gf: 'Oswald:wght@400;700',             sample: 'STRONG IMPACT' },
+        { name: 'Lora',               family: 'Lora',               fam: "'Lora', serif",                    file: 'lora.woff2',             gf: 'Lora:wght@400;700',               sample: 'Warm Travel Story' },
+        { name: 'Bebas Neue',         family: 'Bebas Neue',         fam: "'Bebas Neue', sans-serif",         file: 'bebas-neue.woff2',       gf: 'Bebas+Neue',                      sample: 'CINEMA POSTER' },
+        { name: 'Caveat',             family: 'Caveat',             fam: "'Caveat', cursive",                file: 'caveat.woff2',           gf: 'Caveat:wght@500;700',             sample: 'Sketch Note' },
+        { name: 'Inter',              family: 'Inter',              fam: "'Inter', sans-serif",              file: '',                       gf: 'Inter:wght@400;700',              sample: 'Crisp UI Sans' },
+        { name: 'Open Sans',          family: 'Open Sans',          fam: "'Open Sans', sans-serif",          file: '',                       gf: 'Open+Sans:wght@400;700',          sample: 'Friendly Readable' },
+        { name: 'Nunito',             family: 'Nunito',             fam: "'Nunito', sans-serif",             file: '',                       gf: 'Nunito:wght@400;700',             sample: 'Soft Round Family' },
+        { name: 'Quicksand',          family: 'Quicksand',          fam: "'Quicksand', sans-serif",          file: '',                       gf: 'Quicksand:wght@500;700',          sample: 'Light Warm Day' },
+        { name: 'Sacramento',         family: 'Sacramento',         fam: "'Sacramento', cursive",            file: '',                       gf: 'Sacramento',                      sample: 'Handwritten Love' },
+        { name: 'Space Mono',         family: 'Space Mono',         fam: "'Space Mono', monospace",          file: '',                       gf: 'Space+Mono:wght@400;700',         sample: '2026.05.12 MON' },
+        { name: 'Great Vibes',        family: 'Great Vibes',        fam: "'Great Vibes', cursive",           file: '',                       gf: 'Great+Vibes',                     sample: 'Happy Celebration' },
+        { name: 'Righteous',          family: 'Righteous',          fam: "'Righteous', sans-serif",          file: '',                       gf: 'Righteous',                       sample: 'PARTY TIME' },
+        { name: 'Poppins',            family: 'Poppins',            fam: "'Poppins', sans-serif",            file: '',                       gf: 'Poppins:wght@400;700',            sample: 'Geometric Chic' },
+        { name: 'Lato',               family: 'Lato',               fam: "'Lato', sans-serif",               file: '',                       gf: 'Lato:wght@400;700',               sample: 'Balanced Daily' },
+        { name: 'Plus Jakarta Sans',  family: 'Plus Jakarta Sans',  fam: "'Plus Jakarta Sans', sans-serif",  file: '',                       gf: 'Plus+Jakarta+Sans:wght@400;700',  sample: 'Modern Editorial' },
+        { name: 'Comfortaa',          family: 'Comfortaa',          fam: "'Comfortaa', sans-serif",          file: '',                       gf: 'Comfortaa:wght@400;700',          sample: 'Warm Rounded Joy' },
+        { name: 'Fredoka',            family: 'Fredoka',            fam: "'Fredoka', sans-serif",            file: '',                       gf: 'Fredoka:wght@400;700',            sample: 'Playful Family' },
+        { name: 'Baloo 2',            family: 'Baloo 2',            fam: "'Baloo 2', sans-serif",            file: '',                       gf: 'Baloo+2:wght@500;700',            sample: 'Cozy Friendly' },
+        { name: 'Cinzel',             family: 'Cinzel',             fam: "'Cinzel', serif",                  file: '',                       gf: 'Cinzel:wght@400;700',             sample: 'GRAND JOURNEY' },
+        { name: 'Abril Fatface',      family: 'Abril Fatface',      fam: "'Abril Fatface', serif",           file: '',                       gf: 'Abril+Fatface',                   sample: 'Magazine Cover' },
+        { name: 'Anton',              family: 'Anton',              fam: "'Anton', sans-serif",              file: '',                       gf: 'Anton',                           sample: 'BOLD HEADLINE' },
+        { name: 'Satisfy',            family: 'Satisfy',            fam: "'Satisfy', cursive",               file: '',                       gf: 'Satisfy',                         sample: 'Dreamy Script' },
+        { name: 'Amatic SC',          family: 'Amatic SC',          fam: "'Amatic SC', cursive",             file: '',                       gf: 'Amatic+SC:wght@400;700',          sample: 'HANDCRAFT MOOD' },
+        { name: 'Shadows Into Light', family: 'Shadows Into Light', fam: "'Shadows Into Light', cursive",    file: '',                       gf: 'Shadows+Into+Light',              sample: 'Soft Diary Note' },
+        { name: 'IBM Plex Mono',      family: 'IBM Plex Mono',      fam: "'IBM Plex Mono', monospace",       file: '',                       gf: 'IBM+Plex+Mono:wght@400;700',      sample: '2026-04-21 LOG' },
+        { name: 'Fira Code',          family: 'Fira Code',          fam: "'Fira Code', monospace",           file: '',                       gf: 'Fira+Code:wght@400;700',          sample: '04.21 TIMELINE' },
+        { name: 'Inconsolata',        family: 'Inconsolata',        fam: "'Inconsolata', monospace",         file: '',                       gf: 'Inconsolata:wght@400;700',        sample: 'CLEAN STAMP 99' },
+        { name: 'Lobster',            family: 'Lobster',            fam: "'Lobster', cursive",               file: '',                       gf: 'Lobster',                         sample: 'Special Moment' },
+        { name: 'Permanent Marker',   family: 'Permanent Marker',   fam: "'Permanent Marker', cursive",      file: '',                       gf: 'Permanent+Marker',                sample: 'FESTIVAL DAY!' },
+        { name: 'Bangers',            family: 'Bangers',            fam: "'Bangers', cursive",               file: '',                       gf: 'Bangers',                         sample: 'HAPPY PARTY!' }
       ]
     }
   ]);
@@ -93,16 +129,36 @@ window.ProStudio = (function () {
     return loadingPromises[info.family];
   }
 
+  const previewBatchLoaded = new Set();
+  function loadFontPreviewBatch(items, batchKey) {
+    if (!Array.isArray(items) || !items.length) return;
+    const key = String(batchKey || '');
+    if (key && previewBatchLoaded.has(key)) return;
+    const infos = [], seenFam = new Set();
+    let textPool = '';
+    items.forEach((it) => {
+      if (!it) return;
+      const info = findFontInfo(it.fam || it.family);
+      if (!info || !info.gf || loadedFonts.has(info.family) || seenFam.has(info.family)) return;
+      if (document.getElementById('pb_gf_' + info.family.replace(/\s+/g, '_'))) return;
+      seenFam.add(info.family);
+      infos.push(info);
+      textPool += String(it.text || it.sample || info.name || '');
+    });
+    if (key) previewBatchLoaded.add(key);
+    if (!infos.length) return;
+    const uniqChars = Array.from(new Set(Array.from(textPool.replace(/\s+/g, ' ')))).join('').slice(0, 120);
+    const linkId = key ? ('pb_gfp_' + key.replace(/[^a-zA-Z0-9_-]/g, '_')) : ('pb_gfp_' + Date.now());
+    if (document.getElementById(linkId)) return;
+    const link = document.createElement('link');
+    link.id = linkId; link.rel = 'stylesheet';
+    const famQuery = infos.map((f) => 'family=' + f.gf).join('&');
+    link.href = 'https://fonts.googleapis.com/css2?' + famQuery + (uniqChars ? '&text=' + encodeURIComponent(uniqChars) : '') + '&display=swap';
+    document.head.appendChild(link);
+  }
   function preloadFontGroup(groupIdx) {
-    const grp = FONT_GROUPS[groupIdx]; if (!grp || !Array.isArray(grp.items)) return;
-    const missing = grp.items.filter((f) => f.gf && !loadedFonts.has(f.family) && !document.getElementById('pb_gf_' + f.family.replace(/\s+/g, '_')));
-    if (!missing.length) return;
-    const batchId = 'pb_gf_grp_' + groupIdx;
-    if (!document.getElementById(batchId)) {
-      const link = document.createElement('link'); link.id = batchId; link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?' + missing.map((f) => 'family=' + f.gf).join('&') + '&display=swap';
-      document.head.appendChild(link);
-    }
+    const grp = FONT_GROUPS[groupIdx];
+    if (grp && Array.isArray(grp.items)) loadFontPreviewBatch(grp.items.slice(0, 9), 'grp_' + groupIdx + '_p0');
   }
 
   async function ensureFontsReady(overlays) {
@@ -180,53 +236,113 @@ window.ProStudio = (function () {
 
   function getTitleGroups() {
     return [
-      { id: 'daily', name: '일상', items: [
-        { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: 'Roboto', fam: "'Roboto', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
-        { text: 'Inter', fam: "'Inter', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
-        { text: 'Open Sans', fam: "'Open Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      { id: 'daily', name: '일상', pages: [
+        [
+          { text: '고운바탕', fam: "'Gowun Batang', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '고운돋움', fam: "'Gowun Dodum', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '본고딕', fam: "'Noto Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: 'Roboto', fam: "'Roboto', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Inter', fam: "'Inter', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Open Sans', fam: "'Open Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+        ],
+        [
+          { text: '플렉스고딕', fam: "'IBM Plex Sans KR', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '고딕 A1', fam: "'Gothic A1', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '함렛명조', fam: "'Hahmlet', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: 'Poppins', fam: "'Poppins', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Lato', fam: "'Lato', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Jakarta', fam: "'Plus Jakarta Sans', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+        ]
       ] },
-      { id: 'family', name: '가족', items: [
-        { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
-        { text: 'Nunito', fam: "'Nunito', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
-        { text: 'Quicksand', fam: "'Quicksand', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
-        { text: 'Lora', fam: "'Lora', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      { id: 'family', name: '가족', pages: [
+        [
+          { text: '주아체', fam: "'Jua', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '해바라기', fam: "'Sunflower', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '동글', fam: "'Dongle', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+          { text: 'Nunito', fam: "'Nunito', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Quicksand', fam: "'Quicksand', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
+          { text: 'Lora', fam: "'Lora', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+        ],
+        [
+          { text: '하이멜로디', fam: "'Hi Melody', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+          { text: '푸어스토리', fam: "'Poor Story', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '싱글데이', fam: "'Single Day', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: 'Comfortaa', fam: "'Comfortaa', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' },
+          { text: 'Fredoka', fam: "'Fredoka', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Baloo 2', fam: "'Baloo 2', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+        ]
       ] },
-      { id: 'travel', name: '여행', items: [
-        { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: 'Playfair', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
-        { text: 'Bebas Neue', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
-        { text: 'Oswald', fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' }
+      { id: 'travel', name: '여행', pages: [
+        [
+          { text: '송명', fam: "'Song Myung', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '도현체', fam: "'Do Hyeon', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '나눔고딕', fam: "'Nanum Gothic', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: 'Playfair', fam: "'Playfair Display', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+          { text: 'Bebas Neue', fam: "'Bebas Neue', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+          { text: 'Oswald', fam: "'Oswald', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' }
+        ],
+        [
+          { text: '독도체', fam: "'Dokdo', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+          { text: '동해독도', fam: "'East Sea Dokdo', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+          { text: '구기체', fam: "'Gugi', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: 'Cinzel', fam: "'Cinzel', serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Abril', fam: "'Abril Fatface', serif", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+          { text: 'Anton', fam: "'Anton', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' }
+        ]
       ] },
-      { id: 'mood', name: '감성', items: [
-        { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
-        { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
-        { text: 'Dancing', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
-        { text: 'Caveat', fam: "'Caveat', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
-        { text: 'Sacramento', fam: "'Sacramento', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
+      { id: 'mood', name: '감성', pages: [
+        [
+          { text: '나눔펜', fam: "'Nanum Pen Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 28, lang: 'ko' },
+          { text: '나눔명조', fam: "'Nanum Myeongjo', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '나눔붓글씨', fam: "'Nanum Brush Script', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+          { text: 'Dancing', fam: "'Dancing Script', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' },
+          { text: 'Caveat', fam: "'Caveat', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
+          { text: 'Sacramento', fam: "'Sacramento', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
+        ],
+        [
+          { text: '산하엽', fam: "'Diphylleia', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '모이라이', fam: "'Moirai One', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '스타일리시', fam: "'Stylish', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: 'Satisfy', fam: "'Satisfy', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
+          { text: 'Amatic SC', fam: "'Amatic SC', cursive", bold: false, bgStyle: 'none', shadow: false, size: 26, lang: 'en' },
+          { text: 'Shadows', fam: "'Shadows Into Light', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' }
+        ]
       ] },
-      { id: 'date', name: '날짜형', items: [
-        { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
-        { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: 'JetBrains', fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
-        { text: 'Space Mono', fam: "'Space Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
-        { text: 'Montserrat', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+      { id: 'date', name: '날짜형', pages: [
+        [
+          { text: '본명조', fam: "'Noto Serif KR', serif", bold: false, bgStyle: 'stroke', shadow: false, size: 22, lang: 'ko' },
+          { text: '개구쟁이', fam: "'Gaegu', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '감자꽃', fam: "'Gamja Flower', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: 'JetBrains', fam: "'JetBrains Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+          { text: 'Space Mono', fam: "'Space Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+          { text: 'Montserrat', fam: "'Montserrat', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+        ],
+        [
+          { text: '나눔코딩', fam: "'Nanum Gothic Coding', monospace", bold: false, bgStyle: 'stroke', shadow: false, size: 21, lang: 'ko' },
+          { text: '오르빗', fam: "'Orbit', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 21, lang: 'ko' },
+          { text: '흑백사진', fam: "'Black And White Picture', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: 'Plex Mono', fam: "'IBM Plex Mono', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+          { text: 'Fira Code', fam: "'Fira Code', monospace", bold: false, bgStyle: 'none', shadow: false, size: 20, lang: 'en' },
+          { text: 'Inconsolata', fam: "'Inconsolata', monospace", bold: false, bgStyle: 'none', shadow: false, size: 21, lang: 'en' }
+        ]
       ] },
-      { id: 'anniv', name: '기념일', items: [
-        { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
-        { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
-        { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
-        { text: 'Pacifico', fam: "'Pacifico', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
-        { text: 'Great Vibes', fam: "'Great Vibes', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
-        { text: 'Righteous', fam: "'Righteous', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+      { id: 'anniv', name: '기념일', pages: [
+        [
+          { text: '검은고딕', fam: "'Black Han Sans', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 24, lang: 'ko' },
+          { text: '연성체', fam: "'Yeon Sung', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+          { text: '귀여운폰트', fam: "'Cute Font', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 26, lang: 'ko' },
+          { text: 'Pacifico', fam: "'Pacifico', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+          { text: 'Great Vibes', fam: "'Great Vibes', cursive", bold: false, bgStyle: 'none', shadow: false, size: 24, lang: 'en' },
+          { text: 'Righteous', fam: "'Righteous', sans-serif", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' }
+        ],
+        [
+          { text: '베이글팻', fam: "'Bagel Fat One', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '가석체', fam: "'Gasoek One', sans-serif", bold: false, bgStyle: 'stroke', shadow: false, size: 23, lang: 'ko' },
+          { text: '기랑해랑', fam: "'Kirang Haerang', cursive", bold: false, bgStyle: 'stroke', shadow: false, size: 25, lang: 'ko' },
+          { text: 'Lobster', fam: "'Lobster', cursive", bold: false, bgStyle: 'none', shadow: false, size: 23, lang: 'en' },
+          { text: 'Marker', fam: "'Permanent Marker', cursive", bold: false, bgStyle: 'none', shadow: false, size: 22, lang: 'en' },
+          { text: 'Bangers', fam: "'Bangers', cursive", bold: false, bgStyle: 'none', shadow: false, size: 25, lang: 'en' }
+        ]
       ] }
     ];
   }
@@ -384,7 +500,7 @@ window.ProStudio = (function () {
     { id: 'effect',  label: '효과',      sub: '26효과·3D',                  icon: [['path',{d:'M6.5 6.5h11l2.2 4H4.3z'}],['path',{d:'M4.5 14h15M6 17.8h12'}]] },
     { id: 'crop',    label: '자르기·회전', sub: '9비율 자르기 · 90° · 수평눈금', icon: [['path',{d:'M7 3.5v13.5h13.5'}],['path',{d:'M3.5 7H17v13.5'}]] },
     { id: 'border',  label: '배경·테두리', sub: '테두리15 · 배경표지17',        icon: [['path',{d:'M8 3.5v17M16 3.5v17M3.5 8h17M3.5 16h17'}]] },
-    { id: 'text',    label: '텍스트',     sub: '글꼴36 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
+    { id: 'text',    label: '텍스트',     sub: '글꼴72 · 배경5종',            icon: [['path',{d:'M5.5 6h13M12 6v12.5M9 18.5h6'}]] },
     { id: 'draw',    label: '그리기',     sub: '5종붓 · 터치판 · 채우기', icon: [['path',{d:'M4 20l4.2-1.1L18.6 8.5a2.1 2.1 0 0 0-3-3L5.2 15.9 4 20z'}],['path',{d:'M13.8 7.3l3 3'}]] },
     { id: 'sticker', label: '스티커',     sub: '도형34 · 3D · 이모지',      icon: [['path',{d:'M6 4h8.5L19 8.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'}],['path',{d:'M14.5 4v4.5H19'}],['circle',{cx:9.2,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['circle',{cx:14.8,cy:12,r:0.9,fill:'currentColor',stroke:'none'}],['path',{d:'M9.5 15c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3'}]] }
   ]);
@@ -855,7 +971,7 @@ window.ProStudio = (function () {
       });
       grid.appendChild(b);
     });
-    const bRstCrop = el('button', 'ps-chip', '자르기해제'); bRstCrop.type = 'button';
+    const bRstCrop = el('button', 'ps-chip ps-crop-wide', '자르기해제'); bRstCrop.type = 'button';
     bRstCrop.addEventListener('click', () => { if (!ensureReady()) return; patchCfg({ geo: Object.assign({}, geo, { aspect: 'orig', cropRect: { x: 0, y: 0, w: 1, h: 1 } }) }, true); renderActivePanel(); });
     grid.appendChild(bRstCrop);
     cSec.appendChild(grid);
@@ -1465,17 +1581,44 @@ window.ProStudio = (function () {
 
     const recBox = el('div', 'ps-sub-box');
     const groups = getTitleGroups(), tTabs = el('div', 'ps-sub-tabs cols-6');
-    const tGrid = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid');
-    const renderFontCards = () => {
-      tTabs.querySelectorAll('.ps-sub-tab').forEach((tb) => tb.classList.toggle('active', tb.dataset.tcat === subState.titleCat));
-      tGrid.textContent = '';
-      const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
-      const curItems = (curG && curG.items) || [];
-      curItems.forEach((it) => loadFontLazy(it.fam));
-      curItems.forEach((it) => { const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text); b.type = 'button'; b.style.fontFamily = it.fam; b.addEventListener('click', () => applyOneTouchTitle(it)); tGrid.appendChild(b); });
+    const tCarousel = el('div', 'ps-font-carousel');
+    const loadCatFonts = (grp) => {
+      if (!grp || !Array.isArray(grp.pages)) return;
+      const flat = grp.pages.reduce((a, pg) => a.concat(pg || []), []);
+      loadFontPreviewBatch(flat, 'cat_' + grp.id);
     };
-    groups.forEach((g) => { const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name); b.type = 'button'; b.dataset.tcat = g.id; b.addEventListener('click', () => { subState.titleCat = g.id; renderFontCards(); }); tTabs.appendChild(b); });
-    recBox.append(tTabs, tGrid); renderFontCards(); wrap.appendChild(recBox);
+    const renderFontCards = (triggerLoad) => {
+      tTabs.querySelectorAll('.ps-sub-tab').forEach((tb) => tb.classList.toggle('active', tb.dataset.tcat === subState.titleCat));
+      tCarousel.textContent = '';
+      const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
+      const pages = (curG && Array.isArray(curG.pages)) ? curG.pages : [];
+      if (triggerLoad) loadCatFonts(curG);
+      pages.forEach((pgItems) => {
+        const pg = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid ps-font-page');
+        (pgItems || []).forEach((it) => {
+          const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text);
+          b.type = 'button'; b.style.fontFamily = it.fam;
+          b.addEventListener('click', () => applyOneTouchTitle(it));
+          pg.appendChild(b);
+        });
+        tCarousel.appendChild(pg);
+      });
+      tCarousel.scrollLeft = 0;
+    };
+    tCarousel.addEventListener('scroll', () => {
+      if (tCarousel.scrollLeft > 12) {
+        const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
+        loadCatFonts(curG);
+      }
+    }, { passive: true });
+    bindMouseDragScroll(tCarousel);
+    groups.forEach((g) => {
+      const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name);
+      b.type = 'button'; b.dataset.tcat = g.id;
+      b.addEventListener('click', () => { subState.titleCat = g.id; renderFontCards(true); });
+      tTabs.appendChild(b);
+    });
+    recBox.append(tTabs, tCarousel); renderFontCards(false); wrap.appendChild(recBox);
 
     const phrases = listPhrases();
     const mpBox = el('div', 'ps-my-phrases-box'), mpHead = el('div', 'ps-mp-head');
@@ -1950,7 +2093,7 @@ window.ProStudio = (function () {
 
   return {
     FONT_GROUPS, ALL_FONTS, TOOL_MENUS, EMOJI_GROUPS, WEBBOOK_STICKERS, WEATHER_STICKERS, EXTRA_SHAPES, ADJ_GROUPS,
-    loadFontLazy, preloadFontGroup, ensureFontsReady, findFontInfo, sanitizeFontFamily: (fam) => findFontInfo(fam).fam,
+    loadFontLazy, loadFontPreviewBatch, preloadFontGroup, ensureFontsReady, findFontInfo, sanitizeFontFamily: (fam) => findFontInfo(fam).fam,
     parseAutoNumPattern, formatPatternAt, getTitleGroups, recommendTextColor,
     listPhrases, savePhrase, deletePhrase, openColorPicker, extractPhotoPalette, pickLocalImageUrl, pruneUnusedBlobUrls,
     init, setTool, getTool: () => activeTool, getCanvasMode,

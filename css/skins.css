@@ -2129,3 +2129,92 @@ body[data-skin-dark="1"] .ov-3d-btn.active {
   color: #6ee7b7;
 }
 /* === PICBOX_V288_END === */
+
+/* === PICBOX_V289_START === */
+/* 1) 04 텍스트 6개 카테고리 하단 좌우 2페이지 스냅 슬라이드 (기존 3x2 디자인 100% 유지) */
+.ps-font-carousel {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
+}
+.ps-font-carousel.is-grabbing {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ps-font-page {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* 2) 글꼴 선택 팝업(#fontModal) 하단 페이지 번호 바 */
+.font-modal-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pb-bd, var(--line));
+  flex: 0 0 auto;
+}
+.font-pg-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--pb-bd, var(--line));
+  background: var(--pb-ctrl-bg, #ffffff);
+  color: var(--pb-txt, var(--text));
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.font-pg-btn.active {
+  background: var(--pb-acc, var(--s4-acc, #0f766e));
+  border-color: var(--pb-acc, var(--s4-acc, #0f766e));
+  color: var(--pb-acc-txt, #ffffff);
+}
+.font-pg-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+/* 3) 글꼴 팝업 스크롤 시 하부 배경 및 04 편집창 스크롤 관통 완벽 차단 */
+body.font-modal-lock {
+  overflow: hidden !important;
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  overscroll-behavior: none !important;
+}
+body.font-modal-lock #ovToolsScroll {
+  overflow-y: hidden !important;
+  touch-action: none !important;
+}
+#fontModal {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+#fontModal .font-modal-body {
+  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+/* === PICBOX_V289_END === */

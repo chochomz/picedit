@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.8';
+  window.__PICBOX_VER = '2.8.9';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -10,7 +10,7 @@
     pdfMode: 'fit', gifMode: 'single', swapped: false, userDimsDirty: false,
     adjMode: 'zoom', curZoom: 1, curRot: 0, maxPhotos: 30, dimBlocked: false, overCount: false,
     photos: [], activeIdx: -1, editIdx: -1, editIdx03: -1, pvViewIdx: -1, openAcc: null, inlineEditId: null, wordEditId: null,
-    fontTab: 0, pvTab: 'worked', batchOutMode: 'each', iosBatchOffset: 0, slotShowLimit: 100,
+    fontTab: 0, fontPage: 0, pvTab: 'worked', batchOutMode: 'each', iosBatchOffset: 0, slotShowLimit: 100,
     isSaving: false, saveAborted: false,
     ovStyle: {
       tab: 'shape', color: '#ef4444', bgColor: '', bgOpacity: 85, colorTarget: 'text',
@@ -491,15 +491,22 @@
     return styledSpans.length > 0;
   }
 
+  const FONT_PAGE_SIZE = 9;
   function renderFontModal() {
-    const body = $('fontModalBody'), tabs = $('fontTabBar'); if (!body) return; body.textContent = '';
+    const body = $('fontModalBody'), tabs = $('fontTabBar'), pager = $('fontModalPager');
+    if (!body) return;
+    body.textContent = '';
     const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : [];
     const tabIdx = (state.fontTab === 1 && grps[1]) ? 1 : 0; state.fontTab = tabIdx;
     if (tabs) tabs.querySelectorAll('.font-tab-btn').forEach((b) => { const onT = Number(b.dataset.ftab) === tabIdx; b.classList.toggle('active', onT); b.setAttribute('aria-selected', onT ? 'true' : 'false'); });
-    if (window.ProStudio && window.ProStudio.preloadFontGroup) window.ProStudio.preloadFontGroup(tabIdx);
-    const grp = grps[tabIdx]; if (!grp) return;
+    const grp = grps[tabIdx]; if (!grp || !Array.isArray(grp.items)) return;
+    const totalPages = Math.max(1, Math.ceil(grp.items.length / FONT_PAGE_SIZE));
+    const page = Math.max(0, Math.min(totalPages - 1, Number(state.fontPage) || 0));
+    state.fontPage = page;
+    const pageItems = grp.items.slice(page * FONT_PAGE_SIZE, (page + 1) * FONT_PAGE_SIZE);
+    if (window.ProStudio && window.ProStudio.loadFontPreviewBatch) window.ProStudio.loadFontPreviewBatch(pageItems, 'modal_' + tabIdx + '_p' + page);
     const grid = document.createElement('div'); grid.className = 'font-grid';
-    grp.items.forEach((f) => {
+    pageItems.forEach((f) => {
       const btn = document.createElement('button'); btn.type = 'button';
       btn.className = 'font-opt-btn' + (state.ovStyle.fontFamily === f.fam ? ' active' : ''); btn.dataset.fam = f.fam;
       const sm = document.createElement('span'); sm.className = 'font-sample'; sm.style.fontFamily = f.fam; sm.textContent = f.sample;
@@ -507,6 +514,20 @@
       btn.append(sm, nm); grid.appendChild(btn);
     });
     body.appendChild(grid);
+    body.scrollTop = 0;
+    if (pager) {
+      pager.textContent = '';
+      const bPrev = document.createElement('button'); bPrev.type = 'button'; bPrev.className = 'font-pg-btn'; bPrev.textContent = '‹'; bPrev.disabled = page <= 0; bPrev.dataset.fpg = String(Math.max(0, page - 1)); bPrev.setAttribute('aria-label', '이전 페이지');
+      pager.appendChild(bPrev);
+      for (let pi = 0; pi < totalPages; pi++) {
+        const bp = document.createElement('button'); bp.type = 'button';
+        bp.className = 'font-pg-btn' + (pi === page ? ' active' : ''); bp.textContent = String(pi + 1); bp.dataset.fpg = String(pi);
+        if (pi === page) bp.setAttribute('aria-current', 'page');
+        pager.appendChild(bp);
+      }
+      const bNext = document.createElement('button'); bNext.type = 'button'; bNext.className = 'font-pg-btn'; bNext.textContent = '›'; bNext.disabled = page >= totalPages - 1; bNext.dataset.fpg = String(Math.min(totalPages - 1, page + 1)); bNext.setAttribute('aria-label', '다음 페이지');
+      pager.appendChild(bNext);
+    }
   }
 
   function syncSelPinUI() {
@@ -799,8 +820,37 @@
     }
   }
 
-  function openFontModal() { if (!isUnlocked()) return; const ed = getActiveRichTarget(), sel = window.getSelection(); if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange(); dismissOvKeyboard(true); renderFontModal(); const m = $('fontModal'); if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); } }
-  function closeFontModal() { const m = $('fontModal'); if (m) { m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); } }
+  let fontModalScrollY = 0, fontModalLocked = false;
+  function openFontModal() {
+    if (!isUnlocked()) return;
+    const ed = getActiveRichTarget(), sel = window.getSelection();
+    if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRichRange = sel.getRangeAt(0).cloneRange();
+    dismissOvKeyboard(true);
+    const grps = (window.ProStudio && window.ProStudio.FONT_GROUPS) ? window.ProStudio.FONT_GROUPS : [];
+    for (let gi = 0; gi < grps.length; gi++) {
+      const idx = (grps[gi].items || []).findIndex((x) => x.fam === state.ovStyle.fontFamily);
+      if (idx >= 0) { state.fontTab = gi; state.fontPage = Math.floor(idx / FONT_PAGE_SIZE); break; }
+    }
+    renderFontModal();
+    if (!fontModalLocked) {
+      fontModalScrollY = window.scrollY || window.pageYOffset || 0;
+      fontModalLocked = true;
+      document.body.style.top = (-fontModalScrollY) + 'px';
+      document.body.classList.add('font-modal-lock');
+    }
+    const m = $('fontModal');
+    if (m) { m.classList.remove('hidden'); m.setAttribute('aria-hidden', 'false'); }
+  }
+  function closeFontModal() {
+    const m = $('fontModal');
+    if (m) { m.classList.add('hidden'); m.setAttribute('aria-hidden', 'true'); }
+    if (fontModalLocked) {
+      fontModalLocked = false;
+      document.body.classList.remove('font-modal-lock');
+      document.body.style.top = '';
+      window.scrollTo(0, fontModalScrollY);
+    }
+  }
 
   function openInlineEdit(item) {
     if (!isUnlocked() || !item || !window.OverlayEditor) return;
@@ -2464,7 +2514,27 @@
 
     on('btnOvFontPopup', 'click', openFontModal); on('btnCloseFontModal', 'click', closeFontModal);
     on('fontModal', 'click', (e) => { if (e.target === $('fontModal')) closeFontModal(); });
-    on('fontTabBar', 'click', (e) => { const b = e.target.closest('.font-tab-btn'); if (!b) return; state.fontTab = Number(b.dataset.ftab) === 1 ? 1 : 0; renderFontModal(); });
+    on('fontTabBar', 'click', (e) => { const b = e.target.closest('.font-tab-btn'); if (!b) return; state.fontTab = Number(b.dataset.ftab) === 1 ? 1 : 0; state.fontPage = 0; renderFontModal(); });
+    on('fontModalPager', 'click', (e) => { const b = e.target.closest('.font-pg-btn'); if (!b || b.disabled) return; state.fontPage = Number(b.dataset.fpg) || 0; renderFontModal(); });
+    const fmEl = $('fontModal'), fmBody = $('fontModalBody');
+    if (fmEl) {
+      let fmStartY = 0;
+      fmEl.addEventListener('touchstart', (ev) => { if (ev.touches && ev.touches.length === 1) fmStartY = ev.touches[0].clientY; }, { passive: true });
+      fmEl.addEventListener('touchmove', (ev) => {
+        if (!fmBody || !ev.target || !ev.target.closest || !ev.target.closest('#fontModalBody')) { ev.preventDefault(); return; }
+        const maxSc = fmBody.scrollHeight - fmBody.clientHeight;
+        if (maxSc <= 1) { ev.preventDefault(); return; }
+        const curY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : fmStartY;
+        const dy = curY - fmStartY;
+        if ((fmBody.scrollTop <= 0 && dy > 0) || (fmBody.scrollTop >= maxSc - 1 && dy < 0)) ev.preventDefault();
+      }, { passive: false });
+      fmEl.addEventListener('wheel', (ev) => {
+        if (!fmBody || !ev.target || !ev.target.closest || !ev.target.closest('#fontModalBody')) { ev.preventDefault(); return; }
+        const maxSc = fmBody.scrollHeight - fmBody.clientHeight;
+        if (maxSc <= 1 || (fmBody.scrollTop <= 0 && ev.deltaY < 0) || (fmBody.scrollTop >= maxSc - 1 && ev.deltaY > 0)) ev.preventDefault();
+      }, { passive: false });
+    }
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFontModal(); });
     on('fontModalBody', 'click', (e) => {
       const btn = e.target.closest('.font-opt-btn'); if (!btn || !isUnlocked()) return;
       const fam = btn.dataset.fam; state.ovStyle.fontFamily = fam; if ($('ovFontCurLabel')) $('ovFontCurLabel').textContent = getFontLabelByFam(fam); closeFontModal();
