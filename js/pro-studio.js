@@ -597,6 +597,27 @@ window.ProStudio = (function () {
     if (opts.cat === 'solid') {
       const map = { white:'#ffffff', ivory:'#faf6ee', gray:'#eef2f6', custom: opts.c1 || '#ffffff' };
       ctx.fillStyle = map[k] || '#ffffff'; ctx.fillRect(0, 0, w, h);
+    } else if (opts.cat === 'ppt') {
+      if (k === 'pptCover') {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(0, 0, Math.round(w * 0.04), h);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(Math.round(w * 0.09), Math.round(h * 0.48), Math.round(w * 0.16), Math.max(8, Math.round(h * 0.006)));
+      } else if (k === 'pptHeader') {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 0, w, Math.round(h * 0.12));
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, Math.round(h * 0.12), w, Math.max(6, Math.round(h * 0.004)));
+      } else if (k === 'pptSplit') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, Math.round(w * 0.34), h);
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(Math.round(w * 0.34), 0, Math.max(6, Math.round(w * 0.004)), h);
+      } else if (k === 'pptDark') {
+        const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#111827'); g.addColorStop(1, '#1e293b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.lineWidth = Math.max(4, Math.round(Math.min(w, h) * 0.003));
+        const m = Math.round(Math.min(w, h) * 0.045); ctx.strokeRect(m, m, w - m * 2, h - m * 2);
+      } else {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+      }
     } else if (opts.cat === 'grad') {
       const pair = (k === 'customGrad') ? [opts.c1 || '#a1c4fd', opts.c2 || '#fbc2eb'] : (BG_GRADS[k] || BG_GRADS.sunset);
       const gd = opts.gradDir || 'tl';
@@ -1084,19 +1105,57 @@ window.ProStudio = (function () {
     bBgRedo.addEventListener('click', () => { if (hooks && hooks.redoStage04) hooks.redoStage04(); });
     topActRow.append(bUpload, bBgUndo, bClearStage, bBgRedo); bgCard.appendChild(topActRow);
     const ratRow = el('div', 'ps-btn-grid cols-5');
-    [['3:4','세로3:4'],['a4','A4세로'],['1:1','정사각'],['4:3','가로4:3'],['16:9','와이드']].forEach(([rk, lb]) => {
+    [['a4','A4세로'],['3:4','세로3:4'],['1:1','정사각'],['4:3','가로4:3'],['16:9','와이드']].forEach(([rk, lb]) => {
       const b = el('button', 'ps-chip slim' + (subState.bgRatio === rk ? ' active' : ''), lb); b.type = 'button';
-      b.addEventListener('click', () => { subState.bgRatio = rk; renderActivePanel(); }); ratRow.appendChild(b);
+      b.addEventListener('click', () => {
+        subState.bgRatio = rk;
+        if (rk !== 'a4' && (subState.bgCat === 'hwp' || subState.bgCat === 'ppt')) subState.bgCat = 'solid';
+        renderActivePanel();
+      }); ratRow.appendChild(b);
     });
     bgCard.appendChild(ratRow);
-    if (!['solid','grad','cover'].includes(subState.bgCat)) subState.bgCat = 'solid';
-    const bgTabs = el('div', 'ps-sub-tabs cols-3');
-    [['solid','단색 4'],['grad','그라데 6'],['cover','표지 6']].forEach(([ck, lb]) => {
+    const isA4Mode = subState.bgRatio === 'a4';
+    if (isA4Mode) { if (!['hwp','ppt','solid','grad','cover'].includes(subState.bgCat)) subState.bgCat = 'hwp'; }
+    else { if (!['solid','grad','cover'].includes(subState.bgCat)) subState.bgCat = 'solid'; }
+    const bgTabs = el('div', 'ps-sub-tabs ' + (isA4Mode ? 'cols-5' : 'cols-3'));
+    const tabDefs = isA4Mode ? [['hwp','HWP'],['ppt','PPT'],['solid','단색'],['grad','그라데6'],['cover','표지6']] : [['solid','단색 4'],['grad','그라데 6'],['cover','표지 6']];
+    tabDefs.forEach(([ck, lb]) => {
       const b = el('button', 'ps-sub-tab' + (subState.bgCat === ck ? ' active' : ''), lb); b.type = 'button';
-      b.addEventListener('click', () => { subState.bgCat = ck; renderActivePanel(); }); bgTabs.appendChild(b);
+      b.addEventListener('click', () => {
+        subState.bgCat = ck;
+        if (ck === 'hwp') {
+          subState.bgKey = 'white';
+          runBg({ cat: 'solid', key: 'white', label: 'A4문서' });
+          if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(3);
+        }
+        renderActivePanel();
+      }); bgTabs.appendChild(b);
     });
     bgCard.appendChild(bgTabs);
-    if (subState.bgCat === 'solid') {
+    if (subState.bgCat === 'hwp') {
+      const r = el('div', 'ps-btn-grid cols-3');
+      [['white','순백 A4'],['ivory','미색 A4'],['gray','연회색 A4']].forEach(([k, lb]) => {
+        const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => {
+          subState.bgKey = k;
+          runBg({ cat: 'solid', key: k, label: 'HWP_' + lb });
+          if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(3);
+          renderActivePanel();
+        }); r.appendChild(b);
+      });
+      bgCard.appendChild(r);
+    } else if (subState.bgCat === 'ppt') {
+      const r = el('div', 'ps-btn-grid cols-5');
+      [['pptClean','순백'],['pptCover','표지형'],['pptHeader','헤더형'],['pptSplit','2단분할'],['pptDark','다크']].forEach(([k, lb]) => {
+        const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';
+        b.addEventListener('click', () => {
+          subState.bgKey = k;
+          runBg({ cat: 'ppt', key: k, label: 'PPT_' + lb });
+          renderActivePanel();
+        }); r.appendChild(b);
+      });
+      bgCard.appendChild(r);
+    } else if (subState.bgCat === 'solid') {
       const r = el('div', 'ps-btn-grid cols-4');
       [['white','순백'],['ivory','미색'],['gray','연회색']].forEach(([k, lb]) => {
         const b = el('button', 'ps-chip slim' + (subState.bgKey === k ? ' active' : ''), lb); b.type = 'button';

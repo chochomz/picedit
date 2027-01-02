@@ -51,7 +51,7 @@ window.OverlayEditor = (function () {
     }
   }
 
-  let shapePhotoPanId = null;
+  let shapePhotoPanId = null, docGuideMode = 0;
   let stageW = 0, stageH = 0, dpr = 1;
   let imgRect = { x: 0, y: 0, w: 100, h: 100 };
 
@@ -559,8 +559,8 @@ window.OverlayEditor = (function () {
     sideLayerBar.textContent = '';
     const bMag = document.createElement('button');
     bMag.type = 'button';
-    bMag.className = 'ov-slay-btn is-magnet' + (isDraw ? ' has-sep-after' : '') + (snapEnabled ? ' active' : '');
-    bMag.title = snapEnabled ? '자석 정렬 ON (클릭 시 해제)' : '자석 정렬 OFF (클릭 시 중앙 흡착)';
+    bMag.className = 'ov-slay-btn is-magnet' + (snapEnabled ? ' active' : '');
+    bMag.title = snapEnabled ? '자석 정렬 ON' : '자석 정렬 OFF';
     bMag.setAttribute('aria-pressed', snapEnabled ? 'true' : 'false');
     bMag.appendChild(makeMagnetSvg());
     bMag.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -569,9 +569,28 @@ window.OverlayEditor = (function () {
       snapEnabled = !snapEnabled;
       if (!snapEnabled) { snapLines = []; lastSnapKey = ''; }
       syncSideLayerTabs(); requestDraw();
-      if (onToastCb) onToastCb(snapEnabled ? '자석 정렬 ON (중앙 흡착)' : '자석 정렬 OFF (자유 이동)');
+      if (onToastCb) onToastCb(snapEnabled ? '자석 ON' : '자석 OFF');
     });
     sideLayerBar.appendChild(bMag);
+    const bGuide = document.createElement('button');
+    bGuide.type = 'button';
+    bGuide.className = 'ov-slay-btn is-guide' + (isDraw ? ' has-sep-after' : '') + (docGuideMode > 0 ? ' active' : '');
+    bGuide.title = ['안내선 OFF', '가로 줄', '격자 줄', 'HWP 여백+줄'][docGuideMode] || '안내선';
+    bGuide.setAttribute('aria-pressed', docGuideMode > 0 ? 'true' : 'false');
+    const gns = 'http://www.w3.org/2000/svg', gs = document.createElementNS(gns, 'svg');
+    gs.setAttribute('viewBox', '0 0 24 24'); gs.setAttribute('class', 'ov-guide-svg'); gs.setAttribute('aria-hidden', 'true');
+    const gPath = docGuideMode === 2 ? 'M4 9h16M4 15h16M9 4v16M15 4v16' : (docGuideMode === 3 ? 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5' : 'M4 7h16M4 12h16M4 17h16');
+    const gp = document.createElementNS(gns, 'path');
+    gp.setAttribute('d', gPath); gp.setAttribute('fill', 'none'); gp.setAttribute('stroke', 'currentColor'); gp.setAttribute('stroke-width', '2'); gp.setAttribute('stroke-linecap', 'round');
+    gs.appendChild(gp); bGuide.appendChild(gs);
+    bGuide.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    bGuide.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      docGuideMode = (docGuideMode + 1) % 4;
+      syncSideLayerTabs(); requestDraw();
+      if (onToastCb) onToastCb(['안내선 OFF', '가로 줄', '격자 줄', 'HWP 여백+줄'][docGuideMode]);
+    });
+    sideLayerBar.appendChild(bGuide);
     if (isDraw) {
       const list = getDrawLayers(false);
       const activeId = filterCfg.activeDrawLayer || '';
@@ -1725,6 +1744,28 @@ window.OverlayEditor = (function () {
         for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y); ctx.lineTo(imgRect.x + (imgRect.w * k) / 4, imgRect.y + imgRect.h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(imgRect.x, imgRect.y + (imgRect.h * k) / 4); ctx.lineTo(imgRect.x + imgRect.w, imgRect.y + (imgRect.h * k) / 4); ctx.stroke(); }
         ctx.restore();
       }
+      if (!compareOrig && docGuideMode > 0) {
+        const selTxt = items.find((x) => x.id === selectedId && x.kind === 'text') || items.find((x) => x.kind === 'text');
+        const refMin = Math.min(imgRect.w, imgRect.h);
+        const fPx = selTxt ? Math.max(8, (Number(selTxt.fontRatio) || 0.04) * refMin) : Math.max(10, refMin * 0.022);
+        const lhM = selTxt ? Math.max(0.85, Math.min(2.4, Number(selTxt.lineHeight) || 1.35)) : 1.6;
+        const stepY = Math.max(10, fPx * lhM), mx = imgRect.w * 0.08, my = imgRect.h * 0.065;
+        ctx.save(); ctx.lineWidth = Math.max(0.55, 0.7 * gIz);
+        ctx.strokeStyle = 'rgba(100,116,139,0.20)'; ctx.setLineDash([2.5 * gIz, 3 * gIz]);
+        if (docGuideMode === 3) {
+          ctx.strokeRect(imgRect.x + mx, imgRect.y + my, imgRect.w - mx * 2, imgRect.h - my * 2);
+        }
+        const x0 = docGuideMode === 3 ? (imgRect.x + mx) : imgRect.x;
+        const x1 = docGuideMode === 3 ? (imgRect.x + imgRect.w - mx) : (imgRect.x + imgRect.w);
+        const y0 = docGuideMode === 3 ? (imgRect.y + my) : imgRect.y;
+        const y1 = docGuideMode === 3 ? (imgRect.y + imgRect.h - my) : (imgRect.y + imgRect.h);
+        ctx.strokeStyle = 'rgba(100,116,139,0.14)'; ctx.beginPath();
+        for (let gy = y0 + stepY; gy < y1 - 2; gy += stepY) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+        if (docGuideMode === 2) {
+          for (let gx = x0 + stepY; gx < x1 - 2; gx += stepY) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+        }
+        ctx.stroke(); ctx.restore();
+      }
       for (let i = 0; i < snapLines.length; i++) {
         ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4 * gIz; ctx.setLineDash([4 * gIz, 3 * gIz]); ctx.beginPath();
         if (snapLines[i] === 'v') { ctx.moveTo(imgRect.x + imgRect.w * 0.5, imgRect.y); ctx.lineTo(imgRect.x + imgRect.w * 0.5, imgRect.y + imgRect.h); }
@@ -2768,8 +2809,61 @@ window.OverlayEditor = (function () {
     compareOrig = false; selectedId = null; editingId = null; curveEditId = null; undoStack = []; redoStack = []; snapLines = []; drag = null;
   }
 
+  const NATIVE_SHAPE_SET = new Set(['rect', 'roundRect', 'circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star', 'heart', 'line', 'arrow', 'dblArrow']);
+  function isNativeTextItem(it) { return !!(it && it.kind === 'text' && !hasCurveActive(it) && it.align !== 'vertical'); }
+  function isNativeShapeItem(it) {
+    if (!it || it.kind !== 'shape') return false;
+    if (!NATIVE_SHAPE_SET.has(it.shape || '')) return false;
+    if (it.is3d || (Number(it.depth3d) || 0) > 0.005 || it.fillImgUrl || (Number(it.maskAmt) || 0) > 0 || Math.abs(Number(it.bendY) || 0) > 0.01) return false;
+    return true;
+  }
+  function extractHybridPage(targetCanvas, overlayList, borderOpt, filterOpt, isPng) {
+    const list = Array.isArray(overlayList) ? overlayList : [];
+    const bgOverlays = [], nativeItems = [];
+    const w = targetCanvas ? targetCanvas.width : 1080, h = targetCanvas ? targetCanvas.height : 1440;
+    const mctx = targetCanvas ? targetCanvas.getContext('2d') : ctx;
+    const refMin = Math.min(w, h);
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i]; if (!it) continue;
+      if (isNativeTextItem(it) && mctx) {
+        const box = measureItemBoxPx(mctx, it, w, h);
+        const runs = normalizeRuns(it.runs, it.text || '', it).map((r) => ({
+          text: r.text, fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
+          color: r.color || it.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
+          sizePt: Math.max(6, Math.min(96, ((Number(r.sizeRatio) || it.fontRatio || 0.05) * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
+          align: r.align || it.align || 'center'
+        }));
+        nativeItems.push({
+          kind: 'text', x: it.x, y: it.y, wN: Math.min(0.98, (box.w * 1.08) / Math.max(1, w)), hN: Math.min(0.98, (box.h * 1.12) / Math.max(1, h)),
+          rot: Number(it.rot) || 0, align: it.align || 'center', lineHeight: Number(it.lineHeight) || 1.3,
+          bgStyle: it.bgStyle || 'none', bgColor: it.bgColor || '', bgOpacity: it.bgOpacity != null ? Number(it.bgOpacity) : 85,
+          opacity: it.opacity != null ? Number(it.opacity) : 100, runs
+        });
+      } else if (isNativeShapeItem(it) && mctx) {
+        const box = measureItemBoxPx(mctx, it, w, h);
+        const inRuns = (it.innerText && it.innerText.trim()) ? normalizeRuns(it.innerRuns, it.innerText, { fontFamily: it.textFontFamily || 'Noto Sans KR', color: it.textColor || (it.fill ? '#ffffff' : it.color || '#111827'), bold: !!it.textBold, fontRatio: it.textSizeRatio || 0.06 }).map((r) => ({
+          text: r.text, fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
+          color: r.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
+          sizePt: Math.max(6, Math.min(72, ((Number(r.sizeRatio) || it.textSizeRatio || 0.06) * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
+          align: 'center'
+        })) : [];
+        nativeItems.push({
+          kind: 'shape', shape: it.shape, x: it.x, y: it.y, wN: box.w / Math.max(1, w), hN: box.h / Math.max(1, h),
+          rot: Number(it.rot) || 0, color: it.color || '#ef4444', fill: !!it.fill,
+          strokeWidthPt: Math.max(0.75, Math.min(18, (Number(it.strokeWidth) || 3) * 0.75)),
+          opacity: it.opacity != null ? Number(it.opacity) : 100, innerRuns: inRuns
+        });
+      } else {
+        bgOverlays.push(it);
+      }
+    }
+    if (targetCanvas) compositeToCanvas(targetCanvas, bgOverlays, borderOpt, filterOpt, isPng);
+    return { canvas: targetCanvas, nativeItems };
+  }
+
   return {
-    init, destroy, forceResize: resizeStage, setBaseCanvas, loadState, setCanvasMode, setDoubleExpUrl,
+    init, destroy, forceResize: resizeStage, setBaseCanvas, loadState, setCanvasMode, setDoubleExpUrl, extractHybridPage,
+    getDocGuideMode: () => docGuideMode, setDocGuideMode: (m) => { docGuideMode = Math.max(0, Math.min(3, Number(m) || 0)); syncSideLayerTabs(); requestDraw(); return docGuideMode; },
     getRawBaseCanvas: () => baseCanvas, getDisplayBaseCanvas: () => filteredCanvas || baseCanvas,
     getItems: () => cloneItems(items), getBorder: () => cloneBorder(frameBorder), setBorder,
     getFilter: () => cloneFilter(filterCfg), setFilter, setCompareOrig, getCompareOrig: () => compareOrig,

@@ -2600,3 +2600,35 @@ body[data-skin-dark="1"] .save-doc-btn.pptx .sdb-ext { color: #fb923c; }
   padding-top: 1px;
 }
 /* === PICBOX_V2815_END === */
+
+/* === PICBOX_V2816_START === */
+.ov-side-layers .ov-slay-btn.is-guide {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.42) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+.ov-side-layers .ov-slay-btn.is-guide.active {
+  background: rgba(16, 185, 129, 0.82) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 1.4px rgba(255, 255, 255, 0.82) !important;
+}
+.ov-side-layers[data-dir="right"] .ov-slay-btn.is-guide,
+.ov-side-layers[data-dir="left"] .ov-slay-btn.is-guide {
+  margin-top: 6px !important;
+}
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn.is-guide,
+.ov-side-layers[data-dir="top"] .ov-slay-btn.is-guide {
+  margin-left: 6px !important;
+}
+.ov-side-layers[data-dir="right"] .ov-slay-btn.is-guide.has-sep-after,
+.ov-side-layers[data-dir="left"] .ov-slay-btn.is-guide.has-sep-after {
+  margin-bottom: 18px !important;
+}
+.ov-side-layers[data-dir="bottom"] .ov-slay-btn.is-guide.has-sep-after,
+.ov-side-layers[data-dir="top"] .ov-slay-btn.is-guide.has-sep-after {
+  margin-right: 18px !important;
+}
+.ov-guide-svg { width: 12px; height: 12px; display: block; pointer-events: none; }
+/* === PICBOX_V2816_END === */

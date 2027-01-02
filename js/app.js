@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.15';
+  window.__PICBOX_VER = '2.8.16';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1721,7 +1721,7 @@
     syncSaveActionUI();
   }
 
-  async function renderOnePhotoCanvas(idx, forceBatchSpec, forFinalSave) {
+  async function renderOnePhotoCanvas(idx, forceBatchSpec, forFinalSave, hybridOut) {
     const ph = state.photos[idx], opts = getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, forceBatchSpec), isPng = opts.fmt === 'png';
     if (isDimOverLimit(dims.w, dims.h, !!dims.isOrigPreset)) throw new Error('ULTRA_RES_BLOCKED');
     const preferOrig = !!(forFinalSave && dims.isOrigPreset && ph.rawFile);
@@ -1733,6 +1733,9 @@
       c = dims.isOrigPreset ? await renderOriginalCanvas(ph, dims.w, dims.h, !isPng, preferOrig) : await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, !isPng, dims.autoMode, preferOrig);
     } else {
       c = await renderOriginalCanvas(ph, dims.w, dims.h, !isPng, preferOrig);
+    }
+    if (hybridOut && c && window.OverlayEditor && window.OverlayEditor.extractHybridPage) {
+      return window.OverlayEditor.extractHybridPage(c, ph.overlays, ph.frameBorder, ph.filterCfg, false);
     }
     if (c && ph.edited04 && window.OverlayEditor) window.OverlayEditor.compositeToCanvas(c, ph.overlays, ph.frameBorder, ph.filterCfg, isPng);
     return c;
@@ -1929,7 +1932,7 @@
             if (state.saveAborted) return null;
             showProgress(true, i + 1, selIndices.length, `${labelMap[actionType]} 생성 중 (${i + 1}/${selIndices.length}장)…`);
             await nextTick();
-            return await renderOnePhotoCanvas(selIndices[i], forceBatch, true);
+            return await renderOnePhotoCanvas(selIndices[i], forceBatch, true, true);
           }, { title: actionType === 'pptx' ? 'PicBox Presentation' : 'PicBox Document' });
           if (docBlob && !state.saveAborted) {
             const prefix = actionType === 'pptx' ? 'ppt' : 'doc';
