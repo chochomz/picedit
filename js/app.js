@@ -1933,23 +1933,64 @@
       } else if (actionType === 'docx' || actionType === 'hwpx' || actionType === 'pptx') {
         const f0Opts = getPhotoOpts(state.photos[selIndices[0]]);
         const labelMap = { docx: '워드(.docx)', hwpx: '한글(.hwpx)', pptx: 'PPT(.pptx)' };
-        const tipMap = { docx: '워드(.docx) 저장 완료 · MS Word와 한컴 한글 모두에서 열립니다', hwpx: '한글(.hwpx) 저장 완료 · 한컴 2018+/한컴독스에서 열립니다', pptx: 'PPT(.pptx) 저장 완료 · 1장=1슬라이드로 구성되었습니다' };
-        const fnMap = { docx: 'toDocxBlobSequential', hwpx: 'toHwpxBlobSequential', pptx: 'toPptxBlobSequential' };
-        const genFn = window.ImageConverter && window.ImageConverter[fnMap[actionType]];
-        if (genFn) {
-          const docBlob = await genFn(selIndices.length, async (i) => {
-            if (state.saveAborted) return null;
-            showProgress(true, i + 1, selIndices.length, `${labelMap[actionType]} 생성 중 (${i + 1}/${selIndices.length}장)…`);
+        const tipMap = { docx: '워드(.docx) 개별 개체 분리 저장 완료 · Word/한글 편집 가능', hwpx: '한글(.hwpx) 개별 개체 분리 저장 완료 · 한컴 2018+/한컴독스 편집 가능', pptx: 'PPT(.pptx) 개별 개체 분리 저장 완료 · 1장=1슬라이드 편집 가능' };
+        if (window.PicBoxExportAdapter && window.PicBoxExportModel) {
+          const pagesData = [];
+          for (let i = 0; i < selIndices.length; i++) {
+            if (state.saveAborted) break;
+            showProgress(true, i + 1, selIndices.length, `${labelMap[actionType]} 개별 개체 추출 (${i + 1}/${selIndices.length}장)…`);
             await nextTick();
-            return await renderOnePhotoCanvas(selIndices[i], forceBatch, true, true);
-          }, { title: actionType === 'pptx' ? 'PicBox Presentation' : 'PicBox Document' });
-          if (docBlob && !state.saveAborted) {
-            const prefix = actionType === 'pptx' ? 'ppt' : 'doc';
-            const outName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: actionType }), forceBatch) : `PicBox_${prefix}_${selIndices.length}p_${getAsciiDateTag()}.${actionType}`;
-            await deliverPackFile(docBlob, outName);
-            toast(tipMap[actionType]);
-            if ($('statusText')) $('statusText').textContent = `${labelMap[actionType]} 저장 완료 (${selIndices.length}장)`;
-            markStat();
+            const idx = selIndices[i], ph = state.photos[idx], opts = getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, forceBatch);
+            if (isDimOverLimit(dims.w, dims.h, !!dims.isOrigPreset)) throw new Error('ULTRA_RES_BLOCKED');
+            const preferOrig = !!(dims.isOrigPreset && ph.rawFile);
+            let baseC = null;
+            if (ph.edited03) {
+              if (!preferOrig && idx === state.editIdx03 && window.CropSnapEngine && window.CropSnapEngine.getInstance()) baseC = window.CropSnapEngine.renderCanvas(dims.w, dims.h, true);
+              if (!baseC) baseC = await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, true, dims.autoMode, preferOrig);
+            } else if (forceBatch || state.pvTab === 'batch') {
+              baseC = dims.isOrigPreset ? await renderOriginalCanvas(ph, dims.w, dims.h, true, preferOrig) : await window.ImageConverter.renderPhotoCanvas(ph, dims.w, dims.h, true, dims.autoMode, preferOrig);
+            } else {
+              baseC = await renderOriginalCanvas(ph, dims.w, dims.h, true, preferOrig);
+            }
+            if (!baseC) continue;
+            try {
+              const pgObj = await window.PicBoxExportAdapter.extractPicBoxPage({
+                baseCanvas: baseC,
+                overlays: ph.edited04 ? ph.overlays : [],
+                frameBorder: ph.edited04 ? ph.frameBorder : null,
+                filterCfg: ph.edited04 ? ph.filterCfg : null,
+                drawMergeMode: 'cluster'
+              });
+              if (pgObj) pagesData.push(pgObj);
+            } finally {
+              baseC.width = 0; baseC.height = 0;
+            }
+          }
+          if (pagesData.length && !state.saveAborted) {
+            const expRes = await window.PicBoxExportAdapter.exportDocument({
+              format: actionType,
+              pagesData,
+              title: actionType === 'pptx' ? 'PicBox Presentation' : 'PicBox Document',
+              onBeforeSave: async (summary) => {
+                showProgress(false);
+                if (window.AppModal && typeof window.AppModal.confirm === 'function') {
+                  return await window.AppModal.confirm(
+                    `${labelMap[actionType]} 내보내기 요약`,
+                    summary.summaryText + '\n개별 텍스트·도형·투명 PNG로 분리 저장할까요?',
+                    { okText: '저장하기', cancelText: '취소' }
+                  );
+                }
+                return true;
+              }
+            });
+            if (expRes && expRes.blob && !state.saveAborted) {
+              const prefix = actionType === 'pptx' ? 'ppt' : 'doc';
+              const outName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: actionType }), forceBatch) : `PicBox_${prefix}_${selIndices.length}p_${getAsciiDateTag()}.${actionType}`;
+              await deliverPackFile(expRes.blob, outName);
+              toast(tipMap[actionType]);
+              if ($('statusText')) $('statusText').textContent = `${labelMap[actionType]} 저장 완료 (${selIndices.length}장)`;
+              markStat();
+            }
           }
         }
       } else if (actionType === 'kakao') {

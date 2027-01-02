@@ -2919,6 +2919,13 @@ window.OverlayEditor = (function () {
     setDrawZoom, getDrawZoom: () => drawView.zoom, resetStageView: animateResetView, clearDrawOnly, setOutputMeta(m) { outputMeta = Object.assign({ mmW: 0, mmH: 0, targetW: 0, targetH: 0, dpi: 300 }, m || {}); requestDraw(); },
     getSnap: () => snapEnabled, setSnap: (on) => { snapEnabled = !!on; if (!snapEnabled) { snapLines = []; lastSnapKey = ''; } syncSideLayerTabs(); requestDraw(); return snapEnabled; },
     getDrawLayerState, addDrawLayer, setActiveDrawLayer, toggleDrawLayerVisible, setDrawLayerOpacity, swapDrawLayers, deleteDrawLayer,
+    renderSingleItemToCtx(c, it, w, h, srcImgCanvas) { if (!c || !it) return null; return renderItemToCtx(c, it, 0, 0, w, h, false, srcImgCanvas); },
+    measureSingleItemBox(it, w, h) {
+      if (!it) return null;
+      if (ctx) return measureItemBoxPx(ctx, it, w, h);
+      const tmp = document.createElement('canvas'); tmp.width = 16; tmp.height = 16;
+      try { return measureItemBoxPx(tmp.getContext('2d'), it, w, h); } finally { tmp.width = 0; tmp.height = 0; }
+    },
     getCutState, setCutMode, commitCutout, cancelCutout, resetCutSelection: initCutSelection
   };
 })();

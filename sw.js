@@ -7,6 +7,7 @@ const ASSETS = [
   './js/crop-snap.js', './js/filter-engine.js',
   './js/pro-filters.js', './js/pro-effects.js', './js/preset-db.js', './js/pro-studio.js',
   './js/draw-engine.js', './js/overlay-editor.js', './js/converter.js', './js/stats-tracker.js', './js/app.js',
+  './js/export-model.js', './js/export-hwpx.js', './js/export-docx.js', './js/export-pptx.js', './js/export-adapter-picbox.js',
   './lib/jspdf.umd.min.js', './lib/fflate.min.js'
 ];
 self.addEventListener('install', (e) => {
