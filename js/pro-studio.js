@@ -1109,7 +1109,10 @@ window.ProStudio = (function () {
       const b = el('button', 'ps-chip slim' + (subState.bgRatio === rk ? ' active' : ''), lb); b.type = 'button';
       b.addEventListener('click', () => {
         subState.bgRatio = rk;
-        if (rk !== 'a4' && (subState.bgCat === 'hwp' || subState.bgCat === 'ppt')) subState.bgCat = 'solid';
+        if (rk !== 'a4') {
+          if (subState.bgCat === 'hwp' || subState.bgCat === 'ppt') subState.bgCat = 'solid';
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('other');
+        }
         renderActivePanel();
       }); ratRow.appendChild(b);
     });
@@ -1126,7 +1129,13 @@ window.ProStudio = (function () {
         if (ck === 'hwp') {
           subState.bgKey = 'white';
           runBg({ cat: 'solid', key: 'white', label: 'A4문서' });
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('hwp');
           if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(3);
+        } else if (ck === 'ppt') {
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('ppt');
+          if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(0);
+        } else {
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('other');
         }
         renderActivePanel();
       }); bgTabs.appendChild(b);
@@ -1139,6 +1148,7 @@ window.ProStudio = (function () {
         b.addEventListener('click', () => {
           subState.bgKey = k;
           runBg({ cat: 'solid', key: k, label: 'HWP_' + lb });
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('hwp');
           if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(3);
           renderActivePanel();
         }); r.appendChild(b);
@@ -1151,6 +1161,8 @@ window.ProStudio = (function () {
         b.addEventListener('click', () => {
           subState.bgKey = k;
           runBg({ cat: 'ppt', key: k, label: 'PPT_' + lb });
+          if (window.OverlayEditor && window.OverlayEditor.setSheetKind) window.OverlayEditor.setSheetKind('ppt');
+          if (window.OverlayEditor && window.OverlayEditor.setDocGuideMode) window.OverlayEditor.setDocGuideMode(0);
           renderActivePanel();
         }); r.appendChild(b);
       });

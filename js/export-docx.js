@@ -1,12 +1,13 @@
 /* =========================================================================
- * PicBox DOCX Exporter (js/export-docx.js)
- * - Microsoft Word OpenXML (WordprocessingML + DrawingML wps:wsp)
- * - 단위: EMU (1mm = 36000, 1pt = 12700), wp:anchor 페이지 절대 배치
- * - 배경·텍스트·벡터도형·개별 타이트 PNG를 zOrder(relativeHeight) 그대로 배치
+ * PicBox DOCX Exporter v2.8.20 (js/export-docx.js)
+ * - 텍스트: 글상자(wps:wsp txBox) 없이 100% 순수 워드 본문 문단(<w:body> 직속 <w:p>)
+ * - 용지 여백: 상 2cm(20mm), 하 1cm(10mm), 좌 1.5cm(15mm), 우 1.5cm(15mm)
+ * - 배경·벡터도형·개별 타이트 PNG: wp:anchor 페이지 절대좌표 고정
  * ========================================================================= */
 window.PicBoxExportDocx = (function () {
   const XML_HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const MAR_MM = Object.freeze({ top: 20, bottom: 10, left: 15, right: 15 });
   const DOCX_GEOM = Object.freeze({
     rect: 'rect', roundRect: 'roundRect', circle: 'ellipse',
     triangle: 'triangle', diamond: 'diamond', pentagon: 'pentagon',
@@ -18,26 +19,17 @@ window.PicBoxExportDocx = (function () {
     return Math.round(((((Number(deg) || 0) % 360) + 360) % 360) * 60000);
   }
 
-  function buildWordTextContent(M, runs, align) {
+  function renderWordRun(M, r) {
+    const halfPt = Math.max(12, Math.min(192, Math.round((Number(r.sizePt) || 12) * 2)));
+    const f = M.xmlEsc(M.safeFontName(r.fontFamily, 'Noto Sans KR'));
+    const col = M.normHex6(r.color, '111827');
+    return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:eastAsia="' + f + '"/><w:color w:val="' + col + '"/><w:sz w:val="' + halfPt + '"/><w:szCs w:val="' + halfPt + '"/>' + (r.bold ? '<w:b/>' : '') + (r.underline && r.underline !== 'none' ? '<w:u w:val="single"/>' : '') + '</w:rPr><w:t xml:space="preserve">' + M.xmlEsc(r.text) + '</w:t></w:r>';
+  }
+
+  function buildWordShapeText(M, runs) {
     const lines = M.splitRunsToLines(runs);
-    const defJc = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
-    const renderRun = (r) => {
-      const halfPt = Math.max(12, Math.min(192, Math.round((Number(r.sizePt) || 12) * 2)));
-      const f = M.xmlEsc(M.safeFontName(r.fontFamily, 'Noto Sans KR'));
-      const col = M.normHex6(r.color, '111827');
-      return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:eastAsia="' + f + '"/><w:color w:val="' + col + '"/><w:sz w:val="' + halfPt + '"/><w:szCs w:val="' + halfPt + '"/>' + (r.bold ? '<w:b/>' : '') + (r.underline && r.underline !== 'none' ? '<w:u w:val="single"/>' : '') + '</w:rPr><w:t xml:space="preserve">' + M.xmlEsc(r.text) + '</w:t></w:r>';
-    };
-    const groups = [];
-    lines.forEach((ln) => {
-      const rawAl = (ln[0] && ln[0].align) || defJc;
-      const jc = rawAl === 'left' ? 'left' : (rawAl === 'right' ? 'right' : 'center');
-      if (!groups.length || groups[groups.length - 1].jc !== jc) groups.push({ jc, lns: [ln] });
-      else groups[groups.length - 1].lns.push(ln);
-    });
-    return groups.map((g) => {
-      const inner = g.lns.map((ln, li) => (li > 0 ? '<w:r><w:br/></w:r>' : '') + ln.map(renderRun).join('')).join('');
-      return '<w:p><w:pPr><w:jc w:val="' + g.jc + '"/><w:spacing w:before="0" w:after="0"/></w:pPr>' + inner + '</w:p>';
-    }).join('');
+    const inner = lines.map((ln, li) => (li > 0 ? '<w:r><w:br/></w:r>' : '') + ln.map((r) => renderWordRun(M, r)).join('')).join('');
+    return '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>' + inner + '</w:p>';
   }
 
   function wrapAnchor(M, opt) {
@@ -65,8 +57,12 @@ window.PicBoxExportDocx = (function () {
     const pgWtw = mmToTwips(firstPg.pageWmm), pgHtw = mmToTwips(firstPg.pageHmm);
 
     docModel.pages.forEach((pg, pageIdx) => {
+      const bodyWmm = Math.max(40, pg.pageWmm - MAR_MM.left - MAR_MM.right);
       let pRunsXml = '';
+      const textObjs = [];
+
       pg.objects.forEach((obj) => {
+        if (obj.kind === 'text') { textObjs.push(obj); return; }
         const sid = docPrSeq++;
         const ox = Math.max(0, mmToEmu(obj.xMm));
         const oy = Math.max(0, mmToEmu(obj.yMm));
@@ -84,17 +80,6 @@ window.PicBoxExportDocx = (function () {
           return;
         }
 
-        if (obj.kind === 'text') {
-          const hasFill = Boolean(obj.bgColor && obj.bgStyle && obj.bgStyle !== 'none' && obj.bgStyle !== 'stroke');
-          const bgAlpha = Math.round(Math.max(0, Math.min(100, obj.bgOpacity != null ? obj.bgOpacity : 85)) * 1000);
-          const fillXml = hasFill ? '<a:solidFill><a:srgbClr val="' + M.normHex6(obj.bgColor, 'FFFFFF') + '"><a:alpha val="' + bgAlpha + '"/></a:srgbClr></a:solidFill>' : '<a:noFill/>';
-          const lnXml = obj.borderWidthPt > 0 ? '<a:ln w="' + Math.round(obj.borderWidthPt * M.UNIT.EMU_PER_PT) + '"><a:solidFill><a:srgbClr val="' + M.normHex6(obj.borderColor, '111827') + '"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>';
-          const geom = (obj.bgStyle === 'roundBg' || obj.bgStyle === 'pill') ? 'roundRect' : 'rect';
-          const wspBody = '<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm' + rotAttr + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + lnXml + '</wps:spPr><wps:txbx><w:txbxContent>' + buildWordTextContent(M, obj.runs, obj.align) + '</w:txbxContent></wps:txbx><wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" wrap="square"/></wps:wsp>';
-          pRunsXml += wrapAnchor(M, { docPrId: sid, name: 'Text_' + sid, ox, oy, cx, cy, zOrder: obj.zOrder, behindDoc: false, graphicUri: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape', graphicBody: wspBody });
-          return;
-        }
-
         if (obj.kind === 'shape') {
           const sh = obj.shape || 'rect', geom = DOCX_GEOM[sh] || 'rect';
           const isLine = sh === 'line' || sh === 'arrow' || sh === 'dblArrow';
@@ -104,19 +89,62 @@ window.PicBoxExportDocx = (function () {
           const headEnd = sh === 'dblArrow' ? '<a:headEnd type="triangle" w="med" len="med"/>' : '';
           const tailEnd = (sh === 'arrow' || sh === 'dblArrow') ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '';
           const lnXml = (obj.fill && !isLine && !obj.strokeColor) ? '<a:ln><a:noFill/></a:ln>' : ('<a:ln w="' + lwEmu + '"><a:solidFill><a:srgbClr val="' + M.normHex6(obj.strokeColor || col, col) + '"/></a:solidFill>' + headEnd + tailEnd + '</a:ln>');
-          const txbx = (Array.isArray(obj.innerRuns) && obj.innerRuns.length) ? ('<wps:txbx><w:txbxContent>' + buildWordTextContent(M, obj.innerRuns, 'center') + '</w:txbxContent></wps:txbx>') : '';
+          const txbx = (Array.isArray(obj.innerRuns) && obj.innerRuns.length) ? ('<wps:txbx><w:txbxContent>' + buildWordShapeText(M, obj.innerRuns) + '</w:txbxContent></wps:txbx>') : '';
           const wspBody = '<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm' + rotAttr + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + lnXml + '</wps:spPr>' + txbx + '<wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" wrap="square"/></wps:wsp>';
           pRunsXml += wrapAnchor(M, { docPrId: sid, name: 'Shape_' + sid, ox, oy, cx, cy, zOrder: obj.zOrder, behindDoc: false, graphicUri: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape', graphicBody: wspBody });
         }
       });
+
+      // 앵커 문단 (배경·개별 PNG·도형 절대배치 고정, 높이 1pt 최소화)
       bodyParas.push('<w:p><w:pPr>' + (pageIdx > 0 ? '<w:pageBreakBefore/>' : '') + '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>' + pRunsXml + '</w:p>');
+
+      // 모든 텍스트를 글상자 없이 <w:body> 직속 순수 워드 문단(<w:p>)으로 변환
+      textObjs.sort((a, b) => (a.yMm - b.yMm) || (a.xMm - b.xMm));
+      let curYmm = 0.5;
+      textObjs.forEach((obj) => {
+        const lines = M.splitRunsToLines(obj.runs);
+        if (!lines.length || (lines.length === 1 && !lines[0].length)) return;
+        const defAl = obj.align || 'center';
+        const relTopMm = Math.max(0, obj.yMm - MAR_MM.top);
+        const gapBeforeMm = Math.max(0, relTopMm - curYmm);
+        const boxCxMm = obj.xMm + obj.wMm * 0.5;
+        const bodyCxMm = MAR_MM.left + bodyWmm * 0.5;
+        let leftMm = 0, rightMm = 0;
+        if (defAl === 'left') leftMm = Math.max(0, obj.xMm - MAR_MM.left);
+        else if (defAl === 'right') rightMm = Math.max(0, (pg.pageWmm - MAR_MM.right) - (obj.xMm + obj.wMm));
+        else if (Math.abs(boxCxMm - bodyCxMm) > 3) {
+          if (boxCxMm < bodyCxMm) rightMm = Math.max(0, (bodyCxMm - boxCxMm) * 2);
+          else leftMm = Math.max(0, (boxCxMm - bodyCxMm) * 2);
+        }
+        const leftTw = Math.max(0, Math.min(pgWtw - 2000, mmToTwips(leftMm)));
+        const rightTw = Math.max(0, Math.min(pgWtw - 2000, mmToTwips(rightMm)));
+        const lineAuto = Math.max(200, Math.min(600, Math.round((Number(obj.lineHeight) || 1.6) * 240)));
+        const hasShd = Boolean(obj.bgColor && obj.bgStyle && obj.bgStyle !== 'none' && obj.bgStyle !== 'stroke');
+        const shdXml = hasShd ? ('<w:shd w:val="clear" w:color="auto" w:fill="' + M.normHex6(obj.bgColor, 'FFFFFF') + '"/>') : '';
+
+        const groups = [];
+        lines.forEach((ln) => {
+          const rawAl = (ln[0] && ln[0].align) || defAl;
+          const jc = rawAl === 'left' ? 'left' : (rawAl === 'right' ? 'right' : 'center');
+          if (!groups.length || groups[groups.length - 1].jc !== jc) groups.push({ jc, lns: [ln] });
+          else groups[groups.length - 1].lns.push(ln);
+        });
+        groups.forEach((g, gi) => {
+          const befTw = gi === 0 ? Math.max(0, Math.min(pgHtw - 1000, mmToTwips(gapBeforeMm))) : 0;
+          const inner = g.lns.map((ln, li) => (li > 0 ? '<w:r><w:br/></w:r>' : '') + ln.map((r) => renderWordRun(M, r)).join('')).join('');
+          bodyParas.push('<w:p><w:pPr><w:jc w:val="' + g.jc + '"/><w:spacing w:before="' + befTw + '" w:after="0" w:line="' + lineAuto + '" w:lineRule="auto"/>' + ((leftTw || rightTw) ? '<w:ind w:left="' + leftTw + '" w:right="' + rightTw + '"/>' : '') + shdXml + '</w:pPr>' + inner + '</w:p>');
+        });
+        const estHmm = Math.max(4, obj.hMm);
+        curYmm = Math.max(curYmm + gapBeforeMm + estHmm, relTopMm + estHmm);
+      });
     });
 
     entries['[Content_Types].xml'] = XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
     entries['_rels/.rels'] = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
     entries['docProps/core.xml'] = XML_HDR + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + M.xmlEsc(docModel.title) + '</dc:title><dc:creator>' + M.xmlEsc(docModel.creator) + '</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + docModel.createdAt + '</dcterms:created></cp:coreProperties>';
     entries['word/_rels/document.xml.rels'] = XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>';
-    const sectPr = '<w:sectPr><w:pgSz w:w="' + pgWtw + '" w:h="' + pgHtw + '"' + (firstPg.isLandscape ? ' w:orient="landscape"' : '') + '/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+    const mT = mmToTwips(MAR_MM.top), mB = mmToTwips(MAR_MM.bottom), mL = mmToTwips(MAR_MM.left), mR = mmToTwips(MAR_MM.right);
+    const sectPr = '<w:sectPr><w:pgSz w:w="' + pgWtw + '" w:h="' + pgHtw + '"' + (firstPg.isLandscape ? ' w:orient="landscape"' : '') + '/><w:pgMar w:top="' + mT + '" w:right="' + mR + '" w:bottom="' + mB + '" w:left="' + mL + '" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
     entries['word/document.xml'] = XML_HDR + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body>' + bodyParas.join('') + sectPr + '</w:body></w:document>';
 
     return await M.packZipEntries(entries, DOCX_MIME);

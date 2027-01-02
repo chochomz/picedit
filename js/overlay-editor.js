@@ -51,7 +51,7 @@ window.OverlayEditor = (function () {
     }
   }
 
-  let shapePhotoPanId = null, docGuideMode = 0;
+  let shapePhotoPanId = null, docGuideMode = 0, sheetKind = '';
   let stageW = 0, stageH = 0, dpr = 1;
   let imgRect = { x: 0, y: 0, w: 100, h: 100 };
 
@@ -541,20 +541,25 @@ window.OverlayEditor = (function () {
       { dir: 'top',    val: vr.y }
     ];
     spaces.sort((a, b) => b.val - a.val);
-    const pick = spaces[0].dir;
+    const best = spaces[0];
+    const hasOutside = !isViewZoomed() && best.val >= 22;
+    const pick = hasOutside ? best.dir : (stageW >= stageH ? 'right' : 'bottom');
     sideLayerBar.dataset.dir = pick;
+    sideLayerBar.classList.toggle('is-outside', hasOutside);
+    sideLayerBar.classList.toggle('is-inside', !hasOutside);
+    const edgePad = hasOutside ? 12 : 14;
     if (pick === 'right') {
-      sideLayerBar.style.left = Math.max(15, Math.min(stageW - 15, Math.round(vr.x + vr.w))) + 'px';
+      sideLayerBar.style.left = Math.round(stageW - edgePad) + 'px';
       sideLayerBar.style.top = Math.round((clT + clB) * 0.5) + 'px';
     } else if (pick === 'left') {
-      sideLayerBar.style.left = Math.max(15, Math.min(stageW - 15, Math.round(vr.x))) + 'px';
+      sideLayerBar.style.left = edgePad + 'px';
       sideLayerBar.style.top = Math.round((clT + clB) * 0.5) + 'px';
     } else if (pick === 'bottom') {
       sideLayerBar.style.left = Math.round((clL + clR) * 0.5) + 'px';
-      sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y + vr.h))) + 'px';
+      sideLayerBar.style.top = Math.round(stageH - edgePad) + 'px';
     } else {
       sideLayerBar.style.left = Math.round((clL + clR) * 0.5) + 'px';
-      sideLayerBar.style.top = Math.max(15, Math.min(stageH - 15, Math.round(vr.y))) + 'px';
+      sideLayerBar.style.top = edgePad + 'px';
     }
     sideLayerBar.textContent = '';
     const bMag = document.createElement('button');
@@ -1748,10 +1753,12 @@ window.OverlayEditor = (function () {
         const isPort = imgRect.h >= imgRect.w;
         const pagePtH = (outputMeta && outputMeta.mmH > 0) ? ((outputMeta.mmH / 25.4) * 72) : (isPort ? 841.89 : 595.28);
         const stepY = Math.max(3, imgRect.h * (16 / Math.max(100, pagePtH)));
-        const mx = imgRect.w * (docGuideMode === 3 ? 0.115 : 0);
-        const myT = imgRect.h * (docGuideMode === 3 ? 0.10 : 0);
-        const myB = imgRect.h * (docGuideMode === 3 ? 0.085 : 0);
-        const x0 = imgRect.x + mx, x1 = imgRect.x + imgRect.w - mx;
+        // HWP A4(21x29.7cm) 여백: 상 2cm, 하 1cm, 좌 1.5cm, 우 1.5cm
+        const mxL = imgRect.w * (docGuideMode === 3 ? (15 / 210) : 0);
+        const mxR = imgRect.w * (docGuideMode === 3 ? (15 / 210) : 0);
+        const myT = imgRect.h * (docGuideMode === 3 ? (20 / 297) : 0);
+        const myB = imgRect.h * (docGuideMode === 3 ? (10 / 297) : 0);
+        const x0 = imgRect.x + mxL, x1 = imgRect.x + imgRect.w - mxR;
         const y0 = imgRect.y + myT, y1 = imgRect.y + imgRect.h - myB;
         const zNow = Math.max(1, drawView.zoom || 1);
         const lineAlpha = Math.min(0.28, 0.14 + (zNow - 1) * 0.03);
@@ -1768,12 +1775,12 @@ window.OverlayEditor = (function () {
           for (let gx = x0 + stepY; gx < x1 - 1; gx += stepY) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
         }
         ctx.stroke();
-        if (docGuideMode === 3 && (y1 - y0) > 20) {
+        if (docGuideMode === 3 && sheetKind === 'hwp' && isPort && (y1 - y0) > 20) {
           ctx.setLineDash([]);
           ctx.fillStyle = 'rgba(100,116,139,' + Math.min(0.68, lineAlpha + 0.30).toFixed(3) + ')';
           ctx.font = '700 ' + (7.5 * gIz).toFixed(1) + 'px -apple-system,sans-serif';
           ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-          ctx.fillText('HWP 10pt·160%', x0 + 2 * gIz, y0 - 2 * gIz);
+          ctx.fillText('HWP 10pt, 160%', x0 + 2 * gIz, y0 - 2 * gIz);
         }
         ctx.restore();
       }
@@ -2857,6 +2864,7 @@ window.OverlayEditor = (function () {
   return {
     init, destroy, forceResize: resizeStage, setBaseCanvas, loadState, setCanvasMode, setDoubleExpUrl, extractHybridPage,
     getDocGuideMode: () => docGuideMode, setDocGuideMode: (m) => { docGuideMode = Math.max(0, Math.min(3, Number(m) || 0)); syncSideLayerTabs(); requestDraw(); return docGuideMode; },
+    getSheetKind: () => sheetKind, setSheetKind: (k) => { sheetKind = String(k || ''); requestDraw(); return sheetKind; },
     getRawBaseCanvas: () => baseCanvas, getDisplayBaseCanvas: () => filteredCanvas || baseCanvas,
     getItems: () => cloneItems(items), getBorder: () => cloneBorder(frameBorder), setBorder,
     getFilter: () => cloneFilter(filterCfg), setFilter, setCompareOrig, getCompareOrig: () => compareOrig,

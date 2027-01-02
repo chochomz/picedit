@@ -1,13 +1,15 @@
 /* =========================================================================
- * PicBox HWPX Exporter (js/export-hwpx.js)
- * - KS X 6101 (HWPML 2011) 표준 XML 패키지 생성
- * - 단위: HWPUNIT (1mm ≈ 283.4646, 1pt = 100), treatAsChar="0", PAGE 절대 배치
- * - 모든 개체(배경·텍스트·벡터도형·개별 타이트 PNG) zOrder 100% 보존
+ * PicBox HWPX Exporter v2.8.20 (js/export-hwpx.js)
+ * - KS X 6101 (HWPML 2011) 표준 XML 패키지
+ * - 텍스트: 글상자(hp:rect) 없이 100% 순수 한글 본문 문단(<hs:sec> 직속 <hp:p>)
+ * - 용지 여백: 상 2cm(20mm), 하 1cm(10mm), 좌 1.5cm(15mm), 우 1.5cm(15mm)
+ * - 배경·벡터도형·개별 타이트 PNG: PAGE 절대좌표 부동 배치(위치 흐트러짐 0%)
  * ========================================================================= */
 window.PicBoxExportHwpx = (function () {
   const XML_HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const HWP_MIME = 'application/vnd.hancom.hwpx';
   const HWP_LANGS = ['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'];
+  const MAR_MM = Object.freeze({ top: 20, bottom: 10, left: 15, right: 15 });
 
   function buildRotMatrix(deg) {
     const rad = ((Number(deg) || 0) * Math.PI) / 180;
@@ -75,46 +77,48 @@ window.PicBoxExportHwpx = (function () {
       charMap.set(key, id); return id;
     };
 
+    const firstPg = docModel.pages[0];
+    const maxPgW = mmToHwp(firstPg.pageWmm), maxPgH = mmToHwp(firstPg.pageHmm);
     const paraProps = [];
     const paraMap = new Map();
-    const getParaPrId = (align, lhPct) => {
+    // HWPML 2011 paraPr/margin의 HWPUNIT은 페이지 좌표 대비 2배 스케일(1pt=200)
+    const getParaPrId = (align, lhPct, leftU, rightU, prevU) => {
       const hz = align === 'left' ? 'LEFT' : (align === 'right' ? 'RIGHT' : 'CENTER');
       const pct = Math.max(80, Math.min(300, Math.round(Number(lhPct) || 160)));
-      const key = hz + '|' + pct;
+      const l2 = Math.max(0, Math.min(Math.round((maxPgW - 4000) * 2), Math.round((Number(leftU) || 0) * 2)));
+      const r2 = Math.max(0, Math.min(Math.round((maxPgW - 4000) * 2), Math.round((Number(rightU) || 0) * 2)));
+      const p2 = Math.max(0, Math.min(Math.round((maxPgH - 2000) * 2), Math.round((Number(prevU) || 0) * 2)));
+      const key = hz + '|' + pct + '|' + l2 + '|' + r2 + '|' + p2;
       if (paraMap.has(key)) return paraMap.get(key);
       const id = paraProps.length;
-      paraProps.push('<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="' + hz + '" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="' + pct + '" unit="HWPUNIT"/></hh:paraPr>');
+      paraProps.push('<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="' + hz + '" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="' + l2 + '" unit="HWPUNIT"/><hc:right value="' + r2 + '" unit="HWPUNIT"/><hc:prev value="' + p2 + '" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="' + pct + '" unit="HWPUNIT"/></hh:paraPr>');
       paraMap.set(key, id); return id;
     };
-    getParaPrId('center', 100);
+    const anchorParaId = getParaPrId('center', 100, 0, 0, 0);
 
-    const mkSecPr = (pgW, pgH, isLand) =>
-      '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="' + (isLand ? 'NARROWLY' : 'WIDELY') + '" width="' + pgW + '" height="' + pgH + '" gutterType="LEFT_ONLY"><hp:margin header="0" footer="0" gutter="0" left="0" right="0" top="0" bottom="0"/></hp:pagePr><hp:footNotePr/><hp:endNotePr/><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="0" right="0" top="0" bottom="0"/></hp:pageBorderFill></hp:secPr>';
+    const mkSecPr = (pgW, pgH, isLand) => {
+      const mT = mmToHwp(MAR_MM.top), mB = mmToHwp(MAR_MM.bottom), mL = mmToHwp(MAR_MM.left), mR = mmToHwp(MAR_MM.right);
+      return '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="' + (isLand ? 'NARROWLY' : 'WIDELY') + '" width="' + pgW + '" height="' + pgH + '" gutterType="LEFT_ONLY"><hp:margin header="0" footer="0" gutter="0" left="' + mL + '" right="' + mR + '" top="' + mT + '" bottom="' + mB + '"/></hp:pagePr><hp:footNotePr/><hp:endNotePr/><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="0" right="0" top="0" bottom="0"/></hp:pageBorderFill></hp:secPr>';
+    };
 
-    const mkTextSubListXml = (runs, align, lineHeight, baseId) => {
-      const lines = M.splitRunsToLines(runs);
-      const lhPct = Math.round((Number(lineHeight) || 1.6) * 100);
-      const defAl = align || 'center';
-      const groups = [];
-      lines.forEach((ln) => {
-        const al = (ln[0] && ln[0].align) || defAl;
-        if (!groups.length || groups[groups.length - 1].al !== al) groups.push({ al, lns: [ln] });
-        else groups[groups.length - 1].lns.push(ln);
-      });
-      return groups.map((g, gi) => {
-        const ppId = getParaPrId(g.al, lhPct);
-        let pRuns = '';
-        g.lns.forEach((ln, li) => {
-          if (li > 0) {
-            const brCid = ln[0] ? getCharPrId(ln[0]) : 0;
-            pRuns += '<hp:run charPrIDRef="' + brCid + '"><hp:t><hp:lineBreak/></hp:t></hp:run>';
-          }
-          ln.forEach((r) => {
-            pRuns += '<hp:run charPrIDRef="' + getCharPrId(r) + '"><hp:t>' + M.xmlEsc(r.text) + '</hp:t></hp:run>';
-          });
+    const buildParaRunsXml = (lns) => {
+      let pRuns = '';
+      lns.forEach((ln, li) => {
+        if (li > 0) {
+          const brCid = ln[0] ? getCharPrId(ln[0]) : 0;
+          pRuns += '<hp:run charPrIDRef="' + brCid + '"><hp:t><hp:lineBreak/></hp:t></hp:run>';
+        }
+        ln.forEach((r) => {
+          pRuns += '<hp:run charPrIDRef="' + getCharPrId(r) + '"><hp:t>' + M.xmlEsc(r.text) + '</hp:t></hp:run>';
         });
-        return '<hp:p id="' + (baseId * 10 + gi) + '" paraPrIDRef="' + ppId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + (pRuns || '<hp:run charPrIDRef="0"/>') + '</hp:p>';
-      }).join('');
+      });
+      return pRuns || '<hp:run charPrIDRef="0"/>';
+    };
+
+    const mkShapeSubListXml = (runs, baseId) => {
+      const lines = M.splitRunsToLines(runs);
+      const ppId = getParaPrId('center', 140, 0, 0, 0);
+      return '<hp:p id="' + (baseId * 10) + '" paraPrIDRef="' + ppId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + buildParaRunsXml(lines) + '</hp:p>';
     };
 
     const secParas = [];
@@ -122,9 +126,12 @@ window.PicBoxExportHwpx = (function () {
 
     docModel.pages.forEach((pg, pageIdx) => {
       const pgW = mmToHwp(pg.pageWmm), pgH = mmToHwp(pg.pageHmm);
+      const bodyWmm = Math.max(40, pg.pageWmm - MAR_MM.left - MAR_MM.right);
       let pageControlsXml = '';
+      const textObjs = [];
 
       pg.objects.forEach((obj) => {
+        if (obj.kind === 'text') { textObjs.push(obj); return; }
         const oid = objSeq++;
         const bx = Math.max(0, mmToHwp(obj.xMm));
         const by = Math.max(0, mmToHwp(obj.yMm));
@@ -140,7 +147,6 @@ window.PicBoxExportHwpx = (function () {
           const imgId = 'img' + (binSeq++), href = 'BinData/' + imgId + '.' + ext;
           entries[href] = { bytes: obj.bytes, store: true };
           manifestItems.push('<opf:item id="' + imgId + '" href="' + href + '" media-type="' + mime + '" isEmbeded="1"/>');
-
           const orgW = Math.max(75, Math.round((obj.pixelW || 100) * 75));
           const orgH = Math.max(75, Math.round((obj.pixelH || 100) * 75));
           const sx = (bw / orgW).toFixed(6), sy = (bh / orgH).toFixed(6);
@@ -158,50 +164,25 @@ window.PicBoxExportHwpx = (function () {
           return;
         }
 
-        if (obj.kind === 'text') {
-          const subPs = mkTextSubListXml(obj.runs, obj.align, obj.lineHeight, oid);
-          const hasFill = Boolean(obj.bgColor && obj.bgStyle && obj.bgStyle !== 'none' && obj.bgStyle !== 'stroke');
-          const fillXml = hasFill ? '<hp:fillBrush><hc:winBrush faceColor="#' + M.normHex6(obj.bgColor, 'FFFFFF') + '" hatchColor="#FFFFFF" alpha="0"/></hp:fillBrush>' : '';
-          const borderW = obj.borderWidthPt > 0 ? Math.round(obj.borderWidthPt * 100) : 0;
-          const cornerRatio = (obj.bgStyle === 'roundBg' || obj.bgStyle === 'pill') ? 20 : 0;
-          pageControlsXml +=
-            '<hp:rect id="' + oid + '" zOrder="' + zOrder + '" numberingType="NONE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (oid + 10000) + '" ratio="' + cornerRatio + '">' +
-            '<hp:offset x="0" y="0"/><hp:orgSz width="' + bw + '" height="' + bh + '"/><hp:curSz width="' + bw + '" height="' + bh + '"/><hp:flip horizontal="0" vertical="0"/>' +
-            '<hp:rotationInfo angle="' + rotDeg + '" centerX="' + Math.round(bw * 0.5) + '" centerY="' + Math.round(bh * 0.5) + '" rotateimage="1"/>' +
-            '<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>' + buildRotMatrix(rotDeg) + '</hp:renderingInfo>' +
-            '<hp:lineShape color="#' + M.normHex6(obj.borderColor, '000000') + '" width="' + borderW + '" style="' + (borderW > 0 ? 'SOLID' : 'NONE') + '" endCap="ROUND" headStyle="NORMAL" tailStyle="NORMAL" headfill="1" tailfill="1" headSz="MEDIUM_MEDIUM" tailSz="MEDIUM_MEDIUM" outlineStyle="NORMAL" alpha="0"/>' +
-            fillXml +
-            '<hp:drawText lastWidth="' + bw + '" name="" editable="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + subPs + '</hp:subList><hp:textMargin left="0" right="0" top="0" bottom="0"/></hp:drawText>' +
-            '<hc:pt0 x="0" y="0"/><hc:pt1 x="' + bw + '" y="0"/><hc:pt2 x="' + bw + '" y="' + bh + '"/><hc:pt3 x="0" y="' + bh + '"/>' +
-            '<hp:sz width="' + bw + '" widthRelTo="ABSOLUTE" height="' + bh + '" heightRelTo="ABSOLUTE" protect="0"/>' +
-            '<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAGE" horzRelTo="PAGE" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + by + '" horzOffset="' + bx + '"/>' +
-            '<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:rect>';
-          return;
-        }
-
         if (obj.kind === 'shape') {
-          const sh = obj.shape || 'rect';
-          const isLine = sh === 'line' || sh === 'arrow' || sh === 'dblArrow';
+          const sh = obj.shape || 'rect', isLine = sh === 'line' || sh === 'arrow' || sh === 'dblArrow';
           const strokeCol = M.normHex6(obj.strokeColor || obj.color, 'EF4444');
           const strokeW = Math.max(50, Math.round((Number(obj.strokeWidthPt) || 1.5) * 100));
           const fillXml = (obj.fill && !isLine) ? '<hp:fillBrush><hc:winBrush faceColor="#' + M.normHex6(obj.fillColor || obj.color, 'EF4444') + '" hatchColor="#FFFFFF" alpha="0"/></hp:fillBrush>' : '';
-          const headStyle = sh === 'dblArrow' ? 'ARROW' : 'NORMAL';
-          const tailStyle = (sh === 'arrow' || sh === 'dblArrow') ? 'ARROW' : 'NORMAL';
+          const headStyle = sh === 'dblArrow' ? 'ARROW' : 'NORMAL', tailStyle = (sh === 'arrow' || sh === 'dblArrow') ? 'ARROW' : 'NORMAL';
           const lineStyle = (obj.fill && !isLine && !obj.strokeColor) ? 'NONE' : 'SOLID';
           const innerDt = (Array.isArray(obj.innerRuns) && obj.innerRuns.length)
-            ? '<hp:drawText lastWidth="' + bw + '" name="" editable="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + mkTextSubListXml(obj.innerRuns, 'center', 1.4, oid) + '</hp:subList><hp:textMargin left="0" right="0" top="0" bottom="0"/></hp:drawText>'
-            : '';
+            ? '<hp:drawText lastWidth="' + bw + '" name="" editable="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + mkShapeSubListXml(obj.innerRuns, oid) + '</hp:subList><hp:textMargin left="0" right="0" top="0" bottom="0"/></hp:drawText>' : '';
           const commonHead =
             '<hp:offset x="0" y="0"/><hp:orgSz width="' + bw + '" height="' + bh + '"/><hp:curSz width="' + bw + '" height="' + bh + '"/><hp:flip horizontal="0" vertical="0"/>' +
             '<hp:rotationInfo angle="' + rotDeg + '" centerX="' + Math.round(bw * 0.5) + '" centerY="' + Math.round(bh * 0.5) + '" rotateimage="1"/>' +
             '<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>' + buildRotMatrix(rotDeg) + '</hp:renderingInfo>' +
-            '<hp:lineShape color="#' + strokeCol + '" width="' + strokeW + '" style="' + lineStyle + '" endCap="ROUND" headStyle="' + headStyle + '" tailStyle="' + tailStyle + '" headfill="1" tailfill="1" headSz="MEDIUM_MEDIUM" tailSz="MEDIUM_MEDIUM" outlineStyle="NORMAL" alpha="0"/>' +
+            '<hp:lineShape color="#' + strokeCol + '" width="' + strokeW + '" style="' + lineStyle + '" endCap="ROUND" headStyle="NORMAL" tailStyle="NORMAL" headfill="1" tailfill="1" headSz="MEDIUM_MEDIUM" tailSz="MEDIUM_MEDIUM" outlineStyle="NORMAL" alpha="0"/>'.replace('headStyle="NORMAL" tailStyle="NORMAL"', 'headStyle="' + headStyle + '" tailStyle="' + tailStyle + '"') +
             fillXml + innerDt;
           const commonTail =
             '<hp:sz width="' + bw + '" widthRelTo="ABSOLUTE" height="' + bh + '" heightRelTo="ABSOLUTE" protect="0"/>' +
             '<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAGE" horzRelTo="PAGE" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + by + '" horzOffset="' + bx + '"/>' +
             '<hp:outMargin left="0" right="0" top="0" bottom="0"/>';
-
           if (isLine) {
             const midY = Math.round(bh * 0.5);
             pageControlsXml += '<hp:line id="' + oid + '" zOrder="' + zOrder + '" numberingType="NONE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (oid + 10000) + '" isReverseHV="0">' + commonHead + '<hc:startPt x="0" y="' + midY + '"/><hc:endPt x="' + bw + '" y="' + midY + '"/>' + commonTail + '</hp:line>';
@@ -215,8 +196,42 @@ window.PicBoxExportHwpx = (function () {
         }
       });
 
+      const n = pageIdx + 1;
       const secPrXml = pageIdx === 0 ? mkSecPr(pgW, pgH, pg.isLandscape) : '';
-      secParas.push('<hp:p id="' + (pageIdx + 1) + '" paraPrIDRef="0" styleIDRef="0" pageBreak="' + (pageIdx > 0 ? '1' : '0') + '" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + secPrXml + pageControlsXml + '</hp:run></hp:p>');
+      secParas.push('<hp:p id="' + (n * 1000) + '" paraPrIDRef="' + anchorParaId + '" styleIDRef="0" pageBreak="' + (pageIdx > 0 ? '1' : '0') + '" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + secPrXml + pageControlsXml + '</hp:run></hp:p>');
+
+      // 모든 텍스트를 글상자 없이 <hs:sec> 직속 순수 본문 문단(<hp:p>)으로 변환
+      textObjs.sort((a, b) => (a.yMm - b.yMm) || (a.xMm - b.xMm));
+      let curYmm = 0.5;
+      textObjs.forEach((obj, ti) => {
+        const lines = M.splitRunsToLines(obj.runs);
+        if (!lines.length || (lines.length === 1 && !lines[0].length)) return;
+        const lhPct = Math.round((Number(obj.lineHeight) || 1.6) * 100);
+        const defAl = obj.align || 'center';
+        const relTopMm = Math.max(0, obj.yMm - MAR_MM.top);
+        const gapPrevMm = Math.max(0, relTopMm - curYmm);
+        const boxCxMm = obj.xMm + obj.wMm * 0.5;
+        const bodyCxMm = MAR_MM.left + bodyWmm * 0.5;
+        let leftMm = 0, rightMm = 0;
+        if (defAl === 'left') leftMm = Math.max(0, obj.xMm - MAR_MM.left);
+        else if (defAl === 'right') rightMm = Math.max(0, (pg.pageWmm - MAR_MM.right) - (obj.xMm + obj.wMm));
+        else if (Math.abs(boxCxMm - bodyCxMm) > 3) {
+          if (boxCxMm < bodyCxMm) rightMm = Math.max(0, (bodyCxMm - boxCxMm) * 2);
+          else leftMm = Math.max(0, (boxCxMm - bodyCxMm) * 2);
+        }
+        const groups = [];
+        lines.forEach((ln) => {
+          const al = (ln[0] && ln[0].align) || defAl;
+          if (!groups.length || groups[groups.length - 1].al !== al) groups.push({ al, lns: [ln] });
+          else groups[groups.length - 1].lns.push(ln);
+        });
+        groups.forEach((g, gi) => {
+          const ppId = getParaPrId(g.al, lhPct, mmToHwp(leftMm), mmToHwp(rightMm), gi === 0 ? mmToHwp(gapPrevMm) : 0);
+          secParas.push('<hp:p id="' + (n * 1000 + 10 + ti * 10 + gi) + '" paraPrIDRef="' + ppId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + buildParaRunsXml(g.lns) + '</hp:p>');
+        });
+        const estHmm = Math.max(4, obj.hMm);
+        curYmm = Math.max(curYmm + gapPrevMm + estHmm, relTopMm + estHmm);
+      });
     });
 
     const fontItemsXml = fontList.map((fn, fi) => '<hh:font id="' + fi + '" face="' + M.xmlEsc(fn) + '" type="TTF" isEmbedded="0"/>').join('');

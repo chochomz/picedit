@@ -2644,3 +2644,33 @@ body[data-skin-dark="1"] .save-doc-btn.pptx .sdb-ext { color: #fb923c; }
   }
 }
 /* === PICBOX_V2817_END === */
+
+/* === PICBOX_V2820_START === */
+/* 글꼴 2줄 카드 슬라이드·웹폰트 로드 시 하단 '내 저장 문구' UI 점프(Layout Shift) 0px 고정 */
+.ps-font-viewport {
+  height: 50px !important;
+  min-height: 50px !important;
+  max-height: 50px !important;
+  contain: layout size style;
+}
+.ps-font-track {
+  height: 50px !important;
+  align-items: stretch;
+}
+.ps-font-page {
+  height: 50px !important;
+  align-content: start;
+  overflow: hidden;
+}
+
+/* 배경창 측면 버튼(자석·안내줄·L1/L2/+) 바깥쪽 밀착 <-> 확대 시 안쪽 전환 */
+.ov-side-layers {
+  transition: left .18s ease, top .18s ease, opacity .18s ease;
+}
+.ov-side-layers.is-outside .ov-slay-btn {
+  background: rgba(15, 23, 42, 0.64) !important;
+}
+.ov-side-layers.is-inside .ov-slay-btn {
+  background: rgba(15, 23, 42, 0.40) !important;
+}
+/* === PICBOX_V2820_END === */
