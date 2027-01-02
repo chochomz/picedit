@@ -2820,14 +2820,7 @@ window.OverlayEditor = (function () {
     compareOrig = false; selectedId = null; editingId = null; curveEditId = null; undoStack = []; redoStack = []; snapLines = []; drag = null;
   }
 
-  const NATIVE_SHAPE_SET = new Set(['rect', 'roundRect', 'circle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star', 'heart', 'line', 'arrow', 'dblArrow']);
   function isNativeTextItem(it) { return !!(it && it.kind === 'text' && !hasCurveActive(it) && it.align !== 'vertical'); }
-  function isNativeShapeItem(it) {
-    if (!it || it.kind !== 'shape') return false;
-    if (!NATIVE_SHAPE_SET.has(it.shape || '')) return false;
-    if (it.is3d || (Number(it.depth3d) || 0) > 0.005 || it.fillImgUrl || (Number(it.maskAmt) || 0) > 0 || Math.abs(Number(it.bendY) || 0) > 0.01) return false;
-    return true;
-  }
   function extractHybridPage(targetCanvas, overlayList, borderOpt, filterOpt, isPng) {
     const list = Array.isArray(overlayList) ? overlayList : [];
     const bgOverlays = [], nativeItems = [];
@@ -2852,23 +2845,6 @@ window.OverlayEditor = (function () {
           rot: Number(it.rot) || 0, align: it.align || 'center', lineHeight: Number(it.lineHeight) || 1.6,
           bgStyle: it.bgStyle || 'none', bgColor: it.bgColor || '', bgOpacity: it.bgOpacity != null ? Number(it.bgOpacity) : 85,
           opacity: it.opacity != null ? Number(it.opacity) : 100, runs
-        });
-      } else if (isNativeShapeItem(it) && mctx) {
-        const box = measureItemBoxPx(mctx, it, w, h);
-        const inRuns = (it.innerText && it.innerText.trim()) ? normalizeRuns(it.innerRuns, it.innerText, { fontFamily: it.textFontFamily || 'Noto Sans KR', color: it.textColor || (it.fill ? '#ffffff' : it.color || '#111827'), bold: !!it.textBold, fontRatio: it.textSizeRatio || 0.06 }).map((r) => {
-          const sr = Number(r.sizeRatio) || it.textSizeRatio || 0.06;
-          return {
-            text: String(r.text == null ? '' : r.text).replace(/\u200B/g, ''), fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
-            color: r.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
-            sizeRatio: sr, sizePt: Math.max(6, Math.min(72, (sr * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
-            align: 'center'
-          };
-        }) : [];
-        nativeItems.push({
-          kind: 'shape', shape: it.shape, x: it.x, y: it.y, wN: box.w / Math.max(1, w), hN: box.h / Math.max(1, h),
-          rot: Number(it.rot) || 0, color: it.color || '#ef4444', fill: !!it.fill,
-          strokeWidthPt: Math.max(0.75, Math.min(18, (Number(it.strokeWidth) || 3) * 0.75)),
-          opacity: it.opacity != null ? Number(it.opacity) : 100, innerRuns: inRuns
         });
       } else {
         bgOverlays.push(it);
