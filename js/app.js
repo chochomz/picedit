@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.14';
+  window.__PICBOX_VER = '2.8.15';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1615,6 +1615,7 @@
     }
     if (bKakao) { bKakao.disabled = disabled; bKakao.textContent = selCnt > 10 && dev.isMobile ? '💬 카톡·공유 (10장씩)' : '💬 카톡 · 공유'; }
     if (bFile) { bFile.disabled = disabled; bFile.textContent = selCnt > 1 ? '📄 PDF 파일저장 (' + selCnt + '장)' : '📄 PDF 파일저장'; }
+    ['btnDocxSave', 'btnHwpxSave', 'btnPptxSave'].forEach((id) => { if ($(id)) $(id).disabled = disabled; });
   }
 
   function openPvZoomModal(idx) {
@@ -1916,6 +1917,28 @@
           await deliverPackFile(pdfBlob, pdfName);
           if ($('statusText')) $('statusText').textContent = `PDF 저장 완료 (${selIndices.length}장)`;
           markStat();
+        }
+      } else if (actionType === 'docx' || actionType === 'hwpx' || actionType === 'pptx') {
+        const f0Opts = getPhotoOpts(state.photos[selIndices[0]]);
+        const labelMap = { docx: '워드(.docx)', hwpx: '한글(.hwpx)', pptx: 'PPT(.pptx)' };
+        const tipMap = { docx: '워드(.docx) 저장 완료 · MS Word와 한컴 한글 모두에서 열립니다', hwpx: '한글(.hwpx) 저장 완료 · 한컴 2018+/한컴독스에서 열립니다', pptx: 'PPT(.pptx) 저장 완료 · 1장=1슬라이드로 구성되었습니다' };
+        const fnMap = { docx: 'toDocxBlobSequential', hwpx: 'toHwpxBlobSequential', pptx: 'toPptxBlobSequential' };
+        const genFn = window.ImageConverter && window.ImageConverter[fnMap[actionType]];
+        if (genFn) {
+          const docBlob = await genFn(selIndices.length, async (i) => {
+            if (state.saveAborted) return null;
+            showProgress(true, i + 1, selIndices.length, `${labelMap[actionType]} 생성 중 (${i + 1}/${selIndices.length}장)…`);
+            await nextTick();
+            return await renderOnePhotoCanvas(selIndices[i], forceBatch, true);
+          }, { title: actionType === 'pptx' ? 'PicBox Presentation' : 'PicBox Document' });
+          if (docBlob && !state.saveAborted) {
+            const prefix = actionType === 'pptx' ? 'ppt' : 'doc';
+            const outName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: actionType }), forceBatch) : `PicBox_${prefix}_${selIndices.length}p_${getAsciiDateTag()}.${actionType}`;
+            await deliverPackFile(docBlob, outName);
+            toast(tipMap[actionType]);
+            if ($('statusText')) $('statusText').textContent = `${labelMap[actionType]} 저장 완료 (${selIndices.length}장)`;
+            markStat();
+          }
         }
       } else if (actionType === 'kakao') {
         const shareIds = (dev.isMobile && selIndices.length > 10) ? selIndices.slice(0, 10) : selIndices;
@@ -2815,5 +2838,8 @@
     on('btnMainSave', 'click', () => executeSaveAction('main'));
     on('btnKakaoShare', 'click', () => executeSaveAction('kakao'));
     on('btnFileZip', 'click', () => executeSaveAction('file'));
+    on('btnDocxSave', 'click', () => executeSaveAction('docx'));
+    on('btnHwpxSave', 'click', () => executeSaveAction('hwpx'));
+    on('btnPptxSave', 'click', () => executeSaveAction('pptx'));
   });
 })();

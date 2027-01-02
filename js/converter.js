@@ -463,8 +463,126 @@ window.ImageConverter = (function () {
     return new Blob([window.fflate.zipSync(entries, { level: 1 })], { type: 'application/zip' });
   }
 
+  function xmlEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : (ch === '<' ? '&lt;' : (ch === '>' ? '&gt;' : (ch === '"' ? '&quot;' : '&apos;')))));
+  }
+  function u8Str(s) { return new TextEncoder().encode(String(s || '')); }
+  async function collectOfficeJpegs(count, getCanvasAt, q) {
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const c = await getCanvasAt(i); if (!c) continue;
+      const cw = Math.max(1, c.width), ch = Math.max(1, c.height);
+      const blob = await canvasToBlob(c, 'image/jpeg', q || 0.96);
+      c.width = 0; c.height = 0;
+      if (!blob) continue;
+      list.push({ w: cw, h: ch, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    return list;
+  }
+  const XML_HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+  async function toDocxBlobSequential(count, getCanvasAt, opt) {
+    const items = await collectOfficeJpegs(count, getCanvasAt, 0.96);
+    if (!items.length) return null;
+    const allLand = items.every((it) => it.w > it.h);
+    const pgWmm = allLand ? 297 : 210, pgHmm = allLand ? 210 : 297, mMm = 5;
+    const pgWtw = Math.round(pgWmm * 56.6929), pgHtw = Math.round(pgHmm * 56.6929), mTw = Math.round(mMm * 56.6929);
+    const maxCx = (pgWmm - mMm * 2) * 36000, maxCy = (pgHmm - mMm * 2) * 36000;
+    const entries = {};
+    entries['[Content_Types].xml'] = u8Str(XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+    entries['_rels/.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+    const nowIso = new Date().toISOString();
+    entries['docProps/core.xml'] = u8Str(XML_HDR + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xmlEsc((opt && opt.title) || 'PicBox Document') + '</dc:title><dc:creator>PicBox</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + nowIso + '</dcterms:created></cp:coreProperties>');
+    const rels = [], body = [];
+    items.forEach((it, idx) => {
+      const n = idx + 1, rid = 'rId' + n, fname = 'image' + n + '.jpg';
+      entries['word/media/' + fname] = [it.bytes, { level: 0 }];
+      rels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + fname + '"/>');
+      const sc = Math.min(maxCx / it.w, maxCy / it.h);
+      const cx = Math.max(36000, Math.round(it.w * sc)), cy = Math.max(36000, Math.round(it.h * sc));
+      if (idx > 0) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+      body.push('<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="' + n + '" name="Image ' + n + '"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="' + n + '" name="' + fname + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>');
+    });
+    entries['word/_rels/document.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>');
+    const sect = '<w:sectPr><w:pgSz w:w="' + pgWtw + '" w:h="' + pgHtw + '"' + (allLand ? ' w:orient="landscape"' : '') + '/><w:pgMar w:top="' + mTw + '" w:right="' + mTw + '" w:bottom="' + mTw + '" w:left="' + mTw + '" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+    entries['word/document.xml'] = u8Str(XML_HDR + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>' + body.join('') + sect + '</w:body></w:document>');
+    return new Blob([window.fflate.zipSync(entries, { level: 1 })], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  async function toHwpxBlobSequential(count, getCanvasAt, opt) {
+    const items = await collectOfficeJpegs(count, getCanvasAt, 0.96);
+    if (!items.length) return null;
+    const allLand = items.every((it) => it.w > it.h);
+    const pgWmm = allLand ? 297 : 210, pgHmm = allLand ? 210 : 297, mMm = 5;
+    const HWP = 283.465;
+    const pgW = Math.round(pgWmm * HWP), pgH = Math.round(pgHmm * HWP), mar = Math.round(mMm * HWP);
+    const maxW = pgW - mar * 2, maxH = pgH - mar * 2;
+    const entries = {};
+    entries['mimetype'] = [u8Str('application/hwp+zip'), { level: 0 }];
+    const manifestItems = ['<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>', '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'];
+    const secParas = [];
+    const secPr = '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="' + (allLand ? 'NARROWLY' : 'WIDELY') + '" width="' + pgW + '" height="' + pgH + '" gutterType="LEFT_ONLY"><hp:margin header="0" footer="0" gutter="0" left="' + mar + '" right="' + mar + '" top="' + mar + '" bottom="' + mar + '"/></hp:pagePr><hp:footNotePr/><hp:endNotePr/><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="0" right="0" top="0" bottom="0"/></hp:pageBorderFill></hp:secPr>';
+    items.forEach((it, idx) => {
+      const n = idx + 1, id = 'img' + n, fname = 'BinData/image' + n + '.jpg';
+      entries[fname] = [it.bytes, { level: 0 }];
+      manifestItems.push('<opf:item id="' + id + '" href="' + fname + '" media-type="image/jpeg" isEmbeded="1"/>');
+      const sc = Math.min(maxW / it.w, maxH / it.h);
+      const cw = Math.max(283, Math.round(it.w * sc)), ch = Math.max(283, Math.round(it.h * sc));
+      const orgW = Math.round(it.w * 75), orgH = Math.round(it.h * 75);
+      const pic = '<hp:pic id="' + (1000 + n) + '" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (2000 + n) + '" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="' + orgW + '" height="' + orgH + '"/><hp:curSz width="' + cw + '" height="' + ch + '"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="' + Math.round(cw * 0.5) + '" centerY="' + Math.round(ch * 0.5) + '" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="' + (cw / Math.max(1, orgW)).toFixed(6) + '" e2="0" e3="0" e4="0" e5="' + (ch / Math.max(1, orgH)).toFixed(6) + '" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hc:img binaryItemIDRef="' + id + '" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="' + orgW + '" y="0"/><hc:pt2 x="' + orgW + '" y="' + orgH + '"/><hc:pt3 x="0" y="' + orgH + '"/></hp:imgRect><hp:imgClip left="0" right="' + orgW + '" top="0" bottom="' + orgH + '"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="' + orgW + '" dimheight="' + orgH + '"/><hp:effects/><hp:sz width="' + cw + '" widthRelTo="ABSOLUTE" height="' + ch + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>';
+      secParas.push('<hp:p id="' + n + '" paraPrIDRef="0" styleIDRef="0" pageBreak="' + (idx > 0 ? '1' : '0') + '" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + (idx === 0 ? secPr : '') + pic + '<hp:t/></hp:run></hp:p>');
+    });
+    entries['META-INF/container.xml'] = u8Str(XML_HDR + '<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/></ocf:rootfiles></ocf:container>');
+    entries['META-INF/manifest.xml'] = u8Str(XML_HDR + '<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>');
+    entries['Contents/content.hpf'] = u8Str(XML_HDR + '<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" version="" unique-identifier="" id=""><opf:metadata><opf:title>' + xmlEsc((opt && opt.title) || 'PicBox Document') + '</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">PicBox</opf:meta></opf:metadata><opf:manifest>' + manifestItems.join('') + '</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>');
+    entries['Contents/header.xml'] = u8Str(XML_HDR + '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" version="1.4" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList><hh:fontfaces itemCnt="1"><hh:fontface lang="HANGUL" fontCnt="1"><hh:font id="0" face="함초롬돋움" type="TTF" isEmbedded="0"/></hh:fontface></hh:fontfaces><hh:borderFills itemCnt="1"><hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/><hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="NONE" width="0.1 mm" color="#000000"/></hh:borderFill></hh:borderFills><hh:charProperties itemCnt="1"><hh:charPr id="0" height="1000" textColor="#000000" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1"><hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/></hh:charPr></hh:charProperties><hh:paraProperties itemCnt="1"><hh:paraPr id="0" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="CENTER" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="100" unit="HWPUNIT"/></hh:paraPr></hh:paraProperties><hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles></hh:refList></hh:head>');
+    entries['Contents/section0.xml'] = u8Str(XML_HDR + '<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">' + secParas.join('') + '</hs:sec>');
+    return new Blob([window.fflate.zipSync(entries, { level: 1 })], { type: 'application/vnd.hancom.hwpx' });
+  }
+
+  async function toPptxBlobSequential(count, getCanvasAt, opt) {
+    const items = await collectOfficeJpegs(count, getCanvasAt, 0.96);
+    if (!items.length) return null;
+    const isPort = items[0].h > items[0].w;
+    const sldCx = isPort ? 7560000 : 12192000, sldCy = isPort ? 10692000 : 6858000;
+    const sldType = isPort ? 'custom' : 'screen16x9';
+    const entries = {};
+    const ctOverrides = [
+      '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>',
+      '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>',
+      '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>',
+      '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+    ];
+    const presRels = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'];
+    const sldIds = [];
+    items.forEach((it, idx) => {
+      const n = idx + 1, rid = 'rId' + (n + 2), mediaName = 'image' + n + '.jpg';
+      entries['ppt/media/' + mediaName] = [it.bytes, { level: 0 }];
+      ctOverrides.push('<Override PartName="/ppt/slides/slide' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>');
+      presRels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide' + n + '.xml"/>');
+      sldIds.push('<p:sldId id="' + (255 + n) + '" r:id="' + rid + '"/>');
+      const sc = Math.min(sldCx / it.w, sldCy / it.h);
+      const cx = Math.max(36000, Math.round(it.w * sc)), cy = Math.max(36000, Math.round(it.h * sc));
+      const ox = Math.round((sldCx - cx) * 0.5), oy = Math.round((sldCy - cy) * 0.5);
+      entries['ppt/slides/_rels/slide' + n + '.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/' + mediaName + '"/></Relationships>');
+      entries['ppt/slides/slide' + n + '.xml'] = u8Str(XML_HDR + '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="Image ' + n + '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="' + ox + '" y="' + oy + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>');
+    });
+    entries['[Content_Types].xml'] = u8Str(XML_HDR + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>' + ctOverrides.join('') + '</Types>');
+    entries['_rels/.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+    entries['docProps/core.xml'] = u8Str(XML_HDR + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + xmlEsc((opt && opt.title) || 'PicBox Presentation') + '</dc:title><dc:creator>PicBox</dc:creator></cp:coreProperties>');
+    entries['ppt/_rels/presentation.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + presRels.join('') + '</Relationships>');
+    entries['ppt/presentation.xml'] = u8Str(XML_HDR + '<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>' + sldIds.join('') + '</p:sldIdLst><p:sldSz cx="' + sldCx + '" cy="' + sldCy + '" type="' + sldType + '"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
+    entries['ppt/slideMasters/_rels/slideMaster1.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>');
+    entries['ppt/slideMasters/slideMaster1.xml'] = u8Str(XML_HDR + '<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>');
+    entries['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>');
+    entries['ppt/slideLayouts/slideLayout1.xml'] = u8Str(XML_HDR + '<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>');
+    entries['ppt/theme/theme1.xml'] = u8Str(XML_HDR + '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="PicBox"><a:themeElements><a:clrScheme name="PicBox"><a:dk1><a:srgbClr val="111827"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="334155"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2><a:accent1><a:srgbClr val="1D4ED8"/></a:accent1><a:accent2><a:srgbClr val="0EA5E9"/></a:accent2><a:accent3><a:srgbClr val="10B981"/></a:accent3><a:accent4><a:srgbClr val="F59E0B"/></a:accent4><a:accent5><a:srgbClr val="EF4444"/></a:accent5><a:accent6><a:srgbClr val="7C3AED"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="PicBox"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme><a:fmtScheme name="PicBox"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>');
+    return new Blob([window.fflate.zipSync(entries, { level: 1 })], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  }
+
   return {
     MOBILE_LIMITS, detectDeviceProfile, calcMobileLimits, loadSafeImage, loadLazyMeta, ensurePhotoDecoded,
-    renderPhotoCanvas, toRasterBlob, toPdfBlob, toPdfBlobSequential, toSmartPhotoPdfSequential, toGifBlob, toGifBlobFromFrames, toZipBlob
+    renderPhotoCanvas, toRasterBlob, toPdfBlob, toPdfBlobSequential, toSmartPhotoPdfSequential, toDocxBlobSequential, toHwpxBlobSequential, toPptxBlobSequential, toGifBlob, toGifBlobFromFrames, toZipBlob
   };
 })();

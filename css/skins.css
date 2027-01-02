@@ -2503,3 +2503,100 @@ body.unlocked[data-skin="t_diamond"] .quick-icon-btn.logout-btn .q-icon-lbl {
   color: #dc2626; text-shadow: none;
 }
 /* === PICBOX_V2812_END === */
+
+/* === PICBOX_V2815_START === */
+.save-doc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 7px 7px 6px;
+  border-radius: 10px;
+  border: 1.4px dashed var(--s5-bd, var(--pb-bd, #fdba74));
+  background: var(--pb-acc-soft, rgba(194, 65, 12, 0.06));
+}
+.save-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--s5-acc, var(--pb-acc-hi, var(--pb-txt)));
+  padding: 0 2px;
+}
+.save-doc-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--pb-sub, var(--sub));
+}
+.save-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.save-doc-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 3px 5px;
+  border-radius: 9px;
+  border: 1.5px solid var(--pb-bd, #cbd5e1);
+  background: var(--pb-ctrl-bg, #ffffff);
+  color: var(--pb-txt, #111827);
+  cursor: pointer;
+  min-width: 0;
+  transition: transform .12s ease, box-shadow .14s ease;
+}
+.save-doc-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.save-doc-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.save-doc-btn.docx { border-top: 3px solid #2563eb; }
+.save-doc-btn.hwpx { border-top: 3px solid #059669; }
+.save-doc-btn.pptx { border-top: 3px solid #ea580c; }
+.sdb-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.sdb-ext {
+  font-size: 10px;
+  font-weight: 800;
+  font-family: "JetBrains Mono", monospace;
+  opacity: 0.88;
+  line-height: 1.1;
+}
+.save-doc-btn.docx .sdb-ext { color: #2563eb; }
+.save-doc-btn.hwpx .sdb-ext { color: #059669; }
+.save-doc-btn.pptx .sdb-ext { color: #ea580c; }
+body[data-skin-dark="1"] .save-doc-btn.docx .sdb-ext { color: #60a5fa; }
+body[data-skin-dark="1"] .save-doc-btn.hwpx .sdb-ext { color: #34d399; }
+body[data-skin-dark="1"] .save-doc-btn.pptx .sdb-ext { color: #fb923c; }
+.sdb-desc {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--pb-sub, #64748b);
+  line-height: 1.1;
+  letter-spacing: -0.35px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.save-doc-tip {
+  font-size: 9.6px;
+  font-weight: 600;
+  color: var(--pb-sub, #64748b);
+  text-align: center;
+  line-height: 1.35;
+  padding-top: 1px;
+}
+/* === PICBOX_V2815_END === */
