@@ -7,7 +7,7 @@ window.ImageConverter = (function () {
     SAFE_DECODE_SIDE: 2400,
     THUMB_SIDE: 160,
     MAX_OUT_DIM: 4096,
-    MAX_OUT_PIXELS: 8300000,
+    MAX_OUT_PIXELS: 9000000,
     ORIG_MAX_OUT_DIM: 4096,
     ORIG_MAX_OUT_PIXELS: 16777216,
     MAX_GIF_ANIM_PIXELS: 1050000,
@@ -334,16 +334,22 @@ window.ImageConverter = (function () {
     return await injectJpegDpi(blob, dpi);
   }
 
+  function applyPdfAsciiMeta(doc) {
+    if (doc && typeof doc.setProperties === 'function') {
+      try { doc.setProperties({ title: 'PicBox Document', subject: 'PicBox Export', creator: 'PicBox', author: 'PicBox' }); } catch (_) {}
+    }
+  }
   async function toPdfBlob(canvases, opt) {
     const { jsPDF } = window.jspdf, { dpi, pdfMode, mmW, mmH } = opt;
     if (pdfMode === 'a4' || pdfMode === '4x6') {
       const pageW = pdfMode === 'a4' ? 210 : 102, pageH = pdfMode === 'a4' ? 297 : 152;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pageW, pageH] });
+      applyPdfAsciiMeta(doc);
       const itemW = mmW || Math.min(80, (canvases[0].width / dpi) * 25.4), itemH = mmH || Math.min(100, (canvases[0].height / dpi) * 25.4);
       const margin = pdfMode === 'a4' ? 12 : 6, gap = 3;
       const cols = Math.max(1, Math.floor((pageW - margin * 2 + gap) / (itemW + gap))), rows = Math.max(1, Math.floor((pageH - margin * 2 + gap) / (itemH + gap)));
       const startX = (pageW - (cols * itemW + (cols - 1) * gap)) / 2, startY = (pageH - (rows * itemH + (rows - 1) * gap)) / 2;
-      const dataUrls = canvases.map((c) => c.toDataURL('image/jpeg', 0.92));
+      const dataUrls = canvases.map((c) => c.toDataURL('image/jpeg', 0.96));
       let idx = 0;
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const x = startX + c * (itemW + gap), y = startY + r * (itemH + gap);
@@ -355,8 +361,8 @@ window.ImageConverter = (function () {
     let doc = null;
     for (let i = 0; i < canvases.length; i++) {
       const c = canvases[i], pw = Math.max(10, (c.width / dpi) * 25.4), ph = Math.max(10, (c.height / dpi) * 25.4), o = pw > ph ? 'landscape' : 'portrait';
-      if (!doc) doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); else doc.addPage([pw, ph], o);
-      doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pw, ph);
+      if (!doc) { doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); applyPdfAsciiMeta(doc); } else doc.addPage([pw, ph], o);
+      doc.addImage(c.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, pw, ph);
     }
     return doc.output('blob');
   }
@@ -366,12 +372,13 @@ window.ImageConverter = (function () {
     if (pdfMode === 'a4' || pdfMode === '4x6') {
       const pageW = pdfMode === 'a4' ? 210 : 102, pageH = pdfMode === 'a4' ? 297 : 152;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pageW, pageH] });
+      applyPdfAsciiMeta(doc);
       const dataUrls = [];
       let baseW = 0, baseH = 0;
       for (let i = 0; i < count; i++) {
         const c = await getCanvasAt(i); if (!c) continue;
         if (!baseW) { baseW = c.width; baseH = c.height; }
-        dataUrls.push(c.toDataURL('image/jpeg', 0.92)); c.width = 0; c.height = 0;
+        dataUrls.push(c.toDataURL('image/jpeg', 0.96)); c.width = 0; c.height = 0;
       }
       if (!dataUrls.length) return null;
       const itemW = mmW || Math.min(80, (baseW / dpi) * 25.4), itemH = mmH || Math.min(100, (baseH / dpi) * 25.4);
@@ -390,8 +397,8 @@ window.ImageConverter = (function () {
     for (let i = 0; i < count; i++) {
       const c = await getCanvasAt(i); if (!c) continue;
       const pw = Math.max(10, (c.width / dpi) * 25.4), ph = Math.max(10, (c.height / dpi) * 25.4), o = pw > ph ? 'landscape' : 'portrait';
-      const url = c.toDataURL('image/jpeg', 0.92); c.width = 0; c.height = 0;
-      if (!doc) doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); else doc.addPage([pw, ph], o);
+      const url = c.toDataURL('image/jpeg', 0.96); c.width = 0; c.height = 0;
+      if (!doc) { doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); applyPdfAsciiMeta(doc); } else doc.addPage([pw, ph], o);
       doc.addImage(url, 'JPEG', 0, 0, pw, ph);
     }
     return doc ? doc.output('blob') : null;
@@ -403,7 +410,7 @@ window.ImageConverter = (function () {
     let doc = null, pendingLand = null;
     const addPageWith = (pw, ph, drawFn) => {
       const o = pw > ph ? 'landscape' : 'portrait';
-      if (!doc) doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] });
+      if (!doc) { doc = new jsPDF({ orientation: o, unit: 'mm', format: [pw, ph] }); applyPdfAsciiMeta(doc); }
       else doc.addPage([pw, ph], o);
       drawFn(doc);
     };
@@ -414,9 +421,11 @@ window.ImageConverter = (function () {
     };
     for (let i = 0; i < count; i++) {
       const c = await getCanvasAt(i); if (!c) continue;
-      const cw = Math.max(1, c.width), ch = Math.max(1, c.height);
-      const mmW = Math.max(10, (cw / dpi) * 25.4), mmH = Math.max(10, (ch / dpi) * 25.4);
-      const url = c.toDataURL('image/jpeg', 0.94); c.width = 0; c.height = 0;
+      const cw = Math.max(1, c.width), ch = Math.max(1, c.height), ratio = cw / ch;
+      const isA4Port = ratio >= 0.64 && ratio <= 0.77;
+      const mmW = isA4Port ? 210 : Math.max(10, (cw / dpi) * 25.4);
+      const mmH = isA4Port ? 297 : Math.max(10, (ch / dpi) * 25.4);
+      const url = c.toDataURL('image/jpeg', 0.96); c.width = 0; c.height = 0;
       if (cw > ch) {
         if (!pendingLand) { pendingLand = { url, mmW, mmH }; }
         else {
@@ -431,7 +440,12 @@ window.ImageConverter = (function () {
         }
       } else {
         flushPendingLand();
-        addPageWith(mmW, mmH, (d) => { d.addImage(url, 'JPEG', 0, 0, mmW, mmH); });
+        if (isA4Port) {
+          const fitS = Math.min(210 / cw, 297 / ch), dw = cw * fitS, dh = ch * fitS;
+          addPageWith(210, 297, (d) => { d.addImage(url, 'JPEG', (210 - dw) * 0.5, (297 - dh) * 0.5, dw, dh); });
+        } else {
+          addPageWith(mmW, mmH, (d) => { d.addImage(url, 'JPEG', 0, 0, mmW, mmH); });
+        }
       }
     }
     flushPendingLand();

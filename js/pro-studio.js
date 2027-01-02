@@ -549,7 +549,7 @@ window.ProStudio = (function () {
     studioBlobUrls.forEach((u) => { if (!active.has(u)) { try { URL.revokeObjectURL(u); } catch (_) {} studioBlobUrls.delete(u); } });
   }
 
-  const BG_RATIOS = { '3:4':[1080,1440], 'a4':[1050,1485], '1:1':[1080,1080], '4:3':[1440,1080], '16:9':[1600,900] };
+  const BG_RATIOS = { '3:4':[1080,1440], 'a4':[2480,3508], '1:1':[1080,1080], '4:3':[1440,1080], '16:9':[1600,900] };
   let myWorkSlots = [null, null, null, null, null];
   let myWorkLoaded = false;
   async function refreshMyWorkSlots() {
@@ -580,7 +580,7 @@ window.ProStudio = (function () {
     const dim = BG_RATIOS[opts.ratio] || [1080, 1440], w = dim[0], h = dim[1];
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d'), k = opts.key || 'white';
-    const drawAndExport = (asPng) => new Promise((res) => c.toBlob((blob) => { c.width = 0; c.height = 0; res({ blob, w, h, name: opts.label || '배경지', isTransparent: !!asPng }); }, asPng ? 'image/png' : 'image/jpeg', asPng ? undefined : 0.94));
+    const drawAndExport = (asPng) => new Promise((res) => c.toBlob((blob) => { c.width = 0; c.height = 0; res({ blob, w, h, name: opts.label || '배경지', isTransparent: !!asPng, isA4: opts.ratio === 'a4' }); }, asPng ? 'image/png' : 'image/jpeg', asPng ? undefined : 0.95));
     if (opts.key === 'transparent') { ctx.clearRect(0, 0, w, h); return drawAndExport(true); }
     if (opts.imgUrl) {
       return new Promise((res, rej) => {
@@ -1618,44 +1618,115 @@ window.ProStudio = (function () {
 
     const recBox = el('div', 'ps-sub-box');
     const groups = getTitleGroups(), tTabs = el('div', 'ps-sub-tabs cols-6');
-    const tCarousel = el('div', 'ps-font-carousel');
+    const tViewport = el('div', 'ps-font-viewport'), tTrack = el('div', 'ps-font-track');
+    tViewport.appendChild(tTrack);
+    let curFontPage = Math.max(0, Number(subState.titlePage) || 0), fontPageCnt = 1, guardUntil = 0, wheelLock = 0;
     const loadCatFonts = (grp) => {
       if (!grp || !Array.isArray(grp.pages)) return;
       const flat = grp.pages.reduce((a, pg) => a.concat(pg || []), []);
       loadFontPreviewBatch(flat, 'cat_' + grp.id);
     };
+    const applyTrackPos = (pxOff, animate) => {
+      tTrack.classList.toggle('no-anim', !animate);
+      tTrack.style.transform = 'translate3d(calc(' + (-curFontPage * 100) + '% + ' + (pxOff || 0).toFixed(1) + 'px), 0, 0)';
+    };
     const renderFontCards = (triggerLoad) => {
       tTabs.querySelectorAll('.ps-sub-tab').forEach((tb) => tb.classList.toggle('active', tb.dataset.tcat === subState.titleCat));
-      tCarousel.textContent = '';
+      tTrack.textContent = '';
       const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
       const pages = (curG && Array.isArray(curG.pages)) ? curG.pages : [];
+      fontPageCnt = Math.max(1, pages.length);
+      curFontPage = Math.max(0, Math.min(fontPageCnt - 1, curFontPage));
+      subState.titlePage = curFontPage;
       if (triggerLoad) loadCatFonts(curG);
       pages.forEach((pgItems) => {
         const pg = el('div', 'ps-btn-grid cols-3 ps-font-pair-grid ps-font-page');
         (pgItems || []).forEach((it) => {
           const b = el('button', 'ps-chip ps-fcard' + (it.lang === 'en' ? ' is-en' : ' is-ko'), it.text);
           b.type = 'button'; b.style.fontFamily = it.fam;
-          b.addEventListener('click', () => applyOneTouchTitle(it));
+          b.addEventListener('click', (ev) => { if (Date.now() < guardUntil) { ev.preventDefault(); ev.stopPropagation(); return; } applyOneTouchTitle(it); });
           pg.appendChild(b);
         });
-        tCarousel.appendChild(pg);
+        tTrack.appendChild(pg);
       });
-      tCarousel.scrollTo({ left: 0, behavior: 'auto' });
+      applyTrackPos(0, false);
     };
-    tCarousel.addEventListener('scroll', () => {
-      if (tCarousel.scrollLeft > 12) {
-        const curG = groups.find((g) => g.id === subState.titleCat) || groups[0];
-        loadCatFonts(curG);
-      }
+    const finishSlide = (dx, dt) => {
+      const vw = Math.max(120, tViewport.clientWidth || 260), vel = dx / Math.max(16, dt);
+      if ((dx < -vw * 0.15 || vel < -0.35) && curFontPage < fontPageCnt - 1) curFontPage++;
+      else if ((dx > vw * 0.15 || vel > 0.35) && curFontPage > 0) curFontPage--;
+      subState.titlePage = curFontPage;
+      if (curFontPage > 0) loadCatFonts(groups.find((g) => g.id === subState.titleCat) || groups[0]);
+      applyTrackPos(0, true);
+    };
+    let ts = null;
+    tViewport.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      ts = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), axis: '', dx: 0 };
     }, { passive: true });
-    bindMouseDragScroll(tCarousel);
+    tViewport.addEventListener('touchmove', (e) => {
+      if (!ts || !e.touches || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - ts.x, dy = e.touches[0].clientY - ts.y;
+      if (!ts.axis) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) { ts.axis = 'y'; return; }
+        ts.axis = 'x'; loadCatFonts(groups.find((g) => g.id === subState.titleCat) || groups[0]);
+      }
+      if (ts.axis !== 'x') return;
+      e.preventDefault(); ts.dx = dx;
+      const edge = (curFontPage === 0 && dx > 0) || (curFontPage >= fontPageCnt - 1 && dx < 0);
+      applyTrackPos(edge ? dx * 0.28 : dx, false);
+    }, { passive: false });
+    const endTouchSlide = () => {
+      if (!ts) return; const s = ts; ts = null;
+      if (s.axis === 'x') { guardUntil = Date.now() + 280; finishSlide(s.dx, Date.now() - s.t); }
+    };
+    tViewport.addEventListener('touchend', endTouchSlide, { passive: true });
+    tViewport.addEventListener('touchcancel', endTouchSlide, { passive: true });
+    let md = null;
+    tViewport.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      md = { pid: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), axis: '', dx: 0 };
+    });
+    tViewport.addEventListener('pointermove', (e) => {
+      if (!md || e.pointerId !== md.pid) return;
+      const dx = e.clientX - md.x, dy = e.clientY - md.y;
+      if (!md.axis) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.2) { md = null; return; }
+        md.axis = 'x'; tViewport.classList.add('is-dragging');
+        try { tViewport.setPointerCapture(e.pointerId); } catch (_) {}
+        loadCatFonts(groups.find((g) => g.id === subState.titleCat) || groups[0]);
+      }
+      e.preventDefault(); md.dx = dx;
+      const edge = (curFontPage === 0 && dx > 0) || (curFontPage >= fontPageCnt - 1 && dx < 0);
+      applyTrackPos(edge ? dx * 0.28 : dx, false);
+    });
+    const endMouseSlide = (e) => {
+      if (!md || (e && e.pointerId !== undefined && e.pointerId !== md.pid)) return;
+      const s = md; md = null; tViewport.classList.remove('is-dragging');
+      if (s.axis === 'x') { guardUntil = Date.now() + 280; finishSlide(s.dx, Date.now() - s.t); }
+    };
+    tViewport.addEventListener('pointerup', endMouseSlide);
+    tViewport.addEventListener('pointercancel', endMouseSlide);
+    tViewport.addEventListener('lostpointercapture', endMouseSlide);
+    tViewport.addEventListener('click', (e) => { if (Date.now() < guardUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+    tViewport.addEventListener('wheel', (e) => {
+      if (fontPageCnt < 2) return;
+      const mag = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(mag) < 6) return;
+      e.preventDefault();
+      const now = Date.now(); if (now < wheelLock) return; wheelLock = now + 260;
+      const next = Math.max(0, Math.min(fontPageCnt - 1, curFontPage + (mag > 0 ? 1 : -1)));
+      if (next !== curFontPage) { curFontPage = next; subState.titlePage = next; loadCatFonts(groups.find((g) => g.id === subState.titleCat) || groups[0]); applyTrackPos(0, true); }
+    }, { passive: false });
     groups.forEach((g) => {
       const b = el('button', 'ps-sub-tab' + (subState.titleCat === g.id ? ' active' : ''), g.name);
       b.type = 'button'; b.dataset.tcat = g.id;
-      b.addEventListener('click', () => { subState.titleCat = g.id; renderFontCards(true); });
+      b.addEventListener('click', () => { subState.titleCat = g.id; curFontPage = 0; subState.titlePage = 0; renderFontCards(true); });
       tTabs.appendChild(b);
     });
-    recBox.append(tTabs, tCarousel); renderFontCards(false); wrap.appendChild(recBox);
+    recBox.append(tTabs, tViewport); renderFontCards(false); wrap.appendChild(recBox);
 
     const phrases = listPhrases();
     const mpBox = el('div', 'ps-my-phrases-box'), mpHead = el('div', 'ps-mp-head');

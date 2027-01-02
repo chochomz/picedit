@@ -2138,33 +2138,36 @@ body[data-skin-dark="1"] .ov-3d-btn.active {
   overflow: hidden;
   box-sizing: border-box;
 }
-.ps-font-carousel {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
+.ps-font-viewport {
+  position: relative;
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
+  overflow: hidden;
+  touch-action: pan-y;
   cursor: grab;
 }
-.ps-font-carousel.is-grabbing {
-  scroll-snap-type: none !important;
+.ps-font-viewport.is-dragging {
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
+}
+.ps-font-track {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ps-font-track.no-anim {
+  transition: none !important;
 }
 .ps-font-page {
   flex: 0 0 100%;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  scroll-snap-align: start;
 }
 
 /* 2) 글꼴 선택 팝업(#fontModal) 하단 페이지 번호 바 */

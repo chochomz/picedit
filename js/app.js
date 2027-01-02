@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.13';
+  window.__PICBOX_VER = '2.8.14';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -982,8 +982,8 @@
       const sa = Math.max(0, Math.min(300, state.ovStyle.shadowAmt != null ? Number(state.ovStyle.shadowAmt) : 100));
       sl.min = '0'; sl.max = '300'; sl.step = '5'; sl.value = String(sa); vl.textContent = sa + '%';
     } else {
-      const sz = Math.max(2, Math.min(60, Number(state.ovStyle.fontSize) || 20));
-      sl.min = '2'; sl.max = '60'; sl.step = '1'; sl.value = String(sz); vl.textContent = String(sz);
+      const sz = Math.round(Math.max(2, Math.min(60, Number(state.ovStyle.fontSize) || 20)) * 2) / 2;
+      sl.min = '2'; sl.max = '60'; sl.step = '0.5'; sl.value = String(sz); vl.textContent = Number.isInteger(sz) ? String(sz) : sz.toFixed(1);
     }
   }
   function syncWordCurveBarUI() {
@@ -1210,6 +1210,9 @@
     if (ph && !ph.edited03) {
       const curP = getPreset();
       const orig = getOriginalSafeDims(ph, false);
+      if (ph.isBgSheet && ph.isA4Sheet) {
+        return { w: orig.w, h: orig.h, aspect: orig.w / orig.h, mmW: 210, mmH: 297, p: curP, isOrigRatio: true, isOrigPreset: false, autoMode: 'center' };
+      }
       if ((ph.isBgSheet || ph.edited04) && curP.id !== 'portrait_orig') {
         const tDims = getTargetDims(ph, optsOverride || getPhotoOpts(ph));
         const maxSide = Math.max(tDims.w || 1080, tDims.h || 1080);
@@ -1561,12 +1564,20 @@
     }
   }
 
+  function sanitizeAsciiFilePart(str, fb) {
+    return String(str || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || (fb || 'photo');
+  }
+  function getAsciiDateTag() {
+    const d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  }
   function makeFileName(index, total, optsOverride, forceBatchSpec) {
     const ph = state.photos[index] || state.photos[0], opts = optsOverride || getPhotoOpts(ph), dims = getEffectiveDims(ph, opts, forceBatchSpec);
-    const pName = (dims.p && dims.p.name) ? dims.p.name : getPreset().name;
-    const clean = (dims.isOrigPreset ? '원본지정' : pName).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'picbox';
+    const rawId = dims.isOrigPreset ? 'original' : ((ph && ph.isA4Sheet) ? 'a4' : ((ph && ph.isBgSheet) ? 'canvas' : ((dims.p && dims.p.id) || getPreset().id || 'photo')));
+    const clean = sanitizeAsciiFilePart(rawId.replace(/^portrait_/, ''), 'photo');
     const pad = total >= 100 ? String(index + 1).padStart(3, '0') : (total > 1 ? String(index + 1).padStart(2, '0') : '');
-    return `${clean}_${dims.w}x${dims.h}_${opts.dpi}dpi${pad ? `_${pad}` : ''}.${opts.fmt}`;
+    const safeFmt = sanitizeAsciiFilePart(opts.fmt || 'jpg', 'jpg').toLowerCase();
+    return `PicBox_${clean}_${dims.w}x${dims.h}_${opts.dpi}dpi${pad ? `_${pad}` : ''}.${safeFmt}`;
   }
 
   function syncSaveActionUI() {
@@ -1867,7 +1878,7 @@
       if (state.saveAborted) return false;
       const start = pt * CHUNK, end = Math.min(total, start + CHUNK), bucket = [];
       for (let i = start; i < end; i++) { if (state.saveAborted) return false; showProgress(true, i + 1, total, `파일 변환 중 (${i + 1}/${total}장)…`); await nextTick(); const f = await encodeOneFile(selIndices[i], total, false, forceBatchSpec); if (f) bucket.push(f); }
-      if (bucket.length) { showProgress(true, end, total, parts > 1 ? `ZIP 압축 (${pt + 1}/${parts})…` : `ZIP 압축 (${bucket.length}장)…`); await nextTick(); const zip = await window.ImageConverter.toZipBlob(bucket); await deliverPackFile(zip, parts > 1 ? `사진변환_${start + 1}-${end}.zip` : `사진변환_${bucket.length}장.zip`); if (parts > 1) await new Promise((r) => setTimeout(r, 350)); }
+      if (bucket.length) { showProgress(true, end, total, parts > 1 ? `ZIP 압축 (${pt + 1}/${parts})…` : `ZIP 압축 (${bucket.length}장)…`); await nextTick(); const zip = await window.ImageConverter.toZipBlob(bucket); await deliverPackFile(zip, parts > 1 ? `PicBox_${start + 1}-${end}_${getAsciiDateTag()}.zip` : `PicBox_${bucket.length}pcs_${getAsciiDateTag()}.zip`); if (parts > 1) await new Promise((r) => setTimeout(r, 350)); }
     }
     return true;
   }
@@ -1901,7 +1912,7 @@
           return await renderOnePhotoCanvas(selIndices[i], forceBatch, true);
         }, { dpi: f0Opts.dpi });
         if (pdfBlob && !state.saveAborted) {
-          const pdfName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: 'pdf' }), forceBatch) : `PicBox_사진문서_${selIndices.length}장.pdf`;
+          const pdfName = selIndices.length === 1 ? makeFileName(selIndices[0], 1, Object.assign({}, f0Opts, { fmt: 'pdf' }), forceBatch) : `PicBox_doc_${selIndices.length}p_${getAsciiDateTag()}.pdf`;
           await deliverPackFile(pdfBlob, pdfName);
           if ($('statusText')) $('statusText').textContent = `PDF 저장 완료 (${selIndices.length}장)`;
           markStat();
@@ -2079,7 +2090,7 @@
             syncEditorEmptyMessages(); renderEditorNavBars(); syncOverlayButtons(); renderSlots(); renderPreviewGrid(); renderPreviewMetaAndSmart(state.pvViewIdx); updateCardSummaries();
             toast(stage04UndoStack.length ? ('04 창 비움 · [↩️]로 최대 ' + MAX_STAGE_UNDO + '회 복구 가능 (' + stage04UndoStack.length + '건)') : '04 편집창을 비웠습니다');
           };
-          const applyBackgroundSheet = ({ blob, w, h, name, isTransparent }) => {
+          const applyBackgroundSheet = ({ blob, w, h, name, isTransparent, isA4 }) => {
             if (!isUnlocked() || !blob) return;
             let switchedPng = false;
             if (isTransparent && state.fmt !== 'png') {
@@ -2100,6 +2111,7 @@
               if (curPh.pvUrl) { try { URL.revokeObjectURL(curPh.pvUrl); } catch (_) {} curPh.pvUrl = ''; }
               curPh.name = fname; curPh.rawFile = fObj; curPh.safeUrl = url; curPh.thumbUrl = url; curPh.origExt = ext;
               curPh.isTransparentSheet = !!isTransparent;
+              curPh.isA4Sheet = !!isA4;
               curPh.width = w; curPh.height = h; curPh.origWidth = w; curPh.origHeight = h; curPh.origBytes = blob.size;
               curPh.edited03 = false; curPh.cropData = null; curPh.edited04 = true; curPh.selected = true; curPh.pvBytes = 0;
               curPh.opts = snapshotOpts();
@@ -2109,7 +2121,7 @@
             }
             const initOpts = snapshotOpts();
             const ph = {
-              id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true, isTransparentSheet: !!isTransparent,
+              id: Date.now() + Math.random(), name: fname, rawFile: fObj, lazy: false, isBgSheet: true, isTransparentSheet: !!isTransparent, isA4Sheet: !!isA4,
               safeUrl: url, thumbUrl: url, origBytes: blob.size, origExt: ext, width: w, height: h, origWidth: w, origHeight: h,
               presetSpec: { mode: state.mode, presetId: 'portrait_orig', w, h, mmW: 0, mmH: 0, swapped: false, free: false, userDimsDirty: false, focusedFrame: false },
               cropData: null, snapMap: null, overlays: [], frameBorder: { style: 'none', color: '#ffffff', width: 12 }, filterCfg: defFilter(),
@@ -2678,8 +2690,8 @@
         if (window.OverlayEditor) window.OverlayEditor.updateSelected({ shadowAmt: sa }, false);
         return;
       }
-      const v = Math.max(2, Math.min(60, Number(e.target.value) || 20)); state.ovStyle.fontSize = v;
-      if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = String(v); syncWordBarUI();
+      const v = Math.round(Math.max(2, Math.min(60, Number(e.target.value) || 20)) * 2) / 2; state.ovStyle.fontSize = v;
+      if ($('ovFontSizeVal')) $('ovFontSizeVal').textContent = Number.isInteger(v) ? String(v) : v.toFixed(1); syncWordBarUI();
       if (!applyWordInlineFmt({ fontSize: v }) && window.OverlayEditor) window.OverlayEditor.updateSelected({ fontSize: v }, false);
     });
 
