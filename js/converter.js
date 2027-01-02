@@ -464,17 +464,42 @@ window.ImageConverter = (function () {
   }
 
   function xmlEsc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : (ch === '<' ? '&lt;' : (ch === '>' ? '&gt;' : (ch === '"' ? '&quot;' : '&apos;')))));
+    return String(s == null ? '' : s)
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u200B\uFFFE\uFFFF]/g, '')
+      .replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : (ch === '<' ? '&lt;' : (ch === '>' ? '&gt;' : (ch === '"' ? '&quot;' : '&apos;')))));
+  }
+  function safeFontName(f, fb) {
+    const clean = String(f || '').split(',')[0].replace(/['"\x00-\x1F<>]/g, '').trim().slice(0, 64);
+    return clean || fb || 'Noto Sans KR';
   }
   function u8Str(s) { return new TextEncoder().encode(String(s || '')); }
   const hex6 = (s, fb) => { const m = String(s || '').replace('#', '').trim(); return /^[0-9a-f]{6}$/i.test(m) ? m.toUpperCase() : (fb || '111827'); };
+  const cleanDocRuns = (runs) => {
+    const out = [];
+    (Array.isArray(runs) ? runs : []).forEach((r) => {
+      if (!r) return;
+      const t = String(r.text == null ? '' : r.text).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u200B\uFFFE\uFFFF]/g, '').replace(/\r\n?/g, '\n');
+      if (t.length > 0) out.push(Object.assign({}, r, { text: t }));
+    });
+    while (out.length) {
+      const last = out[out.length - 1], trimmed = last.text.replace(/\n+$/, '');
+      if (trimmed.length === 0) out.pop();
+      else { last.text = trimmed; break; }
+    }
+    return out;
+  };
   const splitRunLines = (runs) => {
     const lines = [[]];
-    (Array.isArray(runs) ? runs : []).forEach((r) => {
-      const parts = String((r && r.text) || '').split('\n');
+    cleanDocRuns(runs).forEach((r) => {
+      const parts = r.text.split('\n');
       parts.forEach((pt, pi) => { if (pi > 0) lines.push([]); if (pt.length > 0) lines[lines.length - 1].push(Object.assign({}, r, { text: pt })); });
     });
+    while (lines.length > 1 && lines[lines.length - 1].length === 0) lines.pop();
     return lines;
+  };
+  const calcRunPt = (r, imgMinPt, maxPt) => {
+    if (r && Number(r.sizeRatio) > 0 && imgMinPt > 10) return Math.max(6, Math.min(maxPt || 96, Number(r.sizeRatio) * imgMinPt));
+    return Math.max(6, Math.min(maxPt || 96, Number(r && r.sizePt) || 12));
   };
   const OOXML_GEOM = { rect: 'rect', roundRect: 'roundRect', circle: 'ellipse', triangle: 'triangle', diamond: 'diamond', pentagon: 'pentagon', hexagon: 'hexagon', star: 'star5', heart: 'heart', line: 'line', arrow: 'rightArrow', dblArrow: 'leftRightArrow' };
   async function collectHybridPages(count, getPageAt, q) {
@@ -505,13 +530,25 @@ window.ImageConverter = (function () {
     entries['_rels/.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
     entries['docProps/core.xml'] = u8Str(XML_HDR + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xmlEsc((opt && opt.title) || 'PicBox Document') + '</dc:title><dc:creator>PicBox</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString() + '</dcterms:created></cp:coreProperties>');
     const rels = [], body = []; let docPrSeq = 1;
-    const mkWRuns = (runs, align) => {
-      const jc = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
-      return splitRunLines(runs).map((ln) => '<w:p><w:pPr><w:jc w:val="' + jc + '"/><w:spacing w:before="0" w:after="0"/></w:pPr>' + ln.map((r) => {
-        const sz = Math.max(12, Math.min(192, Math.round((Number(r.sizePt) || 12) * 2)));
-        const f = xmlEsc(r.fontFamily || 'Noto Sans KR'), col = hex6(r.color, '111827');
+    const mkWRuns = (runs, align, imgMinPt) => {
+      const lines = splitRunLines(runs);
+      const defJc = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
+      const renderRun = (r) => {
+        const sz = Math.max(12, Math.min(192, Math.round(calcRunPt(r, imgMinPt, 96) * 2)));
+        const f = xmlEsc(safeFontName(r.fontFamily, 'Noto Sans KR')), col = hex6(r.color, '111827');
         return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:eastAsia="' + f + '"/><w:color w:val="' + col + '"/><w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' + (r.bold ? '<w:b/>' : '') + ((r.underline && r.underline !== 'none') ? '<w:u w:val="single"/>' : '') + '</w:rPr><w:t xml:space="preserve">' + xmlEsc(r.text) + '</w:t></w:r>';
-      }).join('') + '</w:p>').join('');
+      };
+      const groups = [];
+      lines.forEach((ln) => {
+        const al = (ln[0] && ln[0].align) || defJc;
+        const jc = al === 'left' ? 'left' : (al === 'right' ? 'right' : 'center');
+        if (!groups.length || groups[groups.length - 1].jc !== jc) groups.push({ jc, lns: [ln] });
+        else groups[groups.length - 1].lns.push(ln);
+      });
+      return groups.map((g) => {
+        const inner = g.lns.map((ln, li) => (li > 0 ? '<w:r><w:br/></w:r>' : '') + ln.map(renderRun).join('')).join('');
+        return '<w:p><w:pPr><w:jc w:val="' + g.jc + '"/><w:spacing w:before="0" w:after="0"/></w:pPr>' + inner + '</w:p>';
+      }).join('');
     };
     items.forEach((it, idx) => {
       const n = idx + 1, rid = 'rId' + n, fname = 'image' + n + '.jpg';
@@ -520,6 +557,7 @@ window.ImageConverter = (function () {
       const sc = Math.min(pgCx / it.w, pgCy / it.h);
       const imgCx = Math.max(36000, Math.round(it.w * sc)), imgCy = Math.max(36000, Math.round(it.h * sc));
       const imgOx = Math.round((pgCx - imgCx) * 0.5), imgOy = Math.round((pgCy - imgCy) * 0.5);
+      const imgMinPt = Math.min(imgCx, imgCy) / 12700;
       const bgId = docPrSeq++;
       let pXml = '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>' + imgOx + '</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>' + imgOy + '</wp:posOffset></wp:positionV><wp:extent cx="' + imgCx + '" cy="' + imgCy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + bgId + '" name="BG ' + n + '"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="' + bgId + '" name="' + fname + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + imgCx + '" cy="' + imgCy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
       (it.nativeItems || []).forEach((ni, niIdx) => {
@@ -530,17 +568,16 @@ window.ImageConverter = (function () {
           const hasBox = ni.bgStyle === 'rectBg' || ni.bgStyle === 'roundBg' || ni.bgStyle === 'pill';
           const fillXml = hasBox ? ('<a:solidFill><a:srgbClr val="' + hex6(ni.bgColor, 'FFFFFF') + '"><a:alpha val="' + Math.round(Math.max(0, Math.min(100, ni.bgOpacity != null ? ni.bgOpacity : 85)) * 1000) + '"/></a:srgbClr></a:solidFill>') : '<a:noFill/>';
           const geom = (ni.bgStyle === 'roundBg' || ni.bgStyle === 'pill') ? 'roundRect' : 'rect';
-          pXml += '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + (10 + niIdx) + '" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>' + ox + '</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>' + oy + '</wp:posOffset></wp:positionV><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + sid + '" name="Text ' + sid + '"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm' + rotAttr + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + '<a:ln><a:noFill/></a:ln></wps:spPr><wps:txbx><w:txbxContent>' + mkWRuns(ni.runs, ni.align) + '</w:txbxContent></wps:txbx><wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" wrap="square"/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+          pXml += '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + (10 + niIdx) + '" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>' + ox + '</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>' + oy + '</wp:posOffset></wp:positionV><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + sid + '" name="Text ' + sid + '"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm' + rotAttr + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + '<a:ln><a:noFill/></a:ln></wps:spPr><wps:txbx><w:txbxContent>' + mkWRuns(ni.runs, ni.align, imgMinPt) + '</w:txbxContent></wps:txbx><wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" wrap="square"/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
         } else if (ni.kind === 'shape') {
           const geom = OOXML_GEOM[ni.shape] || 'rect', col = hex6(ni.color, 'EF4444'), lwE = Math.round((ni.strokeWidthPt || 2) * 12700);
           const fillXml = (ni.fill && ni.shape !== 'line') ? ('<a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill>') : '<a:noFill/>';
           const lnXml = (ni.fill && ni.shape !== 'line') ? '<a:ln><a:noFill/></a:ln>' : ('<a:ln w="' + lwE + '"><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill></a:ln>');
-          const tbXml = (ni.innerRuns && ni.innerRuns.length) ? ('<wps:txbx><w:txbxContent>' + mkWRuns(ni.innerRuns, 'center') + '</w:txbxContent></wps:txbx>') : '';
+          const tbXml = (ni.innerRuns && ni.innerRuns.length) ? ('<wps:txbx><w:txbxContent>' + mkWRuns(ni.innerRuns, 'center', imgMinPt) + '</w:txbxContent></wps:txbx>') : '';
           pXml += '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + (10 + niIdx) + '" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>' + ox + '</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>' + oy + '</wp:posOffset></wp:positionV><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + sid + '" name="Shape ' + sid + '"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm' + rotAttr + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + lnXml + '</wps:spPr>' + tbXml + '<wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" wrap="square"/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
         }
       });
-      if (idx > 0) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
-      body.push('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>' + pXml + '</w:p>');
+      body.push('<w:p><w:pPr>' + (idx > 0 ? '<w:pageBreakBefore/>' : '') + '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>' + pXml + '</w:p>');
     });
     entries['word/_rels/document.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join('') + '</Relationships>');
     const sect = '<w:sectPr><w:pgSz w:w="' + pgWtw + '" w:h="' + pgHtw + '"' + (allLand ? ' w:orient="landscape"' : '') + '/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
@@ -556,22 +593,49 @@ window.ImageConverter = (function () {
     const pgW = Math.round(pgWmm * HWP), pgH = Math.round(pgHmm * HWP);
     const entries = {};
     entries['mimetype'] = [u8Str('application/hwp+zip'), { level: 0 }];
+    entries['version.xml'] = u8Str(XML_HDR + '<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="11, 0, 0, 2129 WIN32LEWindows_8"/>');
     const manifestItems = ['<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>', '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'];
-    const charProps = ['<hh:charPr id="0" height="1000" textColor="#000000" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1"><hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/></hh:charPr>'];
+    const HWP_LANGS = ['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'];
+    const fontList = ['함초롬돋움'];
+    const fontMap = new Map([['함초롬돋움', 0]]);
+    const getFontId = (fam) => {
+      const nm = safeFontName(fam, '함초롬돋움');
+      if (fontMap.has(nm)) return fontMap.get(nm);
+      const id = fontList.length; fontList.push(nm); fontMap.set(nm, id); return id;
+    };
+    const mkCharPrXml = (id, ht, col, fid, bld, ul) =>
+      '<hh:charPr id="' + id + '" height="' + ht + '" textColor="' + col + '" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1">' +
+      '<hh:fontRef hangul="' + fid + '" latin="' + fid + '" hanja="' + fid + '" japanese="' + fid + '" other="' + fid + '" symbol="' + fid + '" user="' + fid + '"/>' +
+      '<hh:ratio hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>' +
+      '<hh:spacing hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>' +
+      '<hh:relSz hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>' +
+      '<hh:offset hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>' +
+      (bld ? '<hh:bold/>' : '') +
+      (ul ? '<hh:underline type="BOTTOM" shape="SOLID" color="' + col + '"/>' : '') +
+      '</hh:charPr>';
+    const charProps = [mkCharPrXml(0, 100, '#000000', 0, 0, 0)];
     const charMap = new Map();
-    const getCharPrId = (r) => {
-      const ht = Math.max(400, Math.min(9600, Math.round((Number(r.sizePt) || 12) * 100))), col = '#' + hex6(r.color, '111827'), bld = r.bold ? 1 : 0, ul = (r.underline && r.underline !== 'none') ? 1 : 0;
-      const key = ht + '|' + col + '|' + bld + '|' + ul;
+    const getCharPrId = (r, imgMinPt) => {
+      const ht = Math.max(400, Math.min(9600, Math.round(calcRunPt(r, imgMinPt, 96) * 100)));
+      const col = '#' + hex6(r.color, '111827'), fid = getFontId(r.fontFamily), bld = r.bold ? 1 : 0, ul = (r.underline && r.underline !== 'none') ? 1 : 0;
+      const key = ht + '|' + col + '|' + fid + '|' + bld + '|' + ul;
       if (charMap.has(key)) return charMap.get(key);
       const id = charProps.length;
-      charProps.push('<hh:charPr id="' + id + '" height="' + ht + '" textColor="' + col + '" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1"><hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>' + (bld ? '<hh:bold/>' : '') + (ul ? '<hh:underline type="BOTTOM" shape="SOLID" color="' + col + '"/>' : '') + '</hh:charPr>');
+      charProps.push(mkCharPrXml(id, ht, col, fid, bld, ul));
       charMap.set(key, id); return id;
     };
-    const paraProps = [
-      '<hh:paraPr id="0" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="CENTER" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/></hh:paraPr>',
-      '<hh:paraPr id="1" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="LEFT" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/></hh:paraPr>',
-      '<hh:paraPr id="2" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="RIGHT" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="130" unit="HWPUNIT"/></hh:paraPr>'
-    ];
+    const paraProps = [];
+    const paraMap = new Map();
+    const getParaPrId = (align, lhPct) => {
+      const hz = align === 'left' ? 'LEFT' : (align === 'right' ? 'RIGHT' : 'CENTER');
+      const pct = Math.max(80, Math.min(300, Math.round(Number(lhPct) || 160)));
+      const key = hz + '|' + pct;
+      if (paraMap.has(key)) return paraMap.get(key);
+      const id = paraProps.length;
+      paraProps.push('<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="0" suppressLineNumbers="0" checked="0"><hh:align horizontal="' + hz + '" vertical="BASELINE"/><hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="' + pct + '" unit="HWPUNIT"/></hh:paraPr>');
+      paraMap.set(key, id); return id;
+    };
+    getParaPrId('center', 160); getParaPrId('left', 160); getParaPrId('right', 160);
     const secParas = []; let objSeq = 3000;
     const secPr = '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0"><hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/><hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/><hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/><hp:pagePr landscape="' + (allLand ? 'NARROWLY' : 'WIDELY') + '" width="' + pgW + '" height="' + pgH + '" gutterType="LEFT_ONLY"><hp:margin header="0" footer="0" gutter="0" left="0" right="0" top="0" bottom="0"/></hp:pagePr><hp:footNotePr/><hp:endNotePr/><hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="0" right="0" top="0" bottom="0"/></hp:pageBorderFill></hp:secPr>';
     items.forEach((it, idx) => {
@@ -581,33 +645,58 @@ window.ImageConverter = (function () {
       const sc = Math.min(pgW / it.w, pgH / it.h);
       const cw = Math.max(283, Math.round(it.w * sc)), ch = Math.max(283, Math.round(it.h * sc));
       const imgOx = Math.round((pgW - cw) * 0.5), imgOy = Math.round((pgH - ch) * 0.5);
+      const imgMinPt = Math.min(cw, ch) / 100;
       const orgW = Math.round(it.w * 75), orgH = Math.round(it.h * 75);
       let runXml = '<hp:pic id="' + (1000 + n) + '" zOrder="0" numberingType="PICTURE" textWrap="BEHIND_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (2000 + n) + '" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="' + orgW + '" height="' + orgH + '"/><hp:curSz width="' + cw + '" height="' + ch + '"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="' + Math.round(cw * 0.5) + '" centerY="' + Math.round(ch * 0.5) + '" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="' + (cw / Math.max(1, orgW)).toFixed(6) + '" e2="0" e3="0" e4="0" e5="' + (ch / Math.max(1, orgH)).toFixed(6) + '" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hc:img binaryItemIDRef="' + id + '" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="' + orgW + '" y="0"/><hc:pt2 x="' + orgW + '" y="' + orgH + '"/><hc:pt3 x="0" y="' + orgH + '"/></hp:imgRect><hp:imgClip left="0" right="' + orgW + '" top="0" bottom="' + orgH + '"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="' + orgW + '" dimheight="' + orgH + '"/><hp:effects/><hp:sz width="' + cw + '" widthRelTo="ABSOLUTE" height="' + ch + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAGE" horzRelTo="PAGE" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + imgOy + '" horzOffset="' + imgOx + '"/><hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>';
-      (it.nativeItems || []).forEach((ni) => {
+      (it.nativeItems || []).forEach((ni, niIdx) => {
         const bw = Math.max(600, Math.round((ni.wN || 0.2) * cw)), bh = Math.max(400, Math.round((ni.hN || 0.08) * ch));
         const bx = imgOx + Math.round((ni.x || 0.5) * cw - bw * 0.5), by = imgOy + Math.round((ni.y || 0.5) * ch - bh * 0.5);
         const oid = objSeq++;
         if (ni.kind === 'text' || (ni.kind === 'shape' && (ni.shape === 'rect' || ni.shape === 'roundRect' || ni.shape === 'circle'))) {
-          const ppId = ni.align === 'left' ? 1 : (ni.align === 'right' ? 2 : 0);
-          const rList = ni.kind === 'text' ? ni.runs : (ni.innerRuns || []);
+          const rList = cleanDocRuns(ni.kind === 'text' ? ni.runs : (ni.innerRuns || []));
           const lines = splitRunLines(rList);
-          const subPs = lines.map((ln, li) => '<hp:p id="' + (oid * 10 + li) + '" paraPrIDRef="' + ppId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + (ln.length ? ln.map((r) => '<hp:run charPrIDRef="' + getCharPrId(r) + '"><hp:t>' + xmlEsc(r.text) + '</hp:t></hp:run>').join('') : '<hp:run charPrIDRef="0"><hp:t/></hp:run>') + '</hp:p>').join('');
+          const lhPct = ni.lineHeight ? Math.round(Number(ni.lineHeight) * 100) : 160;
+          const defAl = ni.align || 'center';
+          const groups = [];
+          lines.forEach((ln) => {
+            const al = (ln[0] && ln[0].align) || defAl;
+            if (!groups.length || groups[groups.length - 1].al !== al) groups.push({ al, lns: [ln] });
+            else groups[groups.length - 1].lns.push(ln);
+          });
+          const subPs = groups.map((g, gi) => {
+            const ppId = getParaPrId(g.al, lhPct);
+            let pRuns = '';
+            g.lns.forEach((ln, li) => {
+              if (li > 0) {
+                const brCid = ln[0] ? getCharPrId(ln[0], imgMinPt) : 0;
+                pRuns += '<hp:run charPrIDRef="' + brCid + '"><hp:t><hp:lineBreak/></hp:t></hp:run>';
+              }
+              ln.forEach((r) => {
+                pRuns += '<hp:run charPrIDRef="' + getCharPrId(r, imgMinPt) + '"><hp:t>' + xmlEsc(r.text) + '</hp:t></hp:run>';
+              });
+            });
+            if (!pRuns) pRuns = '<hp:run charPrIDRef="0"/>';
+            return '<hp:p id="' + (oid * 10 + gi) + '" paraPrIDRef="' + ppId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + pRuns + '</hp:p>';
+          }).join('');
           const hasFill = (ni.kind === 'text' && (ni.bgStyle === 'rectBg' || ni.bgStyle === 'roundBg' || ni.bgStyle === 'pill')) || (ni.kind === 'shape' && ni.fill);
           const fillCol = ni.kind === 'text' ? ('#' + hex6(ni.bgColor, 'FFFFFF')) : ('#' + hex6(ni.color, 'EF4444'));
           const lineStyle = ni.kind === 'shape' && !ni.fill ? 'SOLID' : 'NONE';
           const fillXml = hasFill ? ('<hp:fillBrush><hc:winBrush faceColor="' + fillCol + '" hatchColor="#FFFFFF" alpha="0"/></hp:fillBrush>') : '';
           const tag = (ni.kind === 'shape' && ni.shape === 'circle') ? 'ellipse' : 'rect';
           const geomInner = tag === 'ellipse' ? ('<hc:center x="' + Math.round(bw * 0.5) + '" y="' + Math.round(bh * 0.5) + '"/><hc:ax1 x="' + bw + '" y="' + Math.round(bh * 0.5) + '"/><hc:ax2 x="' + Math.round(bw * 0.5) + '" y="' + bh + '"/>') : ('<hc:pt0 x="0" y="0"/><hc:pt1 x="' + bw + '" y="0"/><hc:pt2 x="' + bw + '" y="' + bh + '"/><hc:pt3 x="0" y="' + bh + '"/>');
-          const dtXml = rList.length ? ('<hp:drawText lastWidth="' + bw + '" name="" editable="0"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + subPs + '</hp:subList><hp:textMargin left="0" right="0" top="0" bottom="0"/></hp:drawText>') : '';
-          runXml += '<hp:' + tag + ' id="' + oid + '" zOrder="5" numberingType="NONE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (oid + 5000) + '" ratio="' + (ni.shape === 'roundRect' ? 20 : 0) + '"><hp:offset x="0" y="0"/><hp:orgSz width="' + bw + '" height="' + bh + '"/><hp:curSz width="' + bw + '" height="' + bh + '"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="' + Math.round(bw * 0.5) + '" centerY="' + Math.round(bh * 0.5) + '" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hp:lineShape color="#' + hex6(ni.color, '000000') + '" width="' + Math.round((ni.strokeWidthPt || 1.5) * 100) + '" style="' + lineStyle + '" endCap="ROUND" headStyle="NORMAL" tailStyle="NORMAL" headfill="1" tailfill="1" headSz="MEDIUM_MEDIUM" tailSz="MEDIUM_MEDIUM" outlineStyle="NORMAL" alpha="0"/>' + fillXml + geomInner + dtXml + '<hp:sz width="' + bw + '" widthRelTo="ABSOLUTE" height="' + bh + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAGE" horzRelTo="PAGE" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + by + '" horzOffset="' + bx + '"/><hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:' + tag + '>';
+          const dtXml = rList.length ? ('<hp:drawText lastWidth="' + bw + '" name="" editable="1"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + subPs + '</hp:subList><hp:textMargin left="0" right="0" top="0" bottom="0"/></hp:drawText>') : '';
+          const rotDeg = Math.round(Number(ni.rot) || 0);
+          runXml += '<hp:' + tag + ' id="' + oid + '" zOrder="' + (10 + niIdx) + '" numberingType="NONE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="' + (oid + 5000) + '" ratio="' + (ni.shape === 'roundRect' ? 20 : 0) + '"><hp:offset x="0" y="0"/><hp:orgSz width="' + bw + '" height="' + bh + '"/><hp:curSz width="' + bw + '" height="' + bh + '"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="' + rotDeg + '" centerX="' + Math.round(bw * 0.5) + '" centerY="' + Math.round(bh * 0.5) + '" rotateimage="1"/><hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo><hp:lineShape color="#' + hex6(ni.color, '000000') + '" width="' + Math.round((ni.strokeWidthPt || 1.5) * 100) + '" style="' + lineStyle + '" endCap="ROUND" headStyle="NORMAL" tailStyle="NORMAL" headfill="1" tailfill="1" headSz="MEDIUM_MEDIUM" tailSz="MEDIUM_MEDIUM" outlineStyle="NORMAL" alpha="0"/>' + fillXml + dtXml + geomInner + '<hp:sz width="' + bw + '" widthRelTo="ABSOLUTE" height="' + bh + '" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAGE" horzRelTo="PAGE" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + by + '" horzOffset="' + bx + '"/><hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:' + tag + '>';
         }
       });
-      secParas.push('<hp:p id="' + n + '" paraPrIDRef="0" styleIDRef="0" pageBreak="' + (idx > 0 ? '1' : '0') + '" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + (idx === 0 ? secPr : '') + runXml + '<hp:t/></hp:run></hp:p>');
+      secParas.push('<hp:p id="' + n + '" paraPrIDRef="0" styleIDRef="0" pageBreak="' + (idx > 0 ? '1' : '0') + '" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' + (idx === 0 ? secPr : '') + runXml + '</hp:run></hp:p>');
     });
+    const fontXmlItems = fontList.map((fn, fi) => '<hh:font id="' + fi + '" face="' + xmlEsc(fn) + '" type="TTF" isEmbedded="0"/>').join('');
+    const fontFacesXml = '<hh:fontfaces itemCnt="' + HWP_LANGS.length + '">' + HWP_LANGS.map((lg) => '<hh:fontface lang="' + lg + '" fontCnt="' + fontList.length + '">' + fontXmlItems + '</hh:fontface>').join('') + '</hh:fontfaces>';
     entries['META-INF/container.xml'] = u8Str(XML_HDR + '<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/></ocf:rootfiles></ocf:container>');
     entries['META-INF/manifest.xml'] = u8Str(XML_HDR + '<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>');
     entries['Contents/content.hpf'] = u8Str(XML_HDR + '<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" version="" unique-identifier="" id=""><opf:metadata><opf:title>' + xmlEsc((opt && opt.title) || 'PicBox Document') + '</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">PicBox</opf:meta></opf:metadata><opf:manifest>' + manifestItems.join('') + '</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>');
-    entries['Contents/header.xml'] = u8Str(XML_HDR + '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" version="1.4" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList><hh:fontfaces itemCnt="1"><hh:fontface lang="HANGUL" fontCnt="1"><hh:font id="0" face="함초롬돋움" type="TTF" isEmbedded="0"/></hh:fontface></hh:fontfaces><hh:borderFills itemCnt="1"><hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/><hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="NONE" width="0.1 mm" color="#000000"/></hh:borderFill></hh:borderFills><hh:charProperties itemCnt="' + charProps.length + '">' + charProps.join('') + '</hh:charProperties><hh:paraProperties itemCnt="' + paraProps.length + '">' + paraProps.join('') + '</hh:paraProperties><hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles></hh:refList></hh:head>');
+    entries['Contents/header.xml'] = u8Str(XML_HDR + '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" version="1.4" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList>' + fontFacesXml + '<hh:borderFills itemCnt="1"><hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/><hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="NONE" width="0.1 mm" color="#000000"/></hh:borderFill></hh:borderFills><hh:charProperties itemCnt="' + charProps.length + '">' + charProps.join('') + '</hh:charProperties><hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties><hh:paraProperties itemCnt="' + paraProps.length + '">' + paraProps.join('') + '</hh:paraProperties><hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles></hh:refList></hh:head>');
     entries['Contents/section0.xml'] = u8Str(XML_HDR + '<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">' + secParas.join('') + '</hs:sec>');
     return new Blob([window.fflate.zipSync(entries, { level: 1 })], { type: 'application/vnd.hancom.hwpx' });
   }
@@ -628,13 +717,22 @@ window.ImageConverter = (function () {
     ];
     const presRels = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'];
     const sldIds = [];
-    const mkPptTxBody = (runs, align) => {
-      const algn = align === 'left' ? 'l' : (align === 'right' ? 'r' : 'ctr');
-      return '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/><a:lstStyle/>' + splitRunLines(runs).map((ln) => '<a:p><a:pPr algn="' + algn + '"/>' + ln.map((r) => {
-        const sz = Math.max(600, Math.min(9600, Math.round((Number(r.sizePt) || 14) * 100)));
-        const f = xmlEsc(r.fontFamily || 'Noto Sans KR'), col = hex6(r.color, '111827');
+    const mkPptTxBody = (runs, align, imgMinPt) => {
+      const lines = splitRunLines(runs);
+      const defAl = align === 'left' ? 'l' : (align === 'right' ? 'r' : 'ctr');
+      const renderRun = (r) => {
+        const sz = Math.max(600, Math.min(9600, Math.round(calcRunPt(r, imgMinPt, 96) * 100)));
+        const f = xmlEsc(safeFontName(r.fontFamily, 'Noto Sans KR')), col = hex6(r.color, '111827');
         return '<a:r><a:rPr lang="ko-KR" sz="' + sz + '"' + (r.bold ? ' b="1"' : '') + ((r.underline && r.underline !== 'none') ? ' u="sng"' : '') + '><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill><a:latin typeface="' + f + '"/><a:ea typeface="' + f + '"/></a:rPr><a:t>' + xmlEsc(r.text) + '</a:t></a:r>';
-      }).join('') + '</a:p>').join('') + '</p:txBody>';
+      };
+      const groups = [];
+      lines.forEach((ln) => {
+        const raw = (ln[0] && ln[0].align) || align || 'center';
+        const algn = raw === 'left' ? 'l' : (raw === 'right' ? 'r' : defAl);
+        if (!groups.length || groups[groups.length - 1].algn !== algn) groups.push({ algn, lns: [ln] });
+        else groups[groups.length - 1].lns.push(ln);
+      });
+      return '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/><a:lstStyle/>' + groups.map((g) => '<a:p><a:pPr algn="' + g.algn + '"/>' + g.lns.map((ln, li) => (li > 0 ? '<a:br/>' : '') + ln.map(renderRun).join('')).join('') + '</a:p>').join('') + '</p:txBody>';
     };
     items.forEach((it, idx) => {
       const n = idx + 1, rid = 'rId' + (n + 2), mediaName = 'image' + n + '.jpg';
@@ -645,6 +743,7 @@ window.ImageConverter = (function () {
       const sc = Math.min(sldCx / it.w, sldCy / it.h);
       const imgCx = Math.max(36000, Math.round(it.w * sc)), imgCy = Math.max(36000, Math.round(it.h * sc));
       const imgOx = Math.round((sldCx - imgCx) * 0.5), imgOy = Math.round((sldCy - imgCy) * 0.5);
+      const imgMinPt = Math.min(imgCx, imgCy) / 12700;
       let spSeq = 10, extraXml = '';
       (it.nativeItems || []).forEach((ni) => {
         const sid = spSeq++, cx = Math.max(72000, Math.round((ni.wN || 0.2) * imgCx)), cy = Math.max(36000, Math.round((ni.hN || 0.08) * imgCy));
@@ -654,12 +753,12 @@ window.ImageConverter = (function () {
           const hasBox = ni.bgStyle === 'rectBg' || ni.bgStyle === 'roundBg' || ni.bgStyle === 'pill';
           const fillXml = hasBox ? ('<a:solidFill><a:srgbClr val="' + hex6(ni.bgColor, 'FFFFFF') + '"><a:alpha val="' + Math.round(Math.max(0, Math.min(100, ni.bgOpacity != null ? ni.bgOpacity : 85)) * 1000) + '"/></a:srgbClr></a:solidFill>') : '<a:noFill/>';
           const geom = (ni.bgStyle === 'roundBg' || ni.bgStyle === 'pill') ? 'roundRect' : 'rect';
-          extraXml += '<p:sp><p:nvSpPr><p:cNvPr id="' + sid + '" name="Text ' + sid + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm' + rotAttr + '><a:off x="' + ox + '" y="' + oy + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + '<a:ln><a:noFill/></a:ln></p:spPr>' + mkPptTxBody(ni.runs, ni.align) + '</p:sp>';
+          extraXml += '<p:sp><p:nvSpPr><p:cNvPr id="' + sid + '" name="Text ' + sid + '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm' + rotAttr + '><a:off x="' + ox + '" y="' + oy + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + '<a:ln><a:noFill/></a:ln></p:spPr>' + mkPptTxBody(ni.runs, ni.align, imgMinPt) + '</p:sp>';
         } else if (ni.kind === 'shape') {
           const geom = OOXML_GEOM[ni.shape] || 'rect', col = hex6(ni.color, 'EF4444'), lwE = Math.round((ni.strokeWidthPt || 2) * 12700);
           const fillXml = (ni.fill && ni.shape !== 'line') ? ('<a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill>') : '<a:noFill/>';
           const lnXml = (ni.fill && ni.shape !== 'line') ? '<a:ln><a:noFill/></a:ln>' : ('<a:ln w="' + lwE + '"><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill></a:ln>');
-          extraXml += '<p:sp><p:nvSpPr><p:cNvPr id="' + sid + '" name="Shape ' + sid + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm' + rotAttr + '><a:off x="' + ox + '" y="' + oy + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + lnXml + '</p:spPr>' + ((ni.innerRuns && ni.innerRuns.length) ? mkPptTxBody(ni.innerRuns, 'center') : '') + '</p:sp>';
+          extraXml += '<p:sp><p:nvSpPr><p:cNvPr id="' + sid + '" name="Shape ' + sid + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm' + rotAttr + '><a:off x="' + ox + '" y="' + oy + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>' + fillXml + lnXml + '</p:spPr>' + ((ni.innerRuns && ni.innerRuns.length) ? mkPptTxBody(ni.innerRuns, 'center', imgMinPt) : '') + '</p:sp>';
         }
       });
       entries['ppt/slides/_rels/slide' + n + '.xml.rels'] = u8Str(XML_HDR + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/' + mediaName + '"/></Relationships>');

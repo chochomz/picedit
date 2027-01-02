@@ -2630,5 +2630,17 @@ body[data-skin-dark="1"] .save-doc-btn.pptx .sdb-ext { color: #fb923c; }
 .ov-side-layers[data-dir="top"] .ov-slay-btn.is-guide.has-sep-after {
   margin-right: 18px !important;
 }
-.ov-guide-svg { width: 12px; height: 12px; display: block; pointer-events: none; }
+.ov-guide-svg { width: 13px; height: 13px; display: block; pointer-events: none; }
 /* === PICBOX_V2816_END === */
+
+/* === PICBOX_V2817_START === */
+@media (min-width: 600px) {
+  .pv-multi-box .meta-line:not(.meta-file) strong {
+    white-space: normal;
+    word-break: keep-all;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
+  }
+}
+/* === PICBOX_V2817_END === */

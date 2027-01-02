@@ -1745,26 +1745,37 @@ window.OverlayEditor = (function () {
         ctx.restore();
       }
       if (!compareOrig && docGuideMode > 0) {
-        const selTxt = items.find((x) => x.id === selectedId && x.kind === 'text') || items.find((x) => x.kind === 'text');
-        const refMin = Math.min(imgRect.w, imgRect.h);
-        const fPx = selTxt ? Math.max(8, (Number(selTxt.fontRatio) || 0.04) * refMin) : Math.max(10, refMin * 0.022);
-        const lhM = selTxt ? Math.max(0.85, Math.min(2.4, Number(selTxt.lineHeight) || 1.35)) : 1.6;
-        const stepY = Math.max(10, fPx * lhM), mx = imgRect.w * 0.08, my = imgRect.h * 0.065;
-        ctx.save(); ctx.lineWidth = Math.max(0.55, 0.7 * gIz);
-        ctx.strokeStyle = 'rgba(100,116,139,0.20)'; ctx.setLineDash([2.5 * gIz, 3 * gIz]);
+        const isPort = imgRect.h >= imgRect.w;
+        const pagePtH = (outputMeta && outputMeta.mmH > 0) ? ((outputMeta.mmH / 25.4) * 72) : (isPort ? 841.89 : 595.28);
+        const stepY = Math.max(3, imgRect.h * (16 / Math.max(100, pagePtH)));
+        const mx = imgRect.w * (docGuideMode === 3 ? 0.115 : 0);
+        const myT = imgRect.h * (docGuideMode === 3 ? 0.10 : 0);
+        const myB = imgRect.h * (docGuideMode === 3 ? 0.085 : 0);
+        const x0 = imgRect.x + mx, x1 = imgRect.x + imgRect.w - mx;
+        const y0 = imgRect.y + myT, y1 = imgRect.y + imgRect.h - myB;
+        const zNow = Math.max(1, drawView.zoom || 1);
+        const lineAlpha = Math.min(0.28, 0.14 + (zNow - 1) * 0.03);
+        ctx.save(); ctx.lineWidth = Math.max(0.42, 0.65 * gIz);
         if (docGuideMode === 3) {
-          ctx.strokeRect(imgRect.x + mx, imgRect.y + my, imgRect.w - mx * 2, imgRect.h - my * 2);
+          ctx.strokeStyle = 'rgba(100,116,139,' + Math.min(0.38, lineAlpha + 0.10).toFixed(3) + ')';
+          ctx.setLineDash([2.8 * gIz, 2.6 * gIz]);
+          ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
         }
-        const x0 = docGuideMode === 3 ? (imgRect.x + mx) : imgRect.x;
-        const x1 = docGuideMode === 3 ? (imgRect.x + imgRect.w - mx) : (imgRect.x + imgRect.w);
-        const y0 = docGuideMode === 3 ? (imgRect.y + my) : imgRect.y;
-        const y1 = docGuideMode === 3 ? (imgRect.y + imgRect.h - my) : (imgRect.y + imgRect.h);
-        ctx.strokeStyle = 'rgba(100,116,139,0.14)'; ctx.beginPath();
-        for (let gy = y0 + stepY; gy < y1 - 2; gy += stepY) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+        ctx.strokeStyle = 'rgba(100,116,139,' + lineAlpha.toFixed(3) + ')';
+        ctx.setLineDash([2.2 * gIz, 2.6 * gIz]); ctx.beginPath();
+        for (let gy = y0 + stepY; gy < y1 - 1; gy += stepY) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
         if (docGuideMode === 2) {
-          for (let gx = x0 + stepY; gx < x1 - 2; gx += stepY) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+          for (let gx = x0 + stepY; gx < x1 - 1; gx += stepY) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
         }
-        ctx.stroke(); ctx.restore();
+        ctx.stroke();
+        if (docGuideMode === 3 && (y1 - y0) > 20) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(100,116,139,' + Math.min(0.68, lineAlpha + 0.30).toFixed(3) + ')';
+          ctx.font = '700 ' + (7.5 * gIz).toFixed(1) + 'px -apple-system,sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+          ctx.fillText('HWP 10pt·160%', x0 + 2 * gIz, y0 - 2 * gIz);
+        }
+        ctx.restore();
       }
       for (let i = 0; i < snapLines.length; i++) {
         ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.4 * gIz; ctx.setLineDash([4 * gIz, 3 * gIz]); ctx.beginPath();
@@ -2827,26 +2838,32 @@ window.OverlayEditor = (function () {
       const it = list[i]; if (!it) continue;
       if (isNativeTextItem(it) && mctx) {
         const box = measureItemBoxPx(mctx, it, w, h);
-        const runs = normalizeRuns(it.runs, it.text || '', it).map((r) => ({
-          text: r.text, fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
-          color: r.color || it.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
-          sizePt: Math.max(6, Math.min(96, ((Number(r.sizeRatio) || it.fontRatio || 0.05) * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
-          align: r.align || it.align || 'center'
-        }));
+        const runs = normalizeRuns(it.runs, it.text || '', it).map((r) => {
+          const sr = Number(r.sizeRatio) || it.fontRatio || 0.05;
+          return {
+            text: String(r.text == null ? '' : r.text).replace(/\u200B/g, ''), fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
+            color: r.color || it.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
+            sizeRatio: sr, sizePt: Math.max(6, Math.min(96, (sr * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
+            align: r.align || it.align || 'center'
+          };
+        });
         nativeItems.push({
           kind: 'text', x: it.x, y: it.y, wN: Math.min(0.98, (box.w * 1.08) / Math.max(1, w)), hN: Math.min(0.98, (box.h * 1.12) / Math.max(1, h)),
-          rot: Number(it.rot) || 0, align: it.align || 'center', lineHeight: Number(it.lineHeight) || 1.3,
+          rot: Number(it.rot) || 0, align: it.align || 'center', lineHeight: Number(it.lineHeight) || 1.6,
           bgStyle: it.bgStyle || 'none', bgColor: it.bgColor || '', bgOpacity: it.bgOpacity != null ? Number(it.bgOpacity) : 85,
           opacity: it.opacity != null ? Number(it.opacity) : 100, runs
         });
       } else if (isNativeShapeItem(it) && mctx) {
         const box = measureItemBoxPx(mctx, it, w, h);
-        const inRuns = (it.innerText && it.innerText.trim()) ? normalizeRuns(it.innerRuns, it.innerText, { fontFamily: it.textFontFamily || 'Noto Sans KR', color: it.textColor || (it.fill ? '#ffffff' : it.color || '#111827'), bold: !!it.textBold, fontRatio: it.textSizeRatio || 0.06 }).map((r) => ({
-          text: r.text, fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
-          color: r.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
-          sizePt: Math.max(6, Math.min(72, ((Number(r.sizeRatio) || it.textSizeRatio || 0.06) * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
-          align: 'center'
-        })) : [];
+        const inRuns = (it.innerText && it.innerText.trim()) ? normalizeRuns(it.innerRuns, it.innerText, { fontFamily: it.textFontFamily || 'Noto Sans KR', color: it.textColor || (it.fill ? '#ffffff' : it.color || '#111827'), bold: !!it.textBold, fontRatio: it.textSizeRatio || 0.06 }).map((r) => {
+          const sr = Number(r.sizeRatio) || it.textSizeRatio || 0.06;
+          return {
+            text: String(r.text == null ? '' : r.text).replace(/\u200B/g, ''), fontFamily: String(r.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim() || 'Noto Sans KR',
+            color: r.color || '#111827', bold: !!r.bold, underline: r.underline || 'none',
+            sizeRatio: sr, sizePt: Math.max(6, Math.min(72, (sr * refMin) * 72 / Math.max(96, (outputMeta && outputMeta.dpi) || 300))),
+            align: 'center'
+          };
+        }) : [];
         nativeItems.push({
           kind: 'shape', shape: it.shape, x: it.x, y: it.y, wN: box.w / Math.max(1, w), hN: box.h / Math.max(1, h),
           rot: Number(it.rot) || 0, color: it.color || '#ef4444', fill: !!it.fill,

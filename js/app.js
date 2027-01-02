@@ -1,5 +1,5 @@
 (function () {
-  window.__PICBOX_VER = '2.8.16';
+  window.__PICBOX_VER = '2.8.17';
 
   const defFilter = () => (window.ProFilters ? window.ProFilters.defaultConfig() : (window.FilterEngine ? window.FilterEngine.defaultConfig() : { tone: 'none', toneAmt: 75, bwDir: 'all', grain: 0, blur: 0, vignette: 0, decor: 'none', curlCorner: 'br', curlStyle: 'curl', decorAmt: 35 }));
   const getDev = () => (window.ImageConverter && window.ImageConverter.detectDeviceProfile ? window.ImageConverter.detectDeviceProfile() : { kind: 'phone', isDesktop: false, isTablet: false, isPhone: true, isIOS: false, isIPad: false, isAndroid: false, isSamsung: false, isMobile: true, memGb: 3, maxPhotosAbs: 30, useStreaming: false });
@@ -1656,9 +1656,18 @@
     const ph = state.photos[viewIdx], opts = getPhotoOpts(ph), isBatch = state.pvTab === 'batch', dims = getEffectiveDims(ph, opts, isBatch);
     const outW = ph.pvW || dims.w, outH = ph.pvH || dims.h;
     const kbStr = ph.pvBytes > 0 ? (ph.pvBytes / 1024).toFixed(1) + ' KB' : (ph.lazy ? '스트리밍 대기' : '계산중…');
-    const origSuffix = (ph.origWidth > 0 && (ph.origWidth !== outW || ph.origHeight !== outH)) ? ` (원본 ${ph.origWidth}×${ph.origHeight})` : '';
+    const isCompactMobile = !!dev.isPhone;
+    const origSuffix = (!isCompactMobile && ph.origWidth > 0 && (ph.origWidth !== outW || ph.origHeight !== outH)) ? ` (원본 ${ph.origWidth}×${ph.origHeight})` : '';
     if ($('metaDim')) $('metaDim').textContent = `${outW}×${outH} px${origSuffix}`;
-    if ($('metaSpec')) $('metaSpec').textContent = `${opts.fmt} / ${opts.dpi}dpi / ${formatKbLabel(opts.maxKb)} [${getWorkBadgeText(ph)}]`;
+    if ($('metaSpec')) {
+      if (isCompactMobile) {
+        const kbTag = opts.maxKb > 0 ? ` / ${formatKbLabel(opts.maxKb)}` : '';
+        $('metaSpec').textContent = `${opts.fmt} / ${opts.dpi}dpi${kbTag}`;
+      } else {
+        const badgeTxt = getWorkBadgeText(ph) || '01규격';
+        $('metaSpec').textContent = `${String(opts.fmt || 'jpg').toUpperCase()} / ${opts.dpi}dpi / ${formatKbLabel(opts.maxKb)} [${badgeTxt}]`;
+      }
+    }
     if ($('metaSize')) $('metaSize').textContent = (opts.fmt === 'jpg' || opts.fmt === 'png') ? kbStr : `약 ${kbStr} (${opts.fmt})`;
     if ($('metaName')) $('metaName').textContent = makeFileName(viewIdx, total, opts, isBatch);
 
